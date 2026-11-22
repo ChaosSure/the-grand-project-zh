@@ -6,6 +6,7 @@ import { LAYER_ORDER, mapStyle, slotOf } from "@/logic/map/LayerOrder";
 import {
 	bookmarkIconLayer,
 	bookmarkLayer,
+	boxPickedLayer,
 	ghostLineLayer,
 	gotoLayer,
 	hitLayers,
@@ -37,6 +38,7 @@ function everyLayer(): string[] {
 		route.here,
 		hoverLayers(geo).lines,
 		hoverLayers(geo).maps,
+		boxPickedLayer(geo),
 		recentLayer(meta, true),
 		bookmarkLayer(geo, meta, true),
 		bookmarkIconLayer(geo, meta, true),

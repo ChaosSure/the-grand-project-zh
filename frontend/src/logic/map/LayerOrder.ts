@@ -31,6 +31,7 @@ export const LAYER_ORDER = [
 	"hits-edge",
 	"hits",
 	"hover-maps", // hover peek: the hovered map and its neighbours ringed
+	"box-picked", // the maps a shift-drag box picked
 	"route-nodes",
 	"route-here", // the map you are on, on a route tracked
 	"fog-picture", // the timelapse's fog: over the map's own layers, so it hides what isn't revealed yet
