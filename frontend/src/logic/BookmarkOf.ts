@@ -6,7 +6,10 @@ import type { BookmarkEdit } from "@/store/AppStore";
 export const BOOKMARK_SPOT = 28;
 
 /** The bookmarks standing on some spots (each within BOOKMARK_SPOT of one; saved routes are no pins). */
-export function bookmarksOn(spots: [number, number][], marks: { id: number; x: number; y: number; route?: unknown }[]) {
+export function bookmarksOn<T extends { x: number; y: number; route?: unknown }>(
+	spots: [number, number][],
+	marks: T[],
+): T[] {
 	return marks.filter((b) => !b.route && spots.some(([x, y]) => Math.hypot(b.x - x, b.y - y) < BOOKMARK_SPOT));
 }
 

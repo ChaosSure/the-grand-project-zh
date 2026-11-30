@@ -1,9 +1,14 @@
 import type { MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Source } from "react-map-gl/maplibre";
+import { LookMark } from "@/components/bookmarks/LookPicker";
+import { useMeta } from "@/hooks/app/UseMeta";
+import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { useRouteGraph } from "@/hooks/map/UseGraph";
 import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
+import { bookmarkLook } from "@/logic/BookmarkLook";
+import { bookmarksOn } from "@/logic/BookmarkOf";
 import { collection, EMPTY, line, point } from "@/logic/map/Features";
 import { hoverLayers } from "@/logic/map/OverlayLayers";
 import { useAppStore } from "@/store/AppStore";
@@ -118,6 +123,14 @@ export function HoverPeek() {
 	}, [id, graph, geo]);
 	const specs = useMemo(() => hoverLayers(geo), [geo]);
 	const icons = id !== null && graph ? graph.iconsOf(id) : [];
+	// a bookmark on it: its mark in the header's left end (user)
+	const marks = useBookmarks(true).data;
+	const meta = useMeta().data;
+	const at = id !== null ? graph?.at(id) : undefined;
+	const group = at && marks ? marks.groups.find((g) => bookmarksOn([at], g.items).length) : undefined;
+	const own = at && group ? bookmarksOn([at], group.items)[0] : undefined;
+	const markLook =
+		own && group ? bookmarkLook(own, { ...group, colour: group.colour || meta?.colours.bookmark || "#f0c419" }) : null;
 	const look = id !== null && graph ? mapLook(icons, graph.countOf(id), graph.landmarkOf(id)) : null;
 	// near the map's right or bottom edge, on the mouse's other side (it ran off the map)
 	const box = map.getContainer();
@@ -148,6 +161,7 @@ export function HoverPeek() {
 						paths={graph ? graph.neighbours(hover.id).length : 0}
 						icons={icons}
 						labels={labels}
+						mark={markLook ? <LookMark {...markLook} size={20} /> : undefined}
 					/>
 				</div>
 			)}

@@ -1,4 +1,16 @@
-import { BookmarkIcon, EllipsisIcon, ImagesIcon, MapPinIcon, RouteIcon, SettingsIcon, Trash2Icon } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+	BookmarkIcon,
+	BookmarkXIcon,
+	EllipsisIcon,
+	EyeIcon,
+	EyeOffIcon,
+	ImagesIcon,
+	MapPinIcon,
+	RouteIcon,
+	SettingsIcon,
+	Trash2Icon,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconPicture } from "@/components/common/IconPicture";
 import { Button } from "@/components/ui/button";
@@ -18,6 +30,7 @@ import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import { kindLine } from "@/logic/MapRarity";
 import { useAppStore } from "@/store/AppStore";
+import { BookmarkMark } from "./BookmarkMark";
 import { MapEditItems } from "./MapMenu";
 import { IconLines, MapHeader, mapLook, OneLineHeader, Separator } from "./MapTooltip";
 
@@ -195,7 +208,11 @@ function Box({ info }: { info: ItemInfo }) {
 		>
 			<div className="relative">
 				{look ? (
-					<MapHeader look={look} title={`Map #${info.id}`}>
+					<MapHeader
+						look={look}
+						title={`Map #${info.id}`}
+						mark={info.bookmark_of ? <BookmarkMark info={info} /> : undefined}
+					>
 						{close}
 					</MapHeader>
 				) : (
@@ -267,6 +284,12 @@ function Contents({
 	const routes = useRoutes();
 	const meta = useMeta().data;
 	const debug = !!useAppState().data?.debug;
+	const queryClient = useQueryClient();
+	// a bookmarked map's own row (user): delete it, hide or show it; the details and the list follow
+	const refresh = () => {
+		void queryClient.invalidateQueries({ queryKey: ["bookmarks"] });
+		void queryClient.invalidateQueries({ queryKey: ["info"] });
+	};
 	const node = info.kind === "node" ? info.id : (info.node ?? null);
 	// the bookmark this is, or the one on this map ("★ Bookmarked" made a second one: user)
 	const mark = bookmarkOf(info);
@@ -505,6 +528,43 @@ function Contents({
 						<MapPinIcon className="text-gold" aria-hidden />
 						I'm here
 					</Button>
+				)}
+				{/* a bookmarked map: its bookmark's own row (user) */}
+				{mark?.id != null && (
+					<>
+						<Button
+							size="xs"
+							variant="destructive"
+							onClick={() =>
+								askConfirm({
+									title: "Delete bookmark",
+									text: `Delete the bookmark "${mark.name}"?`,
+									yes: "Delete",
+									danger: true,
+									onYes: () =>
+										void app
+											.deleteBookmarks([mark.id as number])
+											.then(refresh)
+											.catch(showError),
+								})
+							}
+						>
+							<BookmarkXIcon aria-hidden />
+							Delete bookmark
+						</Button>
+						<Button
+							size="xs"
+							onClick={() =>
+								void app
+									.toggleBookmark(mark.id as number)
+									.then(refresh)
+									.catch(showError)
+							}
+						>
+							{info.bookmark_of?.hidden ? <EyeIcon aria-hidden /> : <EyeOffIcon aria-hidden />}
+							{info.bookmark_of?.hidden ? "Show bookmark" : "Hide bookmark"}
+						</Button>
+					</>
 				)}
 			</div>
 		</>

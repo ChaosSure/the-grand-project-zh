@@ -16,7 +16,7 @@ from grand_project import cities as atlas_cities
 from grand_project import core
 
 from .bookmarks import bm_group
-from .constants import BOOKMARK_PIN_R, ICON_ROW_DY, POTENTIAL_TYPES
+from .constants import BOOKMARK_PIN_R, ICON_ROW_DY, POTENTIAL_TYPES, SAME_SPOT
 from .icons import icon_aliases, icon_label, icon_name
 
 KINDS = ("node", "path", "landmark", "icon", "bookmark")
@@ -112,6 +112,30 @@ class QueryMixin:
         lab, st = t
         return f"Potential city: {'on the' if st == 0 else '1 step from the'} {lab} biome"
 
+    def bookmark_node(self, i: int) -> int | None:
+        """The map a bookmark stands on: a map within SAME_SPOT of it, else the map of a landmark or an icon there, or
+        None (a pin on its own, a saved route)."""
+        b = self._bookmark(i)
+        if b.get("route"):
+            return None
+        x, y = b["x"], b["y"]
+        best, bd = None, SAME_SPOT
+        for k, n in enumerate(self.V["nodes"]):
+            d = math.hypot(n["x"] - x, n["y"] - y)
+            if d < bd and n.get("status") != "removed":
+                best, bd = k, d
+        if best is not None:
+            return best
+        for k, v in self.D.get("landmark_node", {}).items():
+            lm = self.V["landmarks"][k]
+            if math.hypot(lm["x"] - x, lm["y"] - y) < SAME_SPOT:
+                return v
+        pts, of = self.D.get("icon_pts"), self.D.get("icon_node", {})
+        for k, p in enumerate(pts if pts is not None else []):
+            if k in of and math.hypot(p[0] - x, p[1] - y) < SAME_SPOT:
+                return of[k]
+        return None
+
     def info(self, kind: str, i: int) -> dict:
         """Return an item's details for the Selected box and what can be done with it.
 
@@ -136,6 +160,10 @@ class QueryMixin:
         wanted = None  # (a landmark asked for: the one its map's actions act on, of two on one map: CodeRabbit)
         if kind == "landmark" and i in D.get("landmark_node", {}):
             kind, i, wanted = "node", D["landmark_node"][i], i
+        # a bookmark on a map is that map too: its pin and the map were two selections on one spot (user); the map's
+        # box has its bookmark (bookmark_of)
+        if kind == "bookmark" and (v := self.bookmark_node(i)) is not None and self.item_valid("node", v):
+            kind, i = "node", v
         lines: list[str] = []
         out: dict = {"kind": kind, "id": i}
         if kind == "node":
@@ -284,6 +312,16 @@ class QueryMixin:
             lm = out.get("on_landmark")
             if bm is None and lm:  # one made on its landmark, which stands up to LANDMARK_NODE_REACH away (self review)
                 bm = self.bookmark_at(lm["x"], lm["y"])
+            pts, of = self.D.get("icon_pts"), self.D.get("icon_node", {})
+            if bm is None and kind == "node" and pts is not None:  # one made on one of its icons (its row above it)
+                bm = next(
+                    (
+                        b
+                        for k, p in enumerate(pts)
+                        if of.get(k) == i and (b := self.bookmark_at(p[0], p[1])) is not None
+                    ),
+                    None,
+                )
             out["bookmark"] = bm
             # its own name, group and note with it: the page edits it from these (with the list's, which comes
             # separately, an edit could pair this id with another moment's list, or guess them before it loaded:
@@ -298,6 +336,7 @@ class QueryMixin:
                     "colour": b.get("colour", ""),
                     "icon": b.get("icon", ""),
                     "plain": bool(b.get("plain")),
+                    "hidden": bool(b.get("hidden")),  # (the box's Hide / Show bookmark)
                 }
             # a map with a landmark is named after it ("Vaal city", not "Map #12")
             named = ("landmark", lm["id"]) if lm else (kind, i)

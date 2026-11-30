@@ -18,6 +18,7 @@ import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import type { Point } from "@/logic/Geo";
 import { useAppStoreCalm } from "@/store/AppStore";
+import { BookmarkMark } from "./BookmarkMark";
 import { mapLook, PeekCard } from "./MapTooltip";
 import { deleteMapText } from "./SelectionBox";
 
@@ -350,6 +351,7 @@ function MenuPeek({ hit }: { hit: ItemInfo }) {
 			paths={hit.connected?.length ?? 0}
 			icons={names}
 			labels={new Map(icons.map((i) => [i.name, i.label]))}
+			mark={hit.bookmark_of ? <BookmarkMark info={hit} /> : undefined}
 		/>
 	);
 }

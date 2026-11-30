@@ -112,7 +112,8 @@ def test_a_bookmark_keeps_its_id_when_another_is_deleted(opened):
     first = s.add_bookmark(pts[1][0], pts[1][1], "first")
     second = s.add_bookmark(pts[2][0], pts[2][1], "second")
     s.delete_bookmarks([first])
-    assert s.info("bookmark", second)["name"] == "second"
+    d = s.info("bookmark", second)  # (on a map: the map's details, its bookmark with them)
+    assert (d.get("bookmark_of") or d)["name"] == "second"
     s.edit_bookmark(second, "renamed", "Boss", "")
     third = s.add_bookmark(pts[3][0], pts[3][1], "third")
     assert third not in (first, second)  # a deleted bookmark's id isn't given again

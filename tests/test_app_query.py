@@ -116,6 +116,18 @@ def test_type_list_and_list_of_one_type(opened):
     assert s.list_type("No such type") == []
 
 
+def test_a_bookmark_on_a_map_is_that_map(opened):
+    # (its pin and the map were two selections on one spot: user)
+    s, _path, pts = opened
+    n = s.V["nodes"][1]
+    on_map = s.add_bookmark(n["x"] + 5, n["y"] - 5, "on the map")
+    alone = s.add_bookmark(n["x"] + 900, n["y"] + 900, "on its own")
+    d = s.info("bookmark", on_map)
+    assert (d["kind"], d["id"]) == ("node", 1) and d["bookmark"] == on_map
+    assert s.info("bookmark", alone)["kind"] == "bookmark"
+    assert s.bookmark_node(alone) is None
+
+
 def test_details_of_a_map(opened):
     s, _path, _pts = opened
     d = s.info("node", 1)

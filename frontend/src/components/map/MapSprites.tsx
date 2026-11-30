@@ -8,7 +8,7 @@ import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useSettings } from "@/hooks/app/UseSettings";
 import { mapAlive, useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
-import { OWN_IMAGES, squareImage } from "@/logic/map/Pictures";
+import { discImage, OWN_IMAGES, squareImage } from "@/logic/map/Pictures";
 import { hexRgb, RING_TINT, tintPixels } from "@/logic/map/RingTint";
 import { RING_PX } from "@/logic/map/Sizes";
 import { symbolImage } from "@/logic/Symbols";
@@ -30,6 +30,7 @@ export function MapSprites() {
 
 	useEffect(() => {
 		if (!map.hasImage("node-square")) map.addImage("node-square", squareImage(), { sdf: true });
+		if (!map.hasImage("ring-disc")) map.addImage("ring-disc", discImage(RING_PX), { sdf: true });
 		if (!map.hasImage("node-square-solid")) map.addImage("node-square-solid", squareImage(true), { sdf: true });
 		void map
 			.loadImage(nodePicture)

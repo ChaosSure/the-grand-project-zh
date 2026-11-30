@@ -21,15 +21,28 @@ export function mapLook(icons: string[], count: number, landmark?: MapLandmark |
  * A map's two-line header (user's design, the game's item tooltips): the header's art by its rarity, its number and
  * kind in the rarity's colour, the abyss symbol in its ends for an Abyss map. `children`: more in it (the close button).
  */
-export function MapHeader({ look, title, children }: { look: MapLook; title: string; children?: ReactNode }) {
+export function MapHeader({
+	look,
+	title,
+	mark,
+	children,
+}: {
+	look: MapLook;
+	title: string;
+	/** In the header's left end, where the abyss symbol goes (a bookmarked map's mark: user). */
+	mark?: ReactNode;
+	children?: ReactNode;
+}) {
 	return (
 		<div className={cn("poe-hdr", `poe-hdr-${look.rarity}`)}>
-			{look.veiled && (
-				<>
-					<img src={veiled} alt="" aria-hidden className="poe-hdr-emb left-[11px]" />
-					<img src={veiled} alt="" aria-hidden className="poe-hdr-emb right-[11px]" />
-				</>
+			{mark ? (
+				<span className="absolute top-1/2 left-[9px] flex size-7 -translate-y-1/2 items-center justify-center">
+					{mark}
+				</span>
+			) : (
+				look.veiled && <img src={veiled} alt="" aria-hidden className="poe-hdr-emb left-[11px]" />
 			)}
+			{look.veiled && <img src={veiled} alt="" aria-hidden className="poe-hdr-emb right-[11px]" />}
 			<span>{title}</span>
 			<span className="poe-hdr-sub">{look.kind}</span>
 			{children}
@@ -47,16 +60,18 @@ export function PeekCard({
 	paths,
 	icons,
 	labels,
+	mark,
 }: {
 	look: MapLook;
 	title: string;
 	paths: number;
 	icons: string[];
 	labels: Map<string, string>;
+	mark?: ReactNode;
 }) {
 	return (
 		<div className="w-full">
-			<MapHeader look={look} title={title} />
+			<MapHeader look={look} title={title} mark={mark} />
 			<div className="poe-tip-body">
 				<div className="poe-prop">
 					Paths: <b>{paths}</b>

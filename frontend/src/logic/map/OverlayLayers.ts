@@ -3,7 +3,7 @@ import type { Meta } from "@/domain/app/Meta";
 import type { Geo } from "@/logic/Geo";
 import { findRing, ringSymbol, visibility } from "./AtlasLayers";
 import { ringTint } from "./RingTint";
-import { nodeRadius, ringRadius, worldSize } from "./Sizes";
+import { ringRadius, worldSize } from "./Sizes";
 
 /**
  * The layers of what the page draws over the tiles, each over a GeoJSON source of the same name (the source a layer
@@ -121,12 +121,12 @@ export function invertColour(c: string | ExpressionSpecification): ExpressionSpe
 export const PICKED_FILL = "#4da3ff";
 
 /**
- * The maps a shift-drag box picked, drawn again over themselves so they stand out in every map style (user): in the
- * map icons style their centre filled; as circles or squares in the inverted colours, the fill's and (bordered) the
- * border's. Over the atlas's own map layer, only the picked ones.
+ * The maps a shift-drag box picked, filled (user): a disc filling the ring's whole circle, sized as the ring is (an
+ * overlay of the map's own style didn't grow as the ring did): blue in the map icons style; as circles or squares in
+ * the map's inverted colour, bordered ones edged in their border's inverted colour. Over the atlas's own map layer,
+ * only the picked ones.
  */
 export function pickedMapLayers(geo: Geo, meta: Meta, style: Record<string, unknown>, ids: number[]): Spec[] {
-	const size = Number(style.map_size) || 1;
 	const statusColour = ["match", ["get", "status"], ...Object.entries(meta.colours.node).flat(), "#ffffff"];
 	const mapColour = (typeof style.map_col === "string" && style.map_col ? style.map_col : statusColour) as
 		| string
@@ -138,54 +138,23 @@ export function pickedMapLayers(geo: Geo, meta: Meta, style: Record<string, unkn
 		meta.colours.no_icon,
 		["get", "fill"],
 	];
-	const border = solid
-		? "#000000"
-		: typeof style.map_border === "string" && style.map_border
-			? style.map_border
-			: mapColour;
-	const fill = solid ? mapColour : iconFill;
-	const from = {
-		source: "atlas",
-		"source-layer": "maps",
-		filter: ["in", ["get", "id"], ["literal", ids]] as FilterSpecification,
-	};
-	const kind = style.map_style;
-	if (kind === "map icons")
-		return [
-			{
-				id: "box-picked-maps",
-				type: "circle",
-				...from,
-				paint: { "circle-radius": nodeRadius(geo, size * 0.75), "circle-color": PICKED_FILL, "circle-opacity": 0.85 },
-			},
-		];
-	if (kind === "squares")
-		return [
-			{
-				id: "box-picked-maps",
-				type: "symbol",
-				...from,
-				layout: {
-					"icon-image": solid ? "node-square-solid" : "node-square",
-					"icon-size": worldSize(geo, (16 * size) / 32, (7 * size) / 32, 13 / 8),
-					"icon-allow-overlap": true,
-					"icon-ignore-placement": true,
-				},
-				paint: { "icon-color": invertColour(solid ? fill : border) },
-			},
-		];
+	const border = typeof style.map_border === "string" && style.map_border ? style.map_border : mapColour;
+	const icons = style.map_style === "map icons";
+	const disc = ringSymbol(
+		"box-picked-maps",
+		"ring-disc",
+		{ source: "atlas", "source-layer": "maps", filter: ["in", ["get", "id"], ["literal", ids]] as FilterSpecification },
+		geo,
+	);
 	return [
 		{
-			id: "box-picked-maps",
-			type: "circle",
-			...from,
+			...disc,
 			paint: {
-				"circle-radius": nodeRadius(geo, size),
-				"circle-color": invertColour(fill),
-				"circle-stroke-width": solid ? 0.6 : 2,
-				"circle-stroke-color": invertColour(border),
+				"icon-color": icons ? PICKED_FILL : invertColour(solid ? mapColour : iconFill),
+				"icon-opacity": 0.9,
+				...(icons || solid ? {} : { "icon-halo-color": invertColour(border), "icon-halo-width": 2 }),
 			},
-		},
+		} as Spec,
 	];
 }
 

@@ -30,6 +30,7 @@ export interface ItemInfo {
 		colour?: string;
 		icon?: string;
 		plain?: boolean;
+		hidden?: boolean;
 	} | null;
 	/** A bookmark's own look ("": none). */
 	colour?: string;

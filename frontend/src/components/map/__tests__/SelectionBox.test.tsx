@@ -193,6 +193,35 @@ describe("SelectionBox", () => {
 		await waitFor(() => expect(calls.find((c) => c.path === "/api/bookmarks/delete")?.body).toEqual({ ids: [0] }));
 	});
 
+	it("a bookmarked map: its mark in the header's left end, and Delete / Hide bookmark buttons (user)", async () => {
+		const marked = {
+			...map,
+			bookmark: 0,
+			bookmark_of: { id: 0, name: "big boss", group: "Boss", note: "", hidden: false },
+		};
+		const { user, calls } = renderOnMap(
+			<SelectionBox />,
+			on({ "GET /api/info": marked, "POST /api/bookmarks/toggle": { ok: true }, "POST /api/bookmarks/delete": {} }),
+			fm,
+		);
+		act(() => useAppStore.getState().select(marked));
+		const box = await screen.findByRole("dialog");
+		expect(box.querySelector(".poe-hdr svg")).not.toBeNull(); // (the bookmark sign in its colour)
+		await user.click(screen.getByRole("button", { name: "Hide bookmark" }));
+		await waitFor(() => expect(calls.find((c) => c.path === "/api/bookmarks/toggle")?.body).toEqual({ id: 0 }));
+		await user.click(screen.getByRole("button", { name: "Delete bookmark" }));
+		act(() => useAppStore.getState().confirm?.onYes());
+		await waitFor(() => expect(calls.find((c) => c.path === "/api/bookmarks/delete")?.body).toEqual({ ids: [0] }));
+	});
+
+	it("a map without a bookmark: no bookmark row, no mark", async () => {
+		renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
+		act(() => useAppStore.getState().select(map));
+		const box = await screen.findByRole("dialog");
+		expect(screen.queryByRole("button", { name: "Delete bookmark" })).toBeNull();
+		expect(box.querySelector(".poe-hdr svg")).toBeNull();
+	});
+
 	it("its x closes it", async () => {
 		const { user } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));
