@@ -33,6 +33,28 @@ describe("PromptDialog", () => {
 		expect(onOk).toHaveBeenCalledWith("");
 	});
 
+	it("an open dropdown closes first: Esc, a click or a right-click outside it close the list, not the dialog (user)", async () => {
+		useAppStore.getState().ask({ title: "Move", label: "Group", value: "", options: ["Boss", "Farm"], onOk: vi.fn() });
+		render(<PromptDialog />);
+		const user = userEvent.setup();
+		const choices = () => screen.queryByRole("button", { name: "Farm" });
+		await user.click(screen.getByRole("button", { name: "Show the choices" }));
+		expect(choices()).toBeInTheDocument();
+		await user.keyboard("{Escape}");
+		expect(choices()).toBeNull();
+		expect(screen.getByRole("dialog")).toBeInTheDocument(); // (the dialog stays)
+		await user.click(screen.getByRole("button", { name: "Show the choices" }));
+		await user.click(screen.getByRole("dialog")); // (inside the dialog, outside the list)
+		expect(choices()).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Show the choices" }));
+		const overlay = document.querySelector("[data-slot=dialog-overlay]") as HTMLElement;
+		await user.pointer({ keys: "[MouseRight]", target: overlay }); // (outside the dialog)
+		expect(choices()).toBeNull();
+		expect(screen.getByRole("dialog")).toBeInTheDocument();
+		await user.keyboard("{Escape}"); // (no list open: the dialog closes)
+		expect(useAppStore.getState().prompt).toBeNull();
+	});
+
 	it("offers the given choices in a dropdown, as Add bookmark's group: pick one, or type a new one", async () => {
 		const onOk = vi.fn();
 		useAppStore.getState().ask({ title: "Move", label: "Group", value: "", options: ["Boss", "Farm"], onOk });

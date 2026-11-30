@@ -1,5 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PromptDialog } from "@/components/dialogs/PromptDialog";
 import { MapInteraction } from "@/components/map/MapInteraction";
 import { MapNotes } from "@/components/map/MapNotes";
 import type { Point } from "@/logic/Geo";
@@ -216,6 +217,28 @@ describe("MapInteraction", () => {
 		expect(useAppStore.getState().results).toHaveLength(1);
 		box.remove();
 		dialog.remove();
+	});
+
+	it("Esc closing Bookmark all's dialog keeps the map selected and Find's list (user: it let them go)", async () => {
+		const { user } = renderOnMap(
+			<>
+				<MapInteraction />
+				<PromptDialog />
+			</>,
+			{ "POST /api/pick": nodeInfo, "GET /api/graph": graph },
+		);
+		const results = [{ x: 1, y: 1 }] as never;
+		act(() => useAppStore.setState({ selected: nodeInfo as never, results, query: "boss" }));
+		for (const options of [["Boss", "Farm"], undefined]) {
+			act(() =>
+				useAppStore.getState().ask({ title: "Bookmark all", label: "Group", value: "Picked", options, onOk: vi.fn() }),
+			);
+			await screen.findByRole("dialog");
+			await user.keyboard("{Escape}");
+			await waitFor(() => expect(useAppStore.getState().prompt).toBeNull());
+			expect(useAppStore.getState().selected).not.toBeNull();
+			expect(useAppStore.getState().results).toHaveLength(1);
+		}
 	});
 
 	it("a right-click selects what is there and opens the map menu", async () => {

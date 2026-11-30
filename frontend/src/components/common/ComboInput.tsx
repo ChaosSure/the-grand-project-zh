@@ -11,9 +11,13 @@ interface Props {
 	autoFocus?: boolean;
 }
 
+/** Marks an open dropdown: the dialog it is in closes it first (DialogContent: Esc, a click outside). */
+export const COMBO_OPEN = "data-combo-open";
+
 /**
  * A text box with a dropdown of choices, like the old window's combobox (user: the bookmark group was a plain
- * text box): pick one from the list, or type a new one. Typing narrows the list.
+ * text box): pick one from the list, or type a new one. Typing narrows the list. Open, Esc, a click or a right-click
+ * anywhere else closes the list before anything else (user: in Bookmark all, Esc closed the whole dialog).
  */
 export function ComboInput({ id, value, onChange, options, placeholder, autoFocus }: Props) {
 	const [open, setOpen] = useState(false);
@@ -25,15 +29,23 @@ export function ComboInput({ id, value, onChange, options, placeholder, autoFocu
 		const away = (e: PointerEvent) => {
 			if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
 		};
+		// (wherever the focus is; after the dialog's own Esc, which sees the list open and stays: DialogContent)
+		const esc = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setOpen(false);
+		};
 		document.addEventListener("pointerdown", away);
-		return () => document.removeEventListener("pointerdown", away);
+		document.addEventListener("keydown", esc, true);
+		return () => {
+			document.removeEventListener("pointerdown", away);
+			document.removeEventListener("keydown", esc, true);
+		};
 	}, [open]);
 
 	const q = value.trim().toLowerCase();
 	const shown = typed && q ? options.filter((o) => o.toLowerCase().includes(q)) : options;
 
 	return (
-		<div ref={box} className="relative">
+		<div ref={box} className="relative" {...{ [COMBO_OPEN]: open && shown.length > 0 ? "" : undefined }}>
 			<Input
 				id={id}
 				value={value}
@@ -50,8 +62,7 @@ export function ComboInput({ id, value, onChange, options, placeholder, autoFocu
 						setTyped(false);
 						setOpen(true);
 					} else if (e.key === "Escape" && open) {
-						e.stopPropagation();
-						setOpen(false);
+						e.stopPropagation(); // (the list closes: the document listener above)
 					}
 				}}
 				className="pr-8"
