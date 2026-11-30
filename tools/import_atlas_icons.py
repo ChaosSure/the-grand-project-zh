@@ -83,6 +83,15 @@ TREE = {
 }
 
 
+def best_file(skills: Path, rel: str) -> Path | None:
+    """A skill icon's picture, its 4k copy when the game has one (user: the 4k versions; their 4k folder sits at
+    different depths: passives/4k/atlastrees/, passives/necromancer/4k/, 4k/), else the plain one; None without it."""
+    parts = Path(rel).parts
+    found = [skills / Path(*parts[:i], "4k", *parts[i:]).with_suffix(".png") for i in range(len(parts))]
+    found = [f for f in found if f.exists()] + [f for f in [(skills / rel).with_suffix(".png")] if f.exists()]
+    return max(found, key=lambda f: Image.open(f).size[0], default=None)  # (the 4k one first: kept on a tie)
+
+
 def _save(src: Path, dst: Path) -> None:
     Image.open(src).convert("RGBA").save(dst, "WEBP", lossless=True, quality=100, method=6)
 
@@ -105,8 +114,8 @@ def copy_art(ui: Path, out: Path = OUT, tree: dict[str, str] = TREE) -> list[str
             _save(f, out / f"{f.stem.lower()}.webp")
             done.append(f"{f.stem.lower()}.webp")
     for raw, rel in tree.items():
-        f = ui / SKILLS / f"{rel}.png"
-        if f.exists():
+        f = best_file(ui / SKILLS, rel)
+        if f is not None:
             _save(f, out / f"atlastree{raw.lower()}.webp")
             done.append(f"atlastree{raw.lower()}.webp")
     return sorted(done)
