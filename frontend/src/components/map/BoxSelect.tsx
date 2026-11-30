@@ -76,6 +76,10 @@ export function BoxSelect() {
 			);
 		};
 		const esc = (e: KeyboardEvent) => {
+			// not in a text box or a dialog: Esc there closes the dropdown or Bookmark all's own dialog (self review: it
+			// let the picked maps go with it)
+			const t = e.target as HTMLElement | null;
+			if (t?.closest?.("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
 			if (e.key === "Escape" && useAppStore.getState().boxPicked.length) setPicked([]);
 		};
 		el.addEventListener("mousedown", down);

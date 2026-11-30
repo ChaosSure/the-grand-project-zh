@@ -412,6 +412,8 @@ export const useAppStore = create<AppStoreState>()((set) => ({
 			groupEdit: null,
 			sources: null,
 			recheckAtlas: null, // (asked about the atlas open before: another one opened meanwhile, self review)
+			boxPicked: [], // (the atlas before's map numbers: Bookmark all took the new atlas's maps of those numbers)
+			tour: null, // (the atlas before's bookmark group)
 		});
 	},
 }));

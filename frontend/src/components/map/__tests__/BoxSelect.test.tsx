@@ -66,6 +66,23 @@ describe("BoxSelect", () => {
 		expect(useAppStore.getState().boxPicked).toEqual([]);
 	});
 
+	it("Esc in a text box or a dialog (Bookmark all's) keeps the picked maps (self review)", async () => {
+		renderOnMap(<BoxSelect />, { "GET /api/graph": graph });
+		act(() => useAppStore.getState().setBoxPicked([1, 2]));
+		await screen.findByRole("toolbar", { name: "Maps picked" });
+		const dialog = document.createElement("div");
+		dialog.setAttribute("role", "dialog");
+		const box = document.createElement("input");
+		document.body.append(box, dialog);
+		for (const t of [box, dialog])
+			act(() => {
+				t.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+			});
+		expect(useAppStore.getState().boxPicked).toEqual([1, 2]);
+		box.remove();
+		dialog.remove();
+	});
+
 	it("its x lets the picked maps go", async () => {
 		renderOnMap(<BoxSelect />, { "GET /api/graph": graph });
 		act(() => useAppStore.getState().setBoxPicked([1, 2]));

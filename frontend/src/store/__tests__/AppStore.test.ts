@@ -59,6 +59,14 @@ describe("useAppStore", () => {
 		expect(useAppStore.getState().recheckAtlas).toBeNull();
 	});
 
+	it("another atlas lets the box's picked maps and a bookmark tour go (self review)", () => {
+		const s = useAppStore.getState();
+		s.setBoxPicked([3, 4]);
+		s.setTour({ group: "Towers", at: 1 });
+		s.resetAtlas();
+		expect([useAppStore.getState().boxPicked, useAppStore.getState().tour]).toEqual([[], null]);
+	});
+
 	it("tracking another route ends adjusting one; tracking the same one doesn't (CodeRabbit)", () => {
 		const s = useAppStore.getState();
 		s.setMode({ kind: "route-edit", id: 5 });
