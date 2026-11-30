@@ -29,13 +29,12 @@ import { RouteMenu } from "./RouteMenu";
 
 const HOVER = ["maps", "landmarks", "bookmarks", "icons", "paths"];
 
-/** A click (left or right) on a map box select picked lets it go from the picks (user: easier than a new box);
- * true when it did. */
+/** A click (left or right) off the maps, on the ground, lets box select's picks go, as Esc does (user); true when
+ * there were picks. */
 export function unpick(hit: ItemInfo | null): boolean {
-	const map = hit?.kind === "node" ? hit.id : null;
 	const st = useAppStore.getState();
-	if (map === null || !st.boxPicked.includes(map)) return false;
-	st.setBoxPicked(st.boxPicked.filter((m) => m !== map));
+	if (hit?.kind === "node" || !st.boxPicked.length) return false;
+	st.setBoxPicked([]);
 	return true;
 }
 
@@ -129,7 +128,7 @@ export function MapInteraction() {
 				switch (mode.kind) {
 					case "normal": {
 						const hit = await pick3d(e);
-						if (unpick(hit)) break;
+						unpick(hit); // (and the click selects what is there, as ever)
 						select(hit);
 						if (hit) setTab("find");
 						break;
@@ -394,7 +393,7 @@ export function MapInteraction() {
 			} catch {
 				hit = null;
 			}
-			if (unpick(hit)) return;
+			if (unpick(hit)) return; // (the picks go; no menu)
 			// the menu only: a right-click no longer selects what it is on (user: it did both)
 			setMenu({ x: e.point.x, y: e.point.y, at, hit });
 		};

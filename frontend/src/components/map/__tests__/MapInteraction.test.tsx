@@ -264,16 +264,23 @@ describe("MapInteraction", () => {
 		box.remove();
 	});
 
-	it("a click, left or right, on a map box select picked lets it go from the picks (user)", async () => {
+	it("a click, left or right, off the maps lets box select's picks go; on a map they stay (user)", async () => {
+		const { fm } = setup({ "POST /api/pick": null });
+		act(() => useAppStore.getState().setBoxPicked([12, 13]));
+		act(() => fm.fire("click", at(900, 900))); // (the ground: nothing there)
+		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([]));
+		act(() => useAppStore.getState().setBoxPicked([12, 13]));
+		act(() => fm.fire("contextmenu", at(900, 900)));
+		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([]));
+		expect(screen.queryByRole("menuitem", { name: "Add bookmark here…" })).toBeNull(); // (no menu then)
+	});
+
+	it("a click on a map keeps the picks (and selects it)", async () => {
 		const { fm } = setup();
 		act(() => useAppStore.getState().setBoxPicked([12, 13]));
 		act(() => fm.fire("click", at(440, 200)));
-		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([13]));
-		expect(useAppStore.getState().selected).toBeNull(); // (not selected)
-		act(() => useAppStore.getState().setBoxPicked([12, 13]));
-		act(() => fm.fire("contextmenu", at(440, 200)));
-		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([13]));
-		expect(screen.queryByRole("menuitem", { name: "Bookmark this…" })).toBeNull(); // (no menu)
+		await waitFor(() => expect(useAppStore.getState().selected?.id).toBe(12));
+		expect(useAppStore.getState().boxPicked).toEqual([12, 13]);
 	});
 
 	it("a right-click opens the map menu for what is there, without selecting it (user: it did both)", async () => {

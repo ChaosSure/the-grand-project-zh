@@ -32,8 +32,8 @@ export function mapsInBox(at: [number, number][], ids: number[], b: Box): number
 /**
  * Box select (MapLibre's "Select features with boxZoomEnd"): Shift-drag a box on the map to pick every map in it.
  * They are ringed, and a bar over the map's bottom says how many with Bookmark all (into a group), Un-bookmark all
- * (the bookmarks on them) and its x to let them go (Esc too: MapInteraction's, with every other selected map). A
- * click on a picked map lets it go (MapInteraction). Shift-drag again for another box; Shift held, the map doesn't pan (MapPan) and MapLibre's own
+ * (the bookmarks on them) and its x to let them go (Esc too: MapInteraction's, with every other selected map; and a
+ * click on the ground, off the maps: MapInteraction). Shift-drag again for another box; Shift held, the map doesn't pan (MapPan) and MapLibre's own
  * Shift-drag zoom is off (AtlasMap).
  */
 export function BoxSelect() {
