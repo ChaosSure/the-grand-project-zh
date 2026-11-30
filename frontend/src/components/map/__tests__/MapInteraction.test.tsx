@@ -184,6 +184,40 @@ describe("MapInteraction", () => {
 		expect(useAppStore.getState().fitAtlas).not.toBe(fit);
 	});
 
+	it("one Esc lets every selected map go: the selection, Find's results, the box's picks (user's rule)", async () => {
+		setup();
+		act(() =>
+			useAppStore.setState({
+				selected: nodeInfo as never,
+				results: [{ x: 1, y: 1 }] as never,
+				query: "boss",
+				boxPicked: [12],
+			}),
+		);
+		act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+		const s = useAppStore.getState();
+		expect([s.selected, s.results, s.query, s.boxPicked]).toEqual([null, [], "", []]);
+	});
+
+	it("Esc in a text box or a dialog (Bookmark all's) keeps the selected maps", async () => {
+		setup();
+		act(() => useAppStore.setState({ boxPicked: [12], results: [{ x: 1, y: 1 }] as never }));
+		const dialog = document.createElement("div");
+		dialog.setAttribute("role", "dialog");
+		const button = document.createElement("button");
+		dialog.append(button);
+		const box = document.createElement("input");
+		document.body.append(box, dialog);
+		for (const t of [box, button])
+			act(() => {
+				t.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+			});
+		expect(useAppStore.getState().boxPicked).toEqual([12]);
+		expect(useAppStore.getState().results).toHaveLength(1);
+		box.remove();
+		dialog.remove();
+	});
+
 	it("a right-click selects what is there and opens the map menu", async () => {
 		const { fm } = setup();
 		act(() => fm.fire("contextmenu", at(440, 200)));

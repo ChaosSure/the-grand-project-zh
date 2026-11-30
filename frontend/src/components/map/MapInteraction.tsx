@@ -335,14 +335,17 @@ export function MapInteraction() {
 		const onKey = async (e: KeyboardEvent) => {
 			const t = e.target as HTMLElement | null;
 			if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+			// (nor in a dialog: its Esc closes it, the maps picked for it stay)
+			if (t?.closest?.("[role='dialog']")) return;
 			if (e.key === "Escape" && mode.kind !== "normal") {
 				setMode({ kind: "normal" }); // (what the mode left behind goes: the effect below)
-			} else if (e.key === "Escape" && useAppStore.getState().selected) {
-				// the selection's box over the map closes first (its x says Esc)
-				useAppStore.getState().select(null);
 			} else if (e.key === "Escape") {
-				// with nothing to cancel, Esc empties Find and takes its rings off the map (user: it only worked in the box)
-				useAppStore.getState().clearFind();
+				// one Esc lets every selected map go at once (user's rule): the map selected (its box), Find's results and
+				// rings (as the search box's x) and box select's picks; before, the selection went first, Find on a second
+				const s = useAppStore.getState();
+				s.select(null);
+				s.clearFind();
+				s.setBoxPicked([]);
 			} else if (e.key === "Enter" && mode.kind === "ghost") {
 				try {
 					await app.placeByHand(mode.ghost.path, mode.centre[0], mode.centre[1]);

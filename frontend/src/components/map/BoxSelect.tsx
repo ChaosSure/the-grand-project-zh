@@ -25,8 +25,8 @@ export function mapsInBox(at: [number, number][], ids: number[], b: Box): number
 
 /**
  * Box select (MapLibre's "Select features with boxZoomEnd"): Shift-drag a box on the map to pick every map in it.
- * They are ringed, and a bar over the map's bottom says how many with Bookmark all (into a group) and its x (or Esc)
- * to let them go. Shift-drag again for another box; Shift held, the map doesn't pan (MapPan) and MapLibre's own
+ * They are ringed, and a bar over the map's bottom says how many with Bookmark all (into a group) and its x to let
+ * them go (Esc too: MapInteraction's, with every other selected map). Shift-drag again for another box; Shift held, the map doesn't pan (MapPan) and MapLibre's own
  * Shift-drag zoom is off (AtlasMap).
  */
 export function BoxSelect() {
@@ -75,22 +75,13 @@ export function BoxSelect() {
 				),
 			);
 		};
-		const esc = (e: KeyboardEvent) => {
-			// not in a text box or a dialog: Esc there closes the dropdown or Bookmark all's own dialog (self review: it
-			// let the picked maps go with it)
-			const t = e.target as HTMLElement | null;
-			if (t?.closest?.("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
-			if (e.key === "Escape" && useAppStore.getState().boxPicked.length) setPicked([]);
-		};
 		el.addEventListener("mousedown", down);
 		window.addEventListener("mousemove", move);
 		window.addEventListener("mouseup", up);
-		window.addEventListener("keydown", esc);
 		return () => {
 			el.removeEventListener("mousedown", down);
 			window.removeEventListener("mousemove", move);
 			window.removeEventListener("mouseup", up);
-			window.removeEventListener("keydown", esc);
 		};
 	}, [map, geo, graph, setPicked]);
 

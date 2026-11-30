@@ -34,7 +34,7 @@ describe("BoxSelect", () => {
 		expect(mapsInBox(at, [1, 2, 3], { x0: 100, y0: 100, x1: 0, y1: 0 })).toEqual([1, 2]);
 	});
 
-	it("Shift-drag draws a box and picks the maps in it: ringed, a bar to bookmark them, Esc lets go", async () => {
+	it("Shift-drag draws a box and picks the maps in it: ringed, a bar to bookmark them", async () => {
 		const { fm } = renderOnMap(<BoxSelect />, { "GET /api/graph": graph });
 		const el = fm.map.getCanvasContainer();
 		// every map at the screen's middle (500, 400): a box round it picks the three
@@ -49,10 +49,6 @@ describe("BoxSelect", () => {
 		expect(screen.getByRole("toolbar", { name: "Maps picked" })).toHaveTextContent("3 maps picked");
 		expect(screen.getByRole("button", { name: "Bookmark all" })).toBeInTheDocument();
 		await waitFor(() => expect(features(fm, "box-picked")).toHaveLength(3));
-		act(() => {
-			window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-		});
-		expect(useAppStore.getState().boxPicked).toEqual([]);
 	});
 
 	it("without Shift, or barely moved (a click), nothing is picked", async () => {
@@ -64,23 +60,6 @@ describe("BoxSelect", () => {
 		mouse(el, "mousedown", 498, 398, { button: 0, shiftKey: true });
 		mouse(window, "mouseup", 501, 401);
 		expect(useAppStore.getState().boxPicked).toEqual([]);
-	});
-
-	it("Esc in a text box or a dialog (Bookmark all's) keeps the picked maps (self review)", async () => {
-		renderOnMap(<BoxSelect />, { "GET /api/graph": graph });
-		act(() => useAppStore.getState().setBoxPicked([1, 2]));
-		await screen.findByRole("toolbar", { name: "Maps picked" });
-		const dialog = document.createElement("div");
-		dialog.setAttribute("role", "dialog");
-		const box = document.createElement("input");
-		document.body.append(box, dialog);
-		for (const t of [box, dialog])
-			act(() => {
-				t.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-			});
-		expect(useAppStore.getState().boxPicked).toEqual([1, 2]);
-		box.remove();
-		dialog.remove();
 	});
 
 	it("its x lets the picked maps go", async () => {
