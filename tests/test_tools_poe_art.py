@@ -5,7 +5,22 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from tools.poe_art import _shifted, bigger_copy, line_up, stash_tab, three_spikes, trimmed
+from tools.poe_art import (
+    TOUR_FRAME,
+    TOUR_JOIN,
+    TOUR_RING_BOX,
+    _shifted,
+    bigger_copy,
+    line_up,
+    stash_tab,
+    three_spikes,
+    tour_bars,
+    tour_clock,
+    tour_frame,
+    tour_join,
+    tour_seams,
+    trimmed,
+)
 
 
 def piece(width: int, strip: tuple[int, int]) -> np.ndarray:
@@ -96,3 +111,61 @@ def test_a_picture_s_4k_copy_is_taken_only_when_bigger(tmp_path):
     assert bigger_copy(tmp_path, "a") == tmp_path / "4k" / "a.png"
     assert bigger_copy(tmp_path, "b") == tmp_path / "b.png"  # (its 4k copy is smaller)
     assert bigger_copy(tmp_path, "c") == tmp_path / "c.png"
+
+
+def test_the_tour_frame_has_its_notch_top_and_bottom():
+    """The selected stop's frame: its bottom half mirrored up from its middle row (user: the chevrons sit in both)."""
+    sel = np.zeros((152, 152, 4), np.uint8)
+    sel[120:141, 60:80] = 255  # a notch-like mark low down
+    f = tour_frame(sel)
+    assert f.shape == (TOUR_FRAME, TOUR_FRAME, 4)
+    assert (f == f[::-1]).all()  # the same both ways up
+    assert f[0:21, 60:80].min() == 255  # the mark mirrored to the top
+
+
+def test_the_tour_clock_sits_in_the_rings_box():
+    """The clock face: the ring over the stone middle, cut to the ring's box (its fills share it, so no offset)."""
+    ring = np.zeros((120, 120, 4), np.uint8)
+    ring[55, 0:13] = (200, 160, 60, 255)  # the ring's band on the left
+    face = np.full((188, 184, 4), (90, 90, 90, 255), np.uint8)  # all stone
+    out = tour_clock(ring, face)
+    assert out.shape == (TOUR_RING_BOX, TOUR_RING_BOX, 4)
+    assert out[55, 55, 3] == 255 and abs(int(out[55, 55, 0]) - 90) <= 1  # the stone in the middle
+    assert out[55, 5, 0] == 200  # the ring over it
+    assert out[2, 2, 3] == 0  # nothing outside the ring
+
+
+def test_the_tour_bars_are_turned_and_take_the_rims_colours():
+    bars = np.zeros((156, 168, 4), np.uint8)
+    bars[:, 0:8] = (60, 110, 200, 255)  # a copper bar on the left (BGRA)
+    out = tour_bars(bars)
+    assert out.shape == (158, 156, 4)  # turned: the bars now lie top and bottom
+    assert out[3, 50, 3] == 255 and out[20, 50, 3] == 0  # the left bar is the top one
+    b, g, r = (int(v) for v in out[3, 50, :3])
+    assert abs(r - g) < 30 and abs(g - b) < 50  # pale gold-grey now, not copper (r >> b)
+
+
+def test_the_tour_seams_are_symmetric_and_see_through_round_the_ornament():
+    frame = np.zeros((96, 96, 4), np.uint8)
+    frame[..., 3] = 255
+    frame[:, 4:6, :3] = 120  # the side's gold line
+    frame[3:5, :, :3] = 120  # the top border's gold line
+    frame[6:16, 6:16, :3] = 2  # the corner's dark inside (the box the user saw)
+    frame[6:16, 16:80, :3] = 25  # the border's band
+    line, ornament = tour_seams(frame)
+    assert line.shape == (16, 7, 4) and (line == line[:, ::-1]).all()  # one line, the same either side
+    assert ornament.shape == (16, 23, 4) and (ornament == ornament[:, ::-1]).all()  # the corner and its mirror
+    assert ornament[10, 11, 3] == 255  # the line's top kept
+    assert ornament[10, 2, 3] == 0  # the dark inside see-through: the border's band shows
+
+
+def test_the_header_ends_blend_into_the_middle_where_they_meet():
+    """The left end's inner columns ease into the middle piece's edge (a darker band showed as a seam: self review)."""
+    end = np.full((118, 103, 4), (10, 10, 10, 255), np.uint8)
+    edge = np.full((118, 4), (22, 22, 22, 255), np.uint8)
+    left = tour_join(end, edge, True)
+    assert (left[:, -1, :3] == 22).all()  # meets the middle's colour
+    assert (left[:, -TOUR_JOIN - 1, :3] == 10).all()  # untouched further out
+    right = tour_join(end, edge, False)
+    assert (right[:, 0, :3] == 22).all() and (right[:, TOUR_JOIN, :3] == 10).all()
+    assert (left[..., 3] == 255).all()  # its outline as it was

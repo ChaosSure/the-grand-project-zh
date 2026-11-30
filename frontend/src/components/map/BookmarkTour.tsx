@@ -1,21 +1,43 @@
-import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon, XIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import arrowBack from "@/assets/poe/goldscrollarrowleft.png";
+import arrowNext from "@/assets/poe/goldscrollarrowright.png";
+import sideFrame from "@/assets/poe/skillunselected.png";
+import bars from "@/assets/poe/tourbars.png";
+import clockFace from "@/assets/poe/tourclockface.png";
+import clockFill from "@/assets/poe/tourclockfill.png";
+import clockNotch from "@/assets/poe/tourclocknotch.png";
+import selFrame from "@/assets/poe/tourframe.png";
+import type { Bookmark } from "@/domain/bookmarks/Bookmarks";
 import { useAppClient } from "@/hooks/app/UseAppClient";
+import { useAppState } from "@/hooks/app/UseAppState";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
+import {
+	type Box,
+	clockDeg,
+	clockNotches,
+	TOUR_H,
+	tourArrows,
+	tourClip,
+	tourDrum,
+	tourSecs,
+	tourSelector,
+	tourTotal,
+} from "@/logic/TourLook";
 import { useAppStore } from "@/store/AppStore";
-
-/** On play, the next bookmark after this many ms. */
-export const TOUR_MS = 3500;
 
 /**
  * A bookmark group's tour (MapLibre's "Jump to a series of locations"): the camera flies to each bookmark of the group
- * in turn and selects it, with Back and Next (or ← →), Play to go on by itself, and its x (or Esc) to end it. Started
- * from a group's play button in Bookmarks; a saved route has no spot of its own, so it is left out.
+ * in turn and selects it. User's design: a panel (the count clock with Play under it, the stop's name, the time between
+ * maps and the whole tour's) above the keystone header holding the drum of stops (the selected one framed between the
+ * selection bars, the others turning away) with the gold arrows for Back and Next (or ← →); a side stop's click goes
+ * there; the x (or Esc) ends it. Started from a group's tour button in Bookmarks; a saved route has no spot of its own,
+ * so it is left out.
  */
 export function BookmarkTour() {
 	const app = useAppClient();
 	const tour = useAppStore((s) => s.tour);
 	const setTour = useAppStore((s) => s.setTour);
+	const secs = useAppStore((s) => s.tourSecs);
 	const flyTo = useAppStore((s) => s.flyTo);
 	const selectLoaded = useAppStore((s) => s.selectLoaded);
 	const showError = useAppStore((s) => s.showError);
@@ -29,7 +51,8 @@ export function BookmarkTour() {
 	const n = stops.length;
 	const at = tour ? Math.min(tour.at, Math.max(0, n - 1)) : 0;
 	const stop = n ? stops[at] : null;
-	const go = (by: number) => tour && n && setTour({ group: tour.group, at: (at + by + n) % n });
+	const goTo = (i: number) => tour && n && setTour({ group: tour.group, at: ((i % n) + n) % n });
+	const go = (by: number) => goTo(at + by);
 
 	// each stop: the camera there, the bookmark selected (once a stop: not again when the list refreshes)
 	const shown = useRef<number | null>(null);
@@ -52,12 +75,12 @@ export function BookmarkTour() {
 		if (!tour) setPlaying(false);
 	}, [tour]);
 
-	// playing: on to the next by itself
+	// playing: on to the next by itself, the time between maps apart
 	useEffect(() => {
 		if (!playing || !tour || n < 2) return;
-		const t = setTimeout(() => setTour({ group: tour.group, at: (at + 1) % n }), TOUR_MS);
+		const t = setTimeout(() => setTour({ group: tour.group, at: (at + 1) % n }), secs * 1000);
 		return () => clearTimeout(t);
-	}, [playing, tour, at, n, setTour]);
+	}, [playing, tour, at, n, secs, setTour]);
 
 	// ← → Esc while it runs (not while typing)
 	useEffect(() => {
@@ -77,43 +100,269 @@ export function BookmarkTour() {
 	});
 
 	if (!tour || !stop) return null;
-	const btn = "rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground";
 	return (
 		<div
 			role="toolbar"
 			aria-label="Bookmark tour"
-			className="absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-md border bg-card/95 px-2 py-1 text-sm shadow"
+			className="absolute bottom-8 left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-[700px] -translate-x-1/2 flex-col items-center gap-1.5"
 		>
-			<button type="button" aria-label="Back" title="Back (←)" onClick={() => go(-1)} className={btn}>
-				<ChevronLeftIcon className="size-4" />
-			</button>
-			<button
-				type="button"
-				aria-label={playing ? "Pause" : "Play"}
-				title={playing ? "Pause" : "Go on by itself"}
-				onClick={() => setPlaying(!playing)}
-				className={btn}
-			>
-				{playing ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4" />}
-			</button>
-			<span className="min-w-0 max-w-64 truncate px-1">
-				<span className="text-muted-foreground">
-					{tour.group} {at + 1}/{n}
-				</span>{" "}
-				{stop.name}
+			<TourPanel
+				group={tour.group}
+				stop={stop}
+				at={at}
+				n={n}
+				secs={secs}
+				playing={playing}
+				onPlay={() => setPlaying(!playing)}
+				onEnd={() => setTour(null)}
+			/>
+			<TourHeader stops={stops} at={at} onGo={goTo} />
+		</div>
+	);
+}
+
+/** The panel: the count clock with Play (Pause) under it | the stop's name and where it is in the group | the time
+ * between maps (typed) and the whole tour's, the x off the first box's corner. */
+function TourPanel(p: {
+	group: string;
+	stop: Bookmark;
+	at: number;
+	n: number;
+	secs: number;
+	playing: boolean;
+	onPlay: () => void;
+	onEnd: () => void;
+}) {
+	const setSecs = useAppStore((s) => s.setTourSecs);
+	const id = useId();
+	// what is typed, used as it changes when it is a number (kept within range); back to the setting on leaving the box
+	const [text, setText] = useState(String(p.secs));
+	const typing = useRef(false);
+	useEffect(() => {
+		if (!typing.current) setText(String(p.secs));
+	}, [p.secs]);
+	return (
+		<div className="poe-panel poe-panel-sm poe-tour-panel">
+			<span style={{ gridColumn: 1, gridRow: "1 / 3", alignSelf: "end", justifySelf: "center" }}>
+				<TourClock at={p.at} n={p.n} />
 			</span>
-			<button type="button" aria-label="Next" title="Next (→)" onClick={() => go(1)} className={btn}>
-				<ChevronRightIcon className="size-4" />
-			</button>
 			<button
 				type="button"
-				aria-label="End the tour"
-				title="End the tour (Esc)"
-				onClick={() => setTour(null)}
-				className={btn}
+				className="poe-btn inline-flex items-center justify-center gap-1 whitespace-nowrap"
+				// (as wide for Pause as for Play: nothing moves when its word changes)
+				style={{ gridColumn: 1, gridRow: 4, height: 30, ["--btn-h" as string]: "30px", minWidth: 96 }}
+				aria-label={p.playing ? "Pause" : "Play"}
+				title={p.playing ? "Pause" : "Go on by itself"}
+				onClick={p.onPlay}
 			>
-				<XIcon className="size-4" />
+				<svg viewBox="0 0 24 24" width={11} height={11} fill="currentColor" aria-hidden="true">
+					<path d={p.playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M6 4l14 8-14 8z"} />
+				</svg>
+				{p.playing ? "Pause" : "Play"}
+			</button>
+			<span className="poe-tour-seam" style={{ gridColumn: 2 }} aria-hidden="true" />
+			<div
+				className="poe-tour-text flex min-w-[170px] flex-col items-center"
+				style={{ gridColumn: 3, gridRow: 2, alignSelf: "baseline" }}
+			>
+				<span className="text-base text-[#f1dfb0]">{p.stop.name}</span>
+				<span className="text-[13px] text-[#7f7f7f]">
+					{p.group} · stop <b className="font-normal text-white">{p.at + 1}</b> of {p.n}
+				</span>
+			</div>
+			<span className="poe-tour-seam" style={{ gridColumn: 4 }} aria-hidden="true" />
+			<label
+				htmlFor={id}
+				className="poe-tour-text text-sm text-[#9a968c]"
+				style={{ gridColumn: 5, gridRow: 2, alignSelf: "baseline", justifySelf: "end" }}
+			>
+				Between maps
+			</label>
+			<span className="poe-tour-text relative inline-flex" style={{ gridColumn: 6, gridRow: 2, alignSelf: "baseline" }}>
+				<span className="poe-input poe-tour-box w-full">
+					<input
+						id={id}
+						type="number"
+						inputMode="decimal"
+						step={0.5}
+						value={text}
+						onChange={(e) => {
+							typing.current = true;
+							setText(e.target.value);
+							const v = tourSecs(e.target.value);
+							if (v !== null) setSecs(v);
+						}}
+						onBlur={() => {
+							typing.current = false;
+							setText(String(p.secs));
+						}}
+					/>
+					<span className="select-none text-[14px] text-[#8c8574]">s</span>
+				</span>
+				{/* the x on the first box's top-right corner's diagonal: a 22 px circle touching the corner (user) */}
+				<button
+					type="button"
+					aria-label="End the tour"
+					title="End the tour (Esc)"
+					onClick={p.onEnd}
+					className="poe-close absolute"
+					style={{ width: 22, height: 22, left: "calc(100% - 3.2px)", top: -18.8 }}
+				/>
+			</span>
+			<span
+				className="poe-tour-text text-sm text-[#9a968c]"
+				style={{ gridColumn: 5, gridRow: 4, alignSelf: "center", justifySelf: "end" }}
+			>
+				Whole tour
+			</span>
+			<span className="poe-tour-text inline-flex" style={{ gridColumn: 6, gridRow: 4, alignSelf: "stretch" }}>
+				{/* worked out, not typed: in a softer colour (user) */}
+				<output className="poe-input poe-tour-box w-full text-[#b3a993]" aria-label="Whole tour">
+					{tourTotal(p.n, p.secs)}
+				</output>
+			</span>
+		</div>
+	);
+}
+
+/** The count clock (user's pick): the boss tracker's ring round the stone middle, its teal fill round to the stop shown,
+ * a notch between stops (up to 24), "3/9" in the middle. */
+function TourClock({ at, n, size = 50 }: { at: number; n: number; size?: number }) {
+	const deg = clockDeg(at, n);
+	const mask = `conic-gradient(#000 0 ${deg}deg, transparent ${deg}deg 360deg)`;
+	const u = size / 111; // (the pictures' 111 px box)
+	const nw = Math.max(1.6, 3 * u);
+	const out = 56 * u; // the notch's outer end from the middle (the ring's band: 42..56 of the box)
+	const img = { position: "absolute", inset: 0, width: "100%", height: "100%" } as const;
+	return (
+		<span
+			role="img"
+			className="relative inline-block"
+			style={{ width: size, height: size }}
+			aria-label={`stop ${at + 1} of ${n}`}
+		>
+			<img src={clockFace} alt="" style={img} />
+			<img src={clockFill} alt="" style={{ ...img, WebkitMaskImage: mask, maskImage: mask }} />
+			{clockNotches(n).map((a) => (
+				<img
+					key={a}
+					src={clockNotch}
+					alt=""
+					style={{
+						position: "absolute",
+						left: size / 2 - nw / 2,
+						top: size / 2 - out,
+						width: nw,
+						height: 15 * u,
+						transformOrigin: `${nw / 2}px ${out}px`,
+						transform: `rotate(${a}deg)`,
+					}}
+				/>
+			))}
+			<span
+				className="poe-tour-text absolute inset-0 grid place-items-center text-white"
+				style={{ fontSize: Math.round(size * 0.25), fontVariant: "normal" }}
+			>
+				{at + 1}/{n}
+			</span>
+		</span>
+	);
+}
+
+/** The keystone header (trimmed along its own curve), the gold arrows and the drum of stops: the selected one in the
+ * mirrored frame between the selection bars (on the rims' thin lines, the chevrons in the frame's notches), the others
+ * turning away and fading, each clickable. */
+function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: (i: number) => void }) {
+	const n = stops.length;
+	const s = tourSelector();
+	const arrows = tourArrows();
+	const stopAt = (k: number) => (((at + k) % n) + n) % n;
+	const box = (b: Box) => ({ left: b.left, right: b.right, top: b.top, width: b.width, height: b.height });
+	return (
+		<div className="poe-tour-header w-full" style={{ ["--tour-h" as string]: `${TOUR_H}px`, clipPath: tourClip() }}>
+			<button
+				type="button"
+				className="poe-tour-arrow"
+				style={box(arrows.back)}
+				aria-label="Back"
+				title="Back (←)"
+				onClick={() => onGo(at - 1)}
+			>
+				<img src={arrowBack} alt="" />
+			</button>
+			{tourDrum(n).map((d) => {
+				const i = stopAt(d.k);
+				return (
+					<button
+						key={d.k}
+						type="button"
+						aria-label={`Go to ${stops[i].name}`}
+						title={stops[i].name}
+						onClick={() => onGo(i)}
+						className="absolute"
+						style={{
+							left: `calc(50% + ${d.x}px)`,
+							top: s.cy,
+							width: d.size,
+							height: d.size,
+							opacity: d.opacity,
+							transform: `translate(-50%, -50%) perspective(320px) rotateY(${d.turn}deg)`,
+						}}
+					>
+						<StopPicture stop={stops[i]} />
+						<img
+							src={sideFrame}
+							alt=""
+							// (max-w-none: the base style caps a picture at its box's width, which squeezed the frame
+							// round the picture to 100% and let the picture show at its right: self review)
+							className="pointer-events-none absolute max-w-none"
+							style={{ inset: "-9%", width: "118%", height: "118%" }}
+						/>
+					</button>
+				);
+			})}
+			<span
+				className="absolute"
+				style={{ left: "50%", top: s.cy, width: s.pic, height: s.pic, transform: "translate(-50%, -50%)" }}
+			>
+				<StopPicture stop={stops[at]} />
+			</span>
+			<img
+				src={selFrame}
+				alt=""
+				className="pointer-events-none absolute"
+				style={{ left: `calc(50% - ${s.frame / 2}px)`, top: s.frameTop, width: s.frame, height: s.frame }}
+			/>
+			<img
+				src={bars}
+				alt=""
+				className="pointer-events-none absolute z-[4]"
+				style={{ left: `calc(50% + ${s.barsLeft}px)`, top: s.barsTop, width: s.barsW, height: s.barsH }}
+			/>
+			<button
+				type="button"
+				className="poe-tour-arrow"
+				style={box(arrows.next)}
+				aria-label="Next"
+				title="Next (→)"
+				onClick={() => onGo(at + 1)}
+			>
+				<img src={arrowNext} alt="" />
 			</button>
 		</div>
+	);
+}
+
+/** A stop's map preview, as Find's rows show it (the ground round it from the map's own tiles); blank while none. */
+function StopPicture({ stop }: { stop: Bookmark }) {
+	const app = useAppClient();
+	const state = useAppState().data;
+	const [failed, setFailed] = useState("");
+	const gen = state?.generation;
+	const url = gen === undefined ? "" : app.cropUrl(stop.x, stop.y, gen, state?.terrain_version ?? 0);
+	// (pinned to its box: in a grid its 64 px picture set the track and spilled past a smaller side frame: self review)
+	if (!url || failed === url) return <span className="absolute inset-0 bg-map" />;
+	return (
+		<img src={url} alt="" onError={() => setFailed(url)} className="absolute inset-0 size-full bg-map object-cover" />
 	);
 }

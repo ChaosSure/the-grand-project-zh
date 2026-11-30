@@ -23,6 +23,11 @@ does that for single pictures, the plain copies). These are made from several:
   rarity (two-line normal, magic, rare, unique; the runic one for a map with an Expedition; the one-line white one),
   their separators, the abyss symbol, and the map rings (hovered, selected, Find's results): copied as they are, cut to
   their art, each from its 4k copy where that is bigger.
+- tour: the bookmark tour (user's design, rounds of mock-ups): the keystone passive header and the gold scroll arrows
+  (copied, cut); the count clock (the boss selector's tracker ring round the atlas tracker's stone middle, its teal
+  fill and notch, in the ring's own box); the selected stop's frame (skillselected, its bottom half mirrored up so it
+  has its notch top and bottom) and the side stops' (skillunselected); the selection bars turned and recoloured to
+  the header's rim; the seams between the panel's parts, from the panel frame (so after frame).
 """
 
 from __future__ import annotations
@@ -271,6 +276,129 @@ def make_close(ui: Path, out: Path) -> None:
     three_spikes(Image.open(ui / "common" / "4k" / "buttonclosenormal.png")).save(out / "buttonclosethree.png")
 
 
+TOUR_ART = [  # the bookmark tour's pictures copied as they are, cut to their art, from the 4k copy where bigger
+    ("ingame", [f"keystonepassiveheader{p}" for p in ("left", "middle", "right")]),
+    ("ingame", ["goldscrollarrowleft", "goldscrollarrowright"]),
+    ("ingame/mobile/charactercreation", ["skillunselected"]),
+]
+TOUR_RING_BOX = 111  # px: the boss selector's tracker ring and its fills sit in this box (top left) of their 120 px
+TOUR_RING_C = 55.0  # px: the ring's centre in that box
+TOUR_HOLE_R = 43.5  # px: the stone middle's radius, tucked just under the ring's inner edge (42.5)
+TOUR_STONE_C, TOUR_STONE_R = 91.5, 54.0  # px: the atlas tracker face's stone middle (centre, radius inside its rim)
+TOUR_NOTCH = (15, 3)  # px: the tracker's notch, rows x columns of its picture
+TOUR_FRAME = 141  # px: the selected skill frame (skillselected) cut to its art, square
+TOUR_BARS_W = 158  # px: the selection bars' picture across both bars (scrollframeselectionarrows), its margin cut
+TOUR_RIM_STOPS = [  # the keystone header's rim, darkest to brightest (its middle picture's lines): brightness, RGB
+    (0.0, (6, 5, 3)), (0.22, (62, 56, 34)), (0.45, (105, 97, 65)), (0.7, (172, 168, 132)), (0.85, (196, 191, 160)),
+    (1.0, (228, 225, 200)),
+]  # fmt: skip
+TOUR_RIM_MIX = 0.9  # how far the bars go from their own copper to the rim's colours (user: E4)
+TOUR_SEAM_ROWS = (30, 46)  # rows of the frame's left side (away from its corners) the seam line repeats
+TOUR_SEAM_COLS = [7, 6, 5, 4, 5, 6, 7]  # the frame side's gold line (4-5) and dark seams, made symmetric
+TOUR_ORNAMENT_DIFF = 25  # a top-left corner pixel this far from the plain top border (brightness) is its ornament
+TOUR_JOIN = 12  # px: the header ends' inner columns blended into the middle piece's edge (a seam showed: self review)
+
+
+def tour_clock(ring: np.ndarray, face: np.ndarray) -> np.ndarray:
+    """The tour's count clock face: the boss selector's tracker ring (progresstrackerbackground, user's pick) round the
+    stone middle of the atlas tracker's face (backgroundprogresstracker), in the ring's own box so its fills (the
+    same box) sit in its channel. Both RGBA arrays as the game's pictures are (not cut)."""
+    ring, face = ring.astype(np.float32), face.astype(np.float32)
+    k = TOUR_HOLE_R / TOUR_STONE_R
+    m = np.float32([[k, 0, TOUR_RING_C - TOUR_STONE_C * k], [0, k, TOUR_RING_C - TOUR_STONE_C * k]])
+    stone = cv2.warpAffine(face, m, ring.shape[1::-1], flags=cv2.INTER_AREA)
+    yy, xx = np.mgrid[: ring.shape[0], : ring.shape[1]]
+    stone[..., 3] *= np.clip(TOUR_HOLE_R + 0.5 - np.hypot(xx - TOUR_RING_C, yy - TOUR_RING_C), 0, 1)
+    out = np.zeros_like(ring)
+    for top in (stone, ring):  # the ring over the stone
+        a = top[..., 3:] / 255
+        out[..., :3] = top[..., :3] * a + out[..., :3] * (1 - a)
+        out[..., 3:] = 255 * (a + out[..., 3:] / 255 * (1 - a))
+    return np.clip(out[:TOUR_RING_BOX, :TOUR_RING_BOX], 0, 255).round().astype(np.uint8)
+
+
+def tour_frame(sel: np.ndarray) -> np.ndarray:
+    """The selected stop's frame: the selected skill frame with its bottom half mirrored up from its middle row, so it
+    has its notch top and bottom (user's idea: the chevrons sit in them)."""
+    f = sel[:TOUR_FRAME, :TOUR_FRAME].copy()
+    mid = TOUR_FRAME // 2
+    f[:mid] = f[TOUR_FRAME - 1 : TOUR_FRAME - 1 - mid : -1]
+    return f
+
+
+def tour_bars(bars: np.ndarray) -> np.ndarray:
+    """The selection bars turned to lie top and bottom (their chevrons pointing in), recoloured most of the way from
+    their copper to the keystone header rim's pale gold (user: E4)."""
+    b = cv2.rotate(bars[:, :TOUR_BARS_W].astype(np.float32), cv2.ROTATE_90_CLOCKWISE)
+    rgb = b[..., :3][..., ::-1]  # (RGB, the stops' order)
+    lum = (0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]) / 255
+    lum = np.clip(lum / np.percentile(lum[b[..., 3] > 200], 99), 0, 1)
+    at = np.float32([s for s, _ in TOUR_RIM_STOPS])
+    rim = np.stack([np.interp(lum, at, [c[i] for _, c in TOUR_RIM_STOPS]) for i in range(3)], -1)
+    b[..., :3] = (rgb * (1 - TOUR_RIM_MIX) + rim * TOUR_RIM_MIX)[..., ::-1]
+    return np.clip(b, 0, 255).round().astype(np.uint8)
+
+
+def tour_seams(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The lines between the tour panel's parts, from the panel frame (stashframe9, its 16 px ring): the frame side's
+    gold line and dark seams made symmetric (a strip to repeat down), and where it meets the top border the ornament of
+    the frame's top-left corner merged with its mirror (user's sketch) with the rest of the corner see-through, so the
+    border's own band runs up to the line (the corner's inside was a dark box: user)."""
+    line = frame[slice(*TOUR_SEAM_ROWS), :16][:, TOUR_SEAM_COLS]
+    g = cv2.cvtColor(np.ascontiguousarray(frame[..., :3]), cv2.COLOR_BGR2GRAY).astype(int)
+    plain = g[:16, 20:76].mean(1)  # the plain top border, row by row
+    corner = frame[:16, :16].copy()
+    keep = np.zeros((16, 16), bool)
+    keep[5:, 4:7] = True  # the line's top (its gold and dark seam), brighter in the corner
+    for y in range(9):
+        for x in range(4, 12):
+            keep[y, x] |= abs(g[y, x] - plain[y]) > TOUR_ORNAMENT_DIFF  # the curl and the break in the gold line
+    corner[..., 3] = np.where(keep, corner[..., 3], 0)
+    ornament = np.hstack([corner[:, 4:16][:, ::-1], corner[:, 5:16]])  # with its mirror, merged on the gold line
+    return line, ornament
+
+
+def tour_join(end: np.ndarray, middle_edge: np.ndarray, inner_right: bool) -> np.ndarray:
+    """A header end with its inner TOUR_JOIN columns blended, row by row, into the middle piece's edge column it meets
+    (the left end's band is darker than the middle's: the step showed as a seam where the middle is stretched)."""
+    e = end.astype(np.float32)
+    w = np.linspace(0, 1, TOUR_JOIN + 1)[1:]  # 0 -> 1 towards the join
+    cols = np.arange(e.shape[1] - TOUR_JOIN, e.shape[1]) if inner_right else np.arange(TOUR_JOIN)[::-1]
+    for c, t in zip(cols, w, strict=True):
+        e[:, c, :3] = e[:, c, :3] * (1 - t) + middle_edge[:, :3].astype(np.float32) * t
+    return np.clip(e, 0, 255).round().astype(np.uint8)
+
+
+def make_tour(ui: Path, out: Path) -> None:
+    for folder, names in TOUR_ART:
+        for name in names:
+            trimmed(Image.open(bigger_copy(ui / folder, name))).save(out / f"{name}.png")
+    head = {
+        p: cv2.imread(str(out / f"keystonepassiveheader{p}.png"), cv2.IMREAD_UNCHANGED)
+        for p in ("left", "middle", "right")
+    }
+    cv2.imwrite(str(out / "keystonepassiveheaderleft.png"), tour_join(head["left"], head["middle"][:, 0], True))
+    cv2.imwrite(str(out / "keystonepassiveheaderright.png"), tour_join(head["right"], head["middle"][:, -1], False))
+
+    def game(*parts: str) -> np.ndarray:
+        """A game picture as it is (not cut: these line up by their own boxes), BGRA."""
+        return cv2.imread(str(ui.joinpath("ingame", *parts)), cv2.IMREAD_UNCHANGED)
+
+    def save(im: np.ndarray, name: str) -> None:
+        cv2.imwrite(str(out / name), im)
+
+    boss = ("mapdevicewindow", "bossselector")
+    save(tour_clock(game(*boss, "progresstrackerbackground.png"), game("atlasscreen", "backgroundprogresstracker.png")),
+         "tourclockface.png")  # fmt: skip
+    save(game(*boss, "progresstrackertanglefill.png")[:TOUR_RING_BOX, :TOUR_RING_BOX], "tourclockfill.png")
+    save(game(*boss, "progresstrackernotche.png")[: TOUR_NOTCH[0], : TOUR_NOTCH[1]], "tourclocknotch.png")
+    save(tour_frame(game("mobile", "charactercreation", "skillselected.png")), "tourframe.png")
+    save(tour_bars(game("mobile", "stash", "scrollframeselectionarrows.png")), "tourbars.png")
+    line, ornament = tour_seams(cv2.imread(str(out / "stashframe9.png"), cv2.IMREAD_UNCHANGED))
+    save(line, "tourseam.png")
+    save(ornament, "tourseamtop.png")
+
+
 MAKERS = {
     "tabs": make_tabs,
     "bar": make_bar,
@@ -278,6 +406,7 @@ MAKERS = {
     "grain": make_grain,
     "close": make_close,
     "tooltip": make_tooltip,
+    "tour": make_tour,  # (after frame: its seams are made from the panel frame)
 }
 
 

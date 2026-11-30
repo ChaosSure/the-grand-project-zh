@@ -1,7 +1,8 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BookmarkTour, TOUR_MS } from "@/components/map/BookmarkTour";
+import { BookmarkTour } from "@/components/map/BookmarkTour";
 import type { Bookmarks } from "@/domain/bookmarks/Bookmarks";
+import { TOUR_SECS } from "@/logic/TourLook";
 import { useAppStore } from "@/store/AppStore";
 import { nodeInfo } from "@/test/Fixtures";
 import { renderWithApp, resetStore } from "@/test/RenderWithApp";
@@ -48,19 +49,42 @@ describe("BookmarkTour", () => {
 		expect(screen.queryByRole("toolbar", { name: "Bookmark tour" })).toBeNull();
 	});
 
-	it("flies to each bookmark of the group in turn and selects it (routes left out), Back and Next going round", async () => {
+	it("flies to each bookmark of the group in turn and selects it (routes left out), the arrows going round", async () => {
 		const { user, calls } = renderWithApp(<BookmarkTour />, app);
 		start();
 		const bar = await screen.findByRole("toolbar", { name: "Bookmark tour" });
-		expect(bar).toHaveTextContent("Boss 1/3 first");
+		expect(bar).toHaveTextContent("first");
+		expect(bar).toHaveTextContent("Boss · stop 1 of 3");
+		expect(screen.getByRole("img", { name: "stop 1 of 3" })).toHaveTextContent("1/3"); // the count clock
 		expect(useAppStore.getState().fly).toMatchObject({ x: 10, y: 0 });
 		await waitFor(() => expect(calls.find((c) => c.path === "/api/info")?.params).toEqual({ kind: "bookmark", id: 1 }));
 		await user.click(screen.getByRole("button", { name: "Next" }));
-		expect(bar).toHaveTextContent("Boss 2/3 second");
+		expect(bar).toHaveTextContent("Boss · stop 2 of 3");
 		expect(useAppStore.getState().fly).toMatchObject({ x: 20 });
 		await user.click(screen.getByRole("button", { name: "Back" }));
 		await user.click(screen.getByRole("button", { name: "Back" }));
-		expect(bar).toHaveTextContent("Boss 3/3 third"); // (round to the end)
+		expect(bar).toHaveTextContent("Boss · stop 3 of 3"); // (round to the end)
+	});
+
+	it("the drum's side stops go there when clicked; one stop has none", async () => {
+		const { user } = renderWithApp(<BookmarkTour />, app);
+		start();
+		const bar = await screen.findByRole("toolbar", { name: "Bookmark tour" });
+		// 3 stops: one each side of the first, round the ends
+		expect(screen.getByRole("button", { name: "Go to second" })).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Go to third" }));
+		expect(bar).toHaveTextContent("Boss · stop 3 of 3");
+		act(() => useAppStore.getState().setTour(null));
+	});
+
+	it("a group of one stop: no side stops", async () => {
+		renderWithApp(<BookmarkTour />, {
+			...app,
+			"GET /api/bookmarks": { groups: [{ name: "Boss", hidden: false, items: [mark(1, "only", 5)] }] },
+		});
+		start();
+		await screen.findByRole("toolbar", { name: "Bookmark tour" });
+		expect(screen.queryAllByRole("button", { name: /^Go to / })).toHaveLength(0);
 	});
 
 	it("← → step it, Esc or its x ends it", async () => {
@@ -68,9 +92,9 @@ describe("BookmarkTour", () => {
 		start();
 		const bar = await screen.findByRole("toolbar", { name: "Bookmark tour" });
 		key("ArrowRight");
-		expect(bar).toHaveTextContent("2/3");
+		expect(bar).toHaveTextContent("stop 2 of 3");
 		key("ArrowLeft");
-		expect(bar).toHaveTextContent("1/3");
+		expect(bar).toHaveTextContent("stop 1 of 3");
 		key("Escape");
 		expect(useAppStore.getState().tour).toBeNull();
 		start();
@@ -78,17 +102,38 @@ describe("BookmarkTour", () => {
 		expect(useAppStore.getState().tour).toBeNull();
 	});
 
-	it("Play goes on by itself; Pause stops it", async () => {
+	it("Play goes on by itself the time between maps apart; Pause stops it", async () => {
 		renderWithApp(<BookmarkTour />, app);
 		start();
 		const bar = await screen.findByRole("toolbar", { name: "Bookmark tour" });
 		vi.useFakeTimers();
 		act(() => screen.getByRole("button", { name: "Play" }).click());
-		act(() => vi.advanceTimersByTime(TOUR_MS));
-		expect(bar).toHaveTextContent("2/3");
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 1000));
+		expect(bar).toHaveTextContent("stop 2 of 3");
 		act(() => screen.getByRole("button", { name: "Pause" }).click());
-		act(() => vi.advanceTimersByTime(TOUR_MS * 2));
-		expect(bar).toHaveTextContent("2/3");
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 3000));
+		expect(bar).toHaveTextContent("stop 2 of 3");
+	});
+
+	it("the time between maps is typed (kept within range); the whole tour's follows", async () => {
+		renderWithApp(<BookmarkTour />, app);
+		start();
+		await screen.findByRole("toolbar", { name: "Bookmark tour" });
+		const box = screen.getByLabelText("Between maps");
+		expect(box).toHaveValue(TOUR_SECS);
+		expect(screen.getByRole("status", { name: "Whole tour" })).toHaveTextContent("0:07"); // 2 waits of 3.5 s
+		fireEvent.change(box, { target: { value: "30" } });
+		expect(useAppStore.getState().tourSecs).toBe(30);
+		expect(screen.getByRole("status", { name: "Whole tour" })).toHaveTextContent("1:00");
+		fireEvent.change(box, { target: { value: "0.2" } });
+		expect(useAppStore.getState().tourSecs).toBe(1); // (the least)
+		fireEvent.change(box, { target: { value: "" } }); // (not a number: the setting stays)
+		expect(useAppStore.getState().tourSecs).toBe(1);
+		fireEvent.blur(box);
+		expect(box).toHaveValue(1); // the box shows the setting again
+		// typing in it doesn't step the tour
+		fireEvent.keyDown(box, { key: "ArrowRight" });
+		expect(useAppStore.getState().tour?.at).toBe(0);
 	});
 
 	it("a group with no bookmark left: the tour ends", async () => {

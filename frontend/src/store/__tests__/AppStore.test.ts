@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StaleError } from "@/api/Http";
+import { TOUR_SECS } from "@/logic/TourLook";
 import { useAppStore } from "@/store/AppStore";
 import { resetStore } from "@/test/RenderWithApp";
 
@@ -75,6 +76,15 @@ describe("useAppStore", () => {
 		s.setTour({ group: "Towers", at: 1 });
 		s.resetAtlas();
 		expect([useAppStore.getState().boxPicked, useAppStore.getState().tour]).toEqual([[], null]);
+	});
+
+	it("the tour's time between maps starts at TOUR_SECS and keeps what is set (another atlas too)", () => {
+		const s = useAppStore.getState();
+		expect(s.tourSecs).toBe(TOUR_SECS);
+		s.setTourSecs(8);
+		s.resetAtlas();
+		expect(useAppStore.getState().tourSecs).toBe(8);
+		resetStore();
 	});
 
 	it("tracking another route ends adjusting one; tracking the same one doesn't (CodeRabbit)", () => {

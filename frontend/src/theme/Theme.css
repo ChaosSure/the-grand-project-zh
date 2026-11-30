@@ -785,3 +785,97 @@ button:hover:not(:disabled) > .poe-droparrow {
 	outline: none;
 	filter: brightness(1.2) drop-shadow(0 0 2px rgb(255 237 175 / 0.75));
 }
+
+/* the bookmark tour (user's design, nine rounds of mock-ups; tools.poe_art tour): a panel of three parts above the
+   keystone header holding the drum of stops. The panel is one grid, so the rows line up across its parts (user): the
+   name's and "Between maps"' baselines, and Play's and the "Whole tour" box's edges. Columns: clock | seam | name |
+   seam | words | boxes; rows: the clock's top, the first row, a gap, the second row */
+.poe-tour-panel {
+	display: inline-grid;
+	grid-template-columns: auto 10.06px auto 10.06px auto auto;
+	grid-template-rows: auto auto 6px 30px;
+	column-gap: 14px;
+	padding: 9px 24px 8px 14px;
+	position: relative;
+}
+.poe-tour-text {
+	font-family: "Fontin SmallCaps", "Fontin", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+	font-variant: small-caps;
+	letter-spacing: 0.02em;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
+	white-space: nowrap;
+}
+/* the lines between the parts: the panel frame's side (its gold line and dark seams) from the top border's gold line
+   (2.2 px in at the frame's 7/16 scale) to the bottom one's (2.6 px in), the frame corner's ornament and its mirror
+   where it meets the top border (user's sketch; the border's band runs up to the line either side) */
+.poe-tour-seam {
+	grid-row: 1 / -1;
+	align-self: stretch;
+	position: relative;
+	margin: calc(2.2px - 9px - 7px) 0 calc(2.6px - 8px - 7px);
+	background: url("../assets/poe/tourseam.png") center top / 3.06px 7px repeat-y;
+}
+.poe-tour-seam::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: -2.2px;
+	width: 10.06px;
+	height: 7px;
+	transform: translateX(-50%);
+	background: url("../assets/poe/tourseamtop.png") center / 100% 100% no-repeat;
+}
+/* the times' boxes: the page's number box, the unit inside it and not typed (user) */
+.poe-tour-box {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 3px;
+	height: 30px;
+	min-width: 78px;
+	padding: 0 2px;
+	font-size: 15px;
+	color: #f2ead8;
+}
+.poe-tour-box input {
+	width: 3.2em;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: right;
+	appearance: textfield;
+}
+.poe-tour-box input::-webkit-inner-spin-button,
+.poe-tour-box input::-webkit-outer-spin-button {
+	appearance: none;
+	margin: 0;
+}
+.poe-tour-box:focus-within {
+	filter: brightness(1.35);
+}
+/* the keystone passive header (user's pick), its ends 103 x 118 and the middle stretched between them */
+.poe-tour-header {
+	--cap: calc(var(--tour-h) * 103 / 118);
+	position: relative;
+	overflow: hidden;
+	height: var(--tour-h);
+	background:
+		url("../assets/poe/keystonepassiveheaderleft.png") left center / auto 100% no-repeat,
+		url("../assets/poe/keystonepassiveheaderright.png") right center / auto 100% no-repeat,
+		url("../assets/poe/keystonepassiveheadermiddle.png") center / calc(100% - 2 * var(--cap) + 4px) 100% no-repeat;
+}
+.poe-tour-arrow {
+	position: absolute;
+	z-index: 6;
+	filter: drop-shadow(0 1px 3px #000);
+}
+.poe-tour-arrow:hover {
+	filter: drop-shadow(0 1px 3px #000) brightness(1.2);
+}
+.poe-tour-arrow img {
+	display: block;
+	width: 100%;
+	height: 100%;
+}

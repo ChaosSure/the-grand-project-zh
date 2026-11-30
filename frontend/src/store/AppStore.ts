@@ -8,6 +8,7 @@ import type { ResultRow } from "@/domain/find/SearchResult";
 import type { ItemInfo } from "@/domain/map/ItemInfo";
 import type { ReplayPlan } from "@/domain/replay/ReplayPlan";
 import type { Point } from "@/logic/Geo";
+import { TOUR_SECS } from "@/logic/TourLook";
 
 /** What a click on the map does. */
 /** The tabs that became pages of another (user's side panel: Find, View, Bookmarks, Atlases, Log): id -> [tab, page].
@@ -153,6 +154,9 @@ export interface AppStoreState {
 	/** A bookmark group's tour (BookmarkTour): the camera flying from one bookmark to the next. */
 	tour: { group: string; at: number } | null;
 	setTour: (tour: { group: string; at: number } | null) => void;
+	/** s between the tour's maps while it plays (typed in the tour's panel; the page's own, kept while the page is open). */
+	tourSecs: number;
+	setTourSecs: (secs: number) => void;
 	fitAtlas: number;
 	requestFit: () => void;
 	/** Fit an area of the atlas in the view (a saved route: its whole line, with room round it). */
@@ -332,6 +336,8 @@ export const useAppStore = create<AppStoreState>()((set) => ({
 	flyTo: (x, y, px, clearTop) => set((s) => ({ fly: { x, y, px, clearTop, n: (s.fly?.n ?? 0) + 1 } })),
 	tour: null,
 	setTour: (tour) => set({ tour }),
+	tourSecs: TOUR_SECS,
+	setTourSecs: (tourSecs) => set({ tourSecs }),
 	fitAtlas: 0,
 	requestFit: () => set((s) => ({ fitAtlas: s.fitAtlas + 1 })),
 	fitTo: null,
