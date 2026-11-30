@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Geo } from "@/logic/Geo";
-import { iconMinZoom, iconPx, iconSize, nodeRadius, ringRadius, worldSize, zoomAt } from "@/logic/map/Sizes";
+import { iconMinZoom, iconPx, iconRooms, iconSize, nodeRadius, ringRadius, worldSize, zoomAt } from "@/logic/map/Sizes";
 import { mapInfo as info } from "@/test/Fixtures";
 
 const geo = new Geo(info);
@@ -42,5 +42,16 @@ describe("Sizes", () => {
 		const size = iconSize(geo, info, 1) as unknown[];
 		expect(size[3]).toBe(z0);
 		expect(iconPx(geo, info, z0 + 1, 2)).toBeCloseTo(4 * iconPx(geo, info, z0, 1));
+	});
+
+	it("a type whose ring reaches past the plain one is drawn that much bigger, in the game's art only (user)", () => {
+		const withRooms = { ...info, sprite: { ...info.sprite, rooms: { MapBossSpecial: 1.27 } } };
+		expect(iconRooms(withRooms, "game art")).toEqual({ MapBossSpecial: 1.27 });
+		expect(iconRooms(withRooms, undefined)).toEqual({ MapBossSpecial: 1.27 }); // (the default style)
+		for (const style of ["outline", "flat colour", "from screenshots"]) expect(iconRooms(withRooms, style)).toEqual({});
+		const plain = iconSize(geo, info, 1) as unknown[];
+		const size = iconSize(geo, info, 1, { MapBossSpecial: 1.27 }) as unknown[];
+		expect(size[3]).toBe(plain[3]); // (the zoom stays the outermost step)
+		expect(size[4]).toEqual(["*", plain[4], ["match", ["get", "name"], "MapBossSpecial", 1.27, 1]]);
 	});
 });

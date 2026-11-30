@@ -20,7 +20,7 @@ from .constants import (
     ICON_CONTENT_NAME,
     ICON_CROP_RIM,
     ICON_DRAW_REV,
-    ICON_FRAME_FADE,
+    ICON_FRAME_MARGIN,
     ICON_FRAME_OF,
     ICON_FRAME_SOLID,
     ICON_INFO,
@@ -226,20 +226,20 @@ def _frame(kind: str = "") -> tuple | None:
 
 
 def _in_frame(art: Image.Image, raw: str, size: int) -> Image.Image | None:
-    """An icon's picture (the art inside the ring) set in its type's ring as the atlas draws it, cut a little past the
-    plain ring's outer edge (a bigger ring fades out there) and drawn `size` px; None without the plain ring."""
+    """An icon's picture (the art inside the ring) set in its type's ring as the atlas draws it, cut at the ring's outer
+    edge, the whole ring kept (icon_room: how much further than the plain ring it reaches), drawn `size` px; None
+    without the plain ring."""
     plain = _frame()
     if plain is None:
         return None
-    im, fx, fy, _out, _hole = _frame(ICON_FRAME_OF.get(raw, "")) or plain
-    r = plain[3]
+    im, fx, fy, out_r, _hole = _frame(ICON_FRAME_OF.get(raw, "")) or plain
+    edge = out_r + ICON_FRAME_MARGIN
     a = np.array(art.getchannel("A"))
     ys, xs = np.nonzero(a > 120)
     if len(xs):
         ax, ay = (xs.min() + xs.max() + 1) / 2, (ys.min() + ys.max() + 1) / 2
     else:
         ax, ay = art.width / 2, art.height / 2
-    edge = r * (1 + ICON_FRAME_FADE)
     pad = int(np.ceil(max(edge, art.width, art.height, im.width, im.height))) + 2
     canvas = Image.new("RGBA", (2 * pad, 2 * pad), (0, 0, 0, 0))
     canvas.alpha_composite(art, (round(pad - ax), round(pad - ay)))
@@ -248,9 +248,48 @@ def _in_frame(art: Image.Image, raw: str, size: int) -> Image.Image | None:
     n = out.width
     yy, xx = np.mgrid[:n, :n]
     d = np.hypot(xx + 0.5 - n / 2, yy + 0.5 - n / 2)
-    fade = np.clip((edge - d) / max(edge - r, 1e-6), 0, 1)  # (whole inside the plain ring, gone at the cut)
+    fade = np.clip((edge - d) / ICON_FRAME_MARGIN, 0, 1)  # (round: the square's corners past the ring cleared)
     out.putalpha(Image.fromarray((np.array(out.getchannel("A")) * fade).astype(np.uint8)))
     return out.resize((size, size), Image.LANCZOS)
+
+
+def _crop_in_ring(crop: np.ndarray, raw: str, size: int) -> Image.Image | None:
+    """A taught on-screen crop (RGB, cut at the rim's outer edge) as the game's art draws icons: what is inside its rim,
+    set in the plain ring (app check: the types with no game art drew bigger than the rest, their rim cut off)."""
+    plain = _frame()
+    if plain is None:
+        return None
+    hh, ww = crop.shape[:2]
+    r = min(hh, ww) / 2 * plain[4] / (plain[3] + ICON_FRAME_MARGIN)  # (the rim's share of the radius left out)
+    cy, cx = hh / 2, ww / 2
+    inner = crop[int(cy - r) : int(np.ceil(cy + r)), int(cx - r) : int(np.ceil(cx + r))]
+    hole = plain[4]
+    n = int(np.ceil(hole * 2)) + 4
+    yy, xx = np.mgrid[:n, :n]
+    disc = np.clip(hole + 2 - np.hypot(xx + 0.5 - n / 2, yy + 0.5 - n / 2), 0, 1)
+    pic = Image.fromarray(np.ascontiguousarray(inner), "RGB").resize((n, n), Image.LANCZOS).convert("RGBA")
+    pic.putalpha(Image.fromarray((disc * 255).astype(np.uint8)))
+    return _in_frame(pic, raw, size)
+
+
+def icon_room(raw: str) -> float:
+    """How much further than the plain ring a type's ring reaches in its picture (1: the plain ring, or not the game's
+    atlas art): the page draws its picture this much bigger, so its art is as big as any other type's."""
+    kind = ICON_FRAME_OF.get(raw)
+    plain, ring = _frame(), _frame(kind) if kind else None
+    if plain is None or ring is None:
+        return 1.0
+    has_art = (
+        rc_paths.ref("atlas_icon_content") / f"atlasiconcontent{ICON_CONTENT_NAME.get(raw, raw).lower()}.webp"
+    ).exists()
+    has_art = has_art or (rc_paths.ref("poe2db_icons") / f"inner__{raw}.webp").exists()
+    return (ring[3] + ICON_FRAME_MARGIN) / (plain[3] + ICON_FRAME_MARGIN) if has_art else 1.0
+
+
+def icon_rooms() -> dict[str, float]:
+    """icon_room of every type whose ring reaches past the plain one (the page's map info: sprite.rooms)."""
+    rooms = {raw: round(icon_room(raw), 3) for raw in ICON_FRAME_OF}
+    return {raw: k for raw, k in rooms.items() if k > 1.0}
 
 
 def _content_art(raw: str, size: int) -> Image.Image | None:
@@ -348,6 +387,8 @@ def icon_picture(raw: str, size: int, style: str = "game art") -> Image.Image:
             yy, xx = np.mgrid[:hh, :ww]
             alpha = (np.hypot(xx - ww / 2 + 0.5, yy - hh / 2 + 0.5) <= min(hh, ww) / 2).astype(np.uint8) * 255
             img = Image.fromarray(np.dstack([c, alpha]), "RGBA")
+            if style != "from screenshots":  # (that style shows the on-screen pictures as they are)
+                img = _crop_in_ring(c, raw, size) or img
     if img is None and style == "from screenshots":  # no taught picture of this type: the game's art
         img = _content_art(raw, size) or _zip_art(raw) or _poe2db_art(raw, size)
     if img is None:  # no picture: a dot in the type's colour

@@ -102,16 +102,48 @@ def test_game_art_is_the_atlas_icon_in_its_ring():
     assert icons._content_art(UNKNOWN, 32) is None
 
 
-def test_a_few_types_have_their_own_ring():
-    # (user's rule: abyss goo, the advanced ring, corruption's vines, the deadly boss's special ring)
+def test_a_few_types_have_their_own_ring_kept_whole():
+    # (user's rule: abyss goo, the advanced ring with spikes, corruption's vines, the special ring; kept whole, as in
+    # the game: their pictures reach further and the page draws them that much bigger, icon_rooms)
     from grand_project.app.constants import ICON_FRAME_OF
 
     art = Image.new("RGBA", (104, 104), (90, 90, 90, 255))
     plain = np.array(icons._in_frame(art, "MapBoss", 64))
     for raw in ("MapBossSpecial", "AbyssalDepths", "Hideout", "CorruptionNexus"):
         assert ICON_FRAME_OF[raw] and not np.array_equal(np.array(icons._in_frame(art, raw, 64)), plain), raw
+        assert icons.icon_room(raw) > 1.15, raw
     assert np.array_equal(np.array(icons._in_frame(art, "Breach", 64)), plain)  # (the rest: the plain ring)
+    assert icons.icon_room("Breach") == icons.icon_room(UNKNOWN) == 1.0
     assert icons._frame("nosuchring") is None
+    # drawn that much bigger, a special type's art is as big as a plain one's: the grey disc spans the same share
+    k = icons.icon_room("MapBossSpecial")
+    big = np.array(icons._in_frame(art, "MapBossSpecial", round(64 * k)))
+    grey = lambda a: int((np.abs(a[a.shape[0] // 2, :, :3].astype(int) - 90).sum(axis=1) < 12).sum())  # noqa: E731
+    assert abs(grey(big) - grey(plain)) <= 3
+
+
+def test_the_page_is_told_which_types_are_drawn_bigger():
+    from grand_project.app.constants import ICON_FRAME_OF
+
+    rooms = icons.icon_rooms()
+    assert set(rooms) <= set(ICON_FRAME_OF) and rooms["MapBossSpecial"] == round(icons.icon_room("MapBossSpecial"), 3)
+    assert all(k > 1 for k in rooms.values())
+
+
+def test_a_taught_crop_is_set_in_the_plain_ring(monkeypatch):
+    # (types with no game art: their on-screen crop drew bigger than the rest, its rim cut off: app check)
+    from grand_project import icon_refs
+
+    monkeypatch.setattr(icons, "_content_art", lambda raw, size: None)
+    monkeypatch.setattr(icons, "_zip_art", lambda raw: None)
+    monkeypatch.setattr(icons, "_poe2db_art", lambda raw, size: None)
+    monkeypatch.setattr(icon_refs, "load", lambda raw: [("crop", np.full((34, 34, 3), 120, np.uint8))])
+    img = icons.icon_picture(UNKNOWN, 64, "game art")
+    centre, edge, corner = _ring_alpha(img)
+    assert centre == 255 and edge > 200 and corner == 0
+    assert np.array_equal(np.array(img)[32, 32, :3], [120, 120, 120])  # (the crop's own colour inside)
+    crop = np.array(icons.icon_picture(UNKNOWN, 64, "from screenshots"))  # (that style: the crop as it is)
+    assert np.array_equal(crop[32, 2, :3], [120, 120, 120])
 
 
 def test_inner_art_is_cut_round_inside_the_plain_ring():

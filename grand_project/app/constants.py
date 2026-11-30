@@ -399,7 +399,7 @@ FS_LIST_MAX = 5000  # entries listed by the folder browser at most
 REPLAY_FOG_RES = 512  # timelapse: the "revealed yet" grid has this many cells on the atlas's long side
 
 
-ICON_DRAW_REV = 4  # bump when icon_picture draws differently: the page's picture URLs carry it (icon_art_version)
+ICON_DRAW_REV = 5  # bump when icon_picture draws differently: the page's picture URLs carry it (icon_art_version)
 ICON_ART_RECHECK = 2.0  # s: the icon art version (file times) is read again at most this often
 ICON_CROP_RIM = 13.5  # px: the rim's outer edge from the centre of a taught on-screen icon crop (34 px at 1080p; the
 # detector's rim reaches 12.5, detect ICON_RIM_R): the crop is cut there so it is drawn as big as the game's art
@@ -411,15 +411,18 @@ ICON_FRAME_OF = {
     "AbyssOverrun": "abyss",
     "AbyssalDepths": "abyss",
     "Hideout": "advanced",
-    "SanctificationBoss": "advanced",
-    "Expedition": "advanced",
+    "Trader": "advanced",
+    "UniqueMap": "advanced",
     "CorruptionNexus": "corruption",
     "CorruptionNexusNoGrowth": "corruption",
     "MapBossSpecial": "special",
+    "SanctificationBoss": "special",
+    "Expedition": "special",
 }
 ICON_FRAME_SOLID = 200  # alpha: a ring's solid part, its centre and its edges measured on it (the shadow is fainter)
-ICON_FRAME_FADE = 0.08  # share of the radius past the plain ring over which a bigger ring (abyss goo, vines) fades out:
-# every picture is cut there, so a type's picture is as big as any other's whatever its ring
+ICON_FRAME_MARGIN = 2.0  # px of the game's art (168 px rings): a ring's soft edge kept past its solid part, where the
+# picture is cut. A bigger ring (abyss goo, vines, spikes) is kept whole (user: not trimmed, as in the game): its
+# picture reaches further, and the page draws it that much bigger (icon_rooms), its icon's art as big as any other's
 ICON_INNER_FILL = 0.98  # share of a ring's hole that inner art (poe2db's, square) fills, cut round on a dark disc
 
 # --- weak-match previews and hand placement (app.adding)

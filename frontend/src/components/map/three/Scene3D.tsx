@@ -10,6 +10,7 @@ import { styleColour } from "@/logic/Colours";
 import { GroundFade } from "@/logic/GroundFade";
 import { IconLayer3D } from "@/logic/IconLayer3D";
 import { ModelLayer3D } from "@/logic/ModelLayer3D";
+import { iconRooms } from "@/logic/map/Sizes";
 import { PathLayer3D } from "@/logic/PathLayer3D";
 import { useAppStore } from "@/store/AppStore";
 
@@ -52,11 +53,15 @@ export function Scene3D() {
 	const makePaths = useCallback(() => new PathLayer3D(k), [k]);
 	const makeIcons = useCallback(
 		() =>
-			new IconLayer3D(k, async (name) => {
-				const r = await map.loadImage(app.spriteUrl(name, iconStyle, art));
-				return r.data as CanvasImageSource;
-			}),
-		[map, app, k, iconStyle, art],
+			new IconLayer3D(
+				k,
+				async (name) => {
+					const r = await map.loadImage(app.spriteUrl(name, iconStyle, art));
+					return r.data as CanvasImageSource;
+				},
+				iconRooms(info, iconStyle), // (a type whose ring reaches past the plain one: bigger)
+			),
+		[map, app, k, iconStyle, art, info],
 	);
 	const modelLayer = useCustomLayer(tilted && layers?.["3D models"] !== false, makeModels);
 	const pathLayer = useCustomLayer(tilted && layers?.Paths !== false, makePaths);

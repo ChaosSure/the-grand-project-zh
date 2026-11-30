@@ -42,12 +42,41 @@ export function ringRadius(geo: Geo, extra: number): ExpressionSpecification {
 export const iconMinZoom = (geo: Geo, info: MapInfo): number =>
 	Math.min(info.maxzoom - 0.5, geo.zoomFor(info.sprite.min_px / info.sprite.units));
 
-/** An icon's size: the game's pictures at their own size on the ground (sprite.units atlas units), times `scale`. */
-export function iconSize(geo: Geo, info: MapInfo, scale: number): ExpressionSpecification {
+/**
+ * The types drawn bigger, and by how much, in an icon style: in the game's art a few types' rings reach past the plain
+ * one (abyss goo, vines, spikes: kept whole, user), so their pictures are drawn that much bigger and their art is as
+ * big as any other's. The other styles draw every type the same.
+ */
+export function iconRooms(info: MapInfo | undefined, style: unknown): Record<string, number> {
+	const game = style === undefined || style === "game art" || style === "poe2db art";
+	return (game && info?.sprite.rooms) || {};
+}
+
+/** An icon's size: the game's pictures at their own size on the ground (sprite.units atlas units), times `scale`
+ * (and its room, iconRooms, for a type whose ring reaches further). */
+export function iconSize(
+	geo: Geo,
+	info: MapInfo,
+	scale: number,
+	rooms: Record<string, number> = {},
+): ExpressionSpecification {
 	const sp = info.sprite;
-	const at = (z: number) => (scale * sp.units * geo.pxPerUnit(z)) / sp.size;
+	const pairs = Object.entries(rooms).flat();
+	const at = (z: number): number | ExpressionSpecification => {
+		const v = (scale * sp.units * geo.pxPerUnit(z)) / sp.size;
+		// (the type's room inside each stop: MapLibre takes the zoom only as the outermost step)
+		return pairs.length ? ["*", v, ["match", ["get", "name"], ...pairs, 1] as unknown as ExpressionSpecification] : v;
+	};
 	const z0 = iconMinZoom(geo, info);
-	return ["interpolate", ["exponential", 2], ["zoom"], z0, at(z0), info.maxzoom, at(info.maxzoom)];
+	return [
+		"interpolate",
+		["exponential", 2],
+		["zoom"],
+		z0,
+		at(z0),
+		info.maxzoom,
+		at(info.maxzoom),
+	] as ExpressionSpecification;
 }
 
 /** How many screen px an icon spans at this zoom (MapLabels: their names show once they are big enough). */

@@ -51,7 +51,7 @@ from grand_project.webmap.solids import map_pillar, structure
 from grand_project.webmap.tiles import Grid, RasterTiler, VectorTiler
 
 from .constants import TERRAIN_PIXELS, TILE_CACHE
-from .icons import bgr_hex, icon_art_version, icon_col, icon_label, icon_name
+from .icons import bgr_hex, icon_art_version, icon_col, icon_label, icon_name, icon_rooms
 from .tilesource import TileSource
 
 LOG = atlas_log.get("app")
@@ -1020,6 +1020,9 @@ class MapImageMixin:
                 "units": WEBMAP_ICON_UNITS,
                 "min_px": WEBMAP_ICON_MIN_PX,
                 "art": icon_art_version(),  # (in the pictures' URLs)
+                # the types whose ring reaches past the plain one, and how far: their pictures are drawn that much
+                # bigger (the game art style), their art as big as any other's
+                "rooms": icon_rooms(),
             },
         }
 

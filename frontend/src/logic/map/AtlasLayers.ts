@@ -4,7 +4,7 @@ import type { Background, UiSettings } from "@/domain/app/UiSettings";
 import type { MapInfo } from "@/domain/map/MapInfo";
 import { cityColours, landmarkColours, styleColour } from "@/logic/Colours";
 import type { Geo } from "@/logic/Geo";
-import { iconMinZoom, iconSize, nodeRadius, ringRadius, worldSize, zoomAt } from "./Sizes";
+import { iconMinZoom, iconRooms, iconSize, nodeRadius, ringRadius, worldSize, zoomAt } from "./Sizes";
 
 /** Everything that decides how the atlas's own layers look besides their tiles. */
 export interface Look {
@@ -236,7 +236,12 @@ export function iconLayer(geo: Geo, info: MapInfo, look: Look): Spec<"symbol"> {
 		layout: {
 			visibility: visibility(layerOn(look.settings, "Icons") && !look.tilted),
 			"icon-image": ["get", "name"],
-			"icon-size": iconSize(geo, info, Number(look.settings.style.icon_size) || 1),
+			"icon-size": iconSize(
+				geo,
+				info,
+				Number(look.settings.style.icon_size) || 1,
+				iconRooms(info, look.settings.style.icon_style),
+			),
 			"icon-allow-overlap": true,
 			"icon-ignore-placement": true,
 		},

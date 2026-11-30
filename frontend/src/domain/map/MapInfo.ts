@@ -22,5 +22,6 @@ export interface MapInfo {
 	model_version: number;
 	filter_version: number;
 	/** The icon pictures: px, atlas units across, smallest px drawn, and their art version (in their URLs). */
-	sprite: { size: number; units: number; min_px: number; art?: string };
+	/** rooms: the types whose ring reaches past the plain one, and how far (their pictures drawn that much bigger). */
+	sprite: { size: number; units: number; min_px: number; art?: string; rooms?: Record<string, number> };
 }
