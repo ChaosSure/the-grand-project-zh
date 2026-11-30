@@ -216,7 +216,10 @@ function Box({ info }: { info: ItemInfo }) {
 						{close}
 					</MapHeader>
 				) : (
-					<OneLineHeader>
+					// an icon: its picture in the header's left end, as a bookmarked map's mark (user: obviously an icon)
+					<OneLineHeader
+						mark={info.kind === "icon" && info.icon ? <IconPicture name={info.icon} size={22} /> : undefined}
+					>
 						<span className="max-w-72 truncate pr-4">{info.heading ?? info.title}</span>
 						{close}
 					</OneLineHeader>
@@ -292,7 +295,9 @@ function Contents({
 	};
 	const node = info.kind === "node" ? info.id : (info.node ?? null);
 	// the bookmark this is, or the one on this map ("★ Bookmarked" made a second one: user)
-	const mark = bookmarkOf(info);
+	// an icon has no bookmark of its own to edit: its map has (user: Go to map instead, once bookmarked)
+	const isIcon = info.kind === "icon";
+	const mark = isIcon ? null : bookmarkOf(info);
 	const labels = new Map((info.icons ?? []).map((i) => [i.name, i.label]));
 	// after a deletion: the selection is cleared only if it is still the deleted item (another one may have been
 	// selected while it was deleted: CodeRabbit)
@@ -395,17 +400,99 @@ function Contents({
 	const icons = info.icons ?? [];
 	// the gear: on a map or a landmark (what it is), or anything with debug marks on
 	const edits = !!meta && (info.kind === "node" || info.kind === "landmark" || debug);
+	const dots = (
+		<button
+			type="button"
+			aria-label="Details"
+			aria-expanded={details}
+			title={details ? "Hide the details" : "Details: the maps it connects to, how it was found"}
+			onClick={() => setDetails(!details)}
+			className={SQUARE}
+		>
+			<EllipsisIcon className="size-4" aria-hidden />
+		</button>
+	);
+	// the edits (what the right-click menu had beyond the box's own buttons: user)
+	const gear = edits && (
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<button type="button" aria-label="Edit" title="Edit: what it is, debug marks" className={SQUARE}>
+					<SettingsIcon className="size-4" aria-hidden />
+				</button>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="start" className="w-60">
+				<MapEditItems hit={info} at={[info.x, info.y]} meta={meta} debug={debug} bookmark={!isIcon} />
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+	const del =
+		deletes.length > 1 ? (
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>{deleteButton}</DropdownMenuTrigger>
+				<DropdownMenuContent>
+					{deletes.map((d) => (
+						<DropdownMenuItem key={d.label} variant="destructive" onSelect={d.run}>
+							{d.label}
+						</DropdownMenuItem>
+					))}
+				</DropdownMenuContent>
+			</DropdownMenu>
+		) : (
+			deleteButton
+		);
+	const screenshots = (
+		<Button size="xs" onClick={() => showSources([info.x, info.y])}>
+			<ImagesIcon className="text-blue-400" aria-hidden />
+			Screenshots
+		</Button>
+	);
+
+	// an icon (user): compact, obviously an icon: Delete | Icon on map #N | gear ⋯, then Bookmark (or, once
+	// bookmarked, Go to map: its map's box edits the bookmark) and Screenshots; no Route here or I'm here
+	if (isIcon)
+		return (
+			<>
+				<div className="flex items-center gap-1.5">
+					{del}
+					<div className="flex min-w-0 flex-1 justify-center px-1">
+						{node !== null ? (
+							<button
+								type="button"
+								className="poe-prop whitespace-nowrap hover:text-gold"
+								onClick={() => goToMap(node)}
+							>
+								Icon on map #{node}
+							</button>
+						) : (
+							<span className="poe-prop">Icon</span>
+						)}
+					</div>
+					{gear}
+					{dots}
+				</div>
+				<Separator rarity="normal" />
+				<div className="mt-1 grid grid-cols-2 gap-1.5">
+					{info.bookmark_of && node !== null ? (
+						<Button size="xs" title={`Map #${node}: its box edits the bookmark`} onClick={() => goToMap(node)}>
+							<MapPinIcon className="text-gold" aria-hidden />
+							Go to map
+						</Button>
+					) : (
+						<Button size="xs" onClick={() => editBookmark(newBookmark(info, [info.x, info.y]))}>
+							<BookmarkIcon className="text-green-400" aria-hidden />
+							Bookmark
+						</Button>
+					)}
+					{screenshots}
+				</div>
+			</>
+		);
 
 	return (
 		<>
 			<div className="grid grid-cols-[1.75rem_1fr_1.75rem] items-start gap-x-2">
 				<span aria-hidden />
 				<div className="flex min-w-0 flex-col items-center">
-					{info.kind === "icon" && node !== null && (
-						<button type="button" className="poe-prop hover:text-gold" onClick={() => goToMap(node)}>
-							on map #{node}
-						</button>
-					)}
 					{/* the separator always: under the icons, or with none under Paths (user) */}
 					{icons.length > 0 && (
 						<>
@@ -455,43 +542,9 @@ function Contents({
 					)}
 				</div>
 				<div className="flex flex-col gap-1">
-					<button
-						type="button"
-						aria-label="Details"
-						aria-expanded={details}
-						title={details ? "Hide the details" : "Details: the maps it connects to, how it was found"}
-						onClick={() => setDetails(!details)}
-						className={SQUARE}
-					>
-						<EllipsisIcon className="size-4" aria-hidden />
-					</button>
-					{/* the edits (what the right-click menu had beyond the box's own buttons: user) */}
-					{edits && (
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<button type="button" aria-label="Edit" title="Edit: what it is, debug marks" className={SQUARE}>
-									<SettingsIcon className="size-4" aria-hidden />
-								</button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align="start" className="w-60">
-								<MapEditItems hit={info} at={[info.x, info.y]} meta={meta} debug={debug} />
-							</DropdownMenuContent>
-						</DropdownMenu>
-					)}
-					{deletes.length > 1 ? (
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>{deleteButton}</DropdownMenuTrigger>
-							<DropdownMenuContent>
-								{deletes.map((d) => (
-									<DropdownMenuItem key={d.label} variant="destructive" onSelect={d.run}>
-										{d.label}
-									</DropdownMenuItem>
-								))}
-							</DropdownMenuContent>
-						</DropdownMenu>
-					) : (
-						deleteButton
-					)}
+					{dots}
+					{gear}
+					{del}
 				</div>
 			</div>
 			{/* two equal columns: the gap between them is the box's middle (user) */}
@@ -504,10 +557,7 @@ function Contents({
 					<BookmarkIcon className="text-green-400" aria-hidden />
 					{mark ? "Edit bookmark" : "Bookmark"}
 				</Button>
-				<Button size="xs" onClick={() => showSources([info.x, info.y])}>
-					<ImagesIcon className="text-blue-400" aria-hidden />
-					Screenshots
-				</Button>
+				{screenshots}
 				<Button
 					size="xs"
 					disabled={node === null}

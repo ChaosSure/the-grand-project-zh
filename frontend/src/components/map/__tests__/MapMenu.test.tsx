@@ -66,6 +66,42 @@ describe("MapMenu", () => {
 		expect(screen.getByRole("menuitem", { name: "Bookmark this…" })).toBeInTheDocument();
 	});
 
+	it("on an icon: no I'm here or Route here; bookmarked, Go to map instead of its bookmark (user)", async () => {
+		const icon = {
+			kind: "icon" as const,
+			id: 4,
+			title: "Hideout",
+			lines: [],
+			x: 440,
+			y: 176,
+			node: 12,
+			icon: "Hideout",
+		};
+		menu(icon);
+		expect(await screen.findByRole("menuitem", { name: "Bookmark this…" })).toBeInTheDocument();
+		expect(screen.queryByRole("menuitem", { name: "I'm here" })).toBeNull();
+		expect(screen.queryByRole("menuitem", { name: "Route here" })).toBeNull();
+	});
+
+	it("on a bookmarked icon: Go to map", async () => {
+		const icon = {
+			kind: "icon" as const,
+			id: 4,
+			title: "Hideout",
+			lines: [],
+			x: 440,
+			y: 176,
+			node: 12,
+			icon: "Hideout",
+			bookmark: 3,
+			bookmark_of: { id: 3, name: "Hideout", group: "Other", note: "" },
+		};
+		menu(icon);
+		expect(await screen.findByRole("menuitem", { name: "Go to map #12" })).toBeInTheDocument();
+		expect(screen.queryByRole("menuitem", { name: "Edit bookmark…" })).toBeNull();
+		expect(screen.queryByRole("menuitem", { name: "Remove bookmark" })).toBeNull();
+	});
+
 	it("on empty ground: no tip", async () => {
 		menu(null);
 		expect(await screen.findByRole("menuitem", { name: "Add bookmark here…" })).toBeInTheDocument();

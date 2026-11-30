@@ -222,6 +222,53 @@ describe("SelectionBox", () => {
 		expect(box.querySelector(".poe-hdr svg")).toBeNull();
 	});
 
+	it("an icon: its picture in the header, Icon on map #N, Bookmark and Screenshots, no Route here / I'm here (user)", async () => {
+		const icon = {
+			kind: "icon" as const,
+			id: 4,
+			title: "Corruption",
+			lines: ["seen in 2 screenshot(s)"],
+			x: 440,
+			y: 176,
+			node: 12,
+			icon: "Corruption",
+		};
+		renderOnMap(<SelectionBox />, on({ "GET /api/info": icon }), fm);
+		act(() => useAppStore.getState().select(icon));
+		const box = await screen.findByRole("dialog");
+		expect(box.querySelector(".poe-hdr-one img")).not.toBeNull(); // (its picture in the header)
+		expect(screen.getByRole("button", { name: "Icon on map #12" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Bookmark" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Screenshots" })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Route here" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "I'm here" })).toBeNull();
+	});
+
+	it("a bookmarked icon: Go to map (its map's box edits the bookmark), no bookmark editing on the icon (user)", async () => {
+		const icon = {
+			kind: "icon" as const,
+			id: 4,
+			title: "Hideout",
+			lines: [],
+			x: 440,
+			y: 176,
+			node: 12,
+			icon: "Hideout",
+			bookmark: 3,
+			bookmark_of: { id: 3, name: "Hideout", group: "Other", note: "" },
+		};
+		const { user, calls } = renderOnMap(<SelectionBox />, on({ "GET /api/info": icon }), fm);
+		act(() => useAppStore.getState().select(icon));
+		await screen.findByRole("dialog");
+		expect(screen.queryByRole("button", { name: "Edit bookmark" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Delete bookmark" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled(); // (nothing of the icon's own to delete)
+		await user.click(screen.getByRole("button", { name: "Go to map" }));
+		await waitFor(() =>
+			expect(calls.some((c) => c.path === "/api/info" && String(c.params?.id ?? "") === "12")).toBe(true),
+		);
+	});
+
 	it("its x closes it", async () => {
 		const { user } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));

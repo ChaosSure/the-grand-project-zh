@@ -84,8 +84,17 @@ export function PeekCard({
 }
 
 /** The one-line white header (the details beside the selected box, items other than maps). */
-export function OneLineHeader({ children }: { children: ReactNode }) {
-	return <div className="poe-hdr poe-hdr-one">{children}</div>;
+export function OneLineHeader({ children, mark }: { children: ReactNode; mark?: ReactNode }) {
+	return (
+		<div className="poe-hdr poe-hdr-one">
+			{mark && (
+				<span className="absolute top-1/2 left-[5px] flex size-6 -translate-y-1/2 items-center justify-center">
+					{mark}
+				</span>
+			)}
+			{children}
+		</div>
+	);
 }
 
 /** The separator between a tooltip's parts, in the rarity's colour. */

@@ -42,7 +42,14 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 	const peek = hit?.kind === "node" ? <MenuPeek hit={hit} /> : null;
 	// the bookmark this is, or the one on this map (user: a bookmarked map offered to bookmark it again, and had no
 	// way to remove it)
-	const mark = bookmarkOf(hit);
+	// (an icon has no bookmark of its own to edit: its map has; user)
+	const icon = hit?.kind === "icon";
+	const mark = icon ? null : bookmarkOf(hit);
+	const goToMap = (id: number) => {
+		const p = routes.graph?.at(id);
+		if (p) s.flyTo(p[0], p[1], 1);
+		void s.selectLoaded(app.getInfo("node", id)).catch(s.showError);
+	};
 
 	const run = (fn: () => Promise<unknown>) => () => {
 		fn().catch((e) => s.showError(e));
@@ -96,13 +103,16 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 							Remove bookmark
 						</DropdownMenuItem>
 					</>
+				) : icon && hit?.bookmark_of && node !== null ? (
+					<DropdownMenuItem onSelect={() => goToMap(node)}>Go to map #{node}</DropdownMenuItem>
 				) : hit && hit.kind !== "path" ? (
 					<DropdownMenuItem onSelect={() => s.editBookmark(newBookmark(hit, at))}>Bookmark this…</DropdownMenuItem>
 				) : (
 					<DropdownMenuItem onSelect={() => s.editBookmark(newBookmark(null, at))}>Add bookmark here…</DropdownMenuItem>
 				)}
 				<DropdownMenuItem onSelect={() => s.showSources(at)}>Screenshots of this spot</DropdownMenuItem>
-				{node !== null && (
+				{/* (not on an icon: its map is where you go and where you are: user) */}
+				{node !== null && !icon && (
 					<>
 						<DropdownMenuSeparator />
 						{routes.player?.node === node ? (
