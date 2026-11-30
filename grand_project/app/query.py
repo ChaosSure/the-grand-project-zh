@@ -764,7 +764,8 @@ class QueryMixin:
 
         Returns:
             {"nodes": [{"id", "x", "y", "icons", "status", "count" (its icons, each one), "landmark"? {"kind",
-            "name"}}], "edges": [{"a", "b", "id" (the path's), "line"?}]}. (count and landmark: the map's tooltip, its rarity and kind.)
+            "name"}}], "edges": [{"a", "b", "id" (the path's), "line"?}]}.
+            (count and landmark: the map's tooltip, its rarity and kind.)
         """
         fl = self._flags()
         N = self.V["nodes"]
