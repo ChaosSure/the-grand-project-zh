@@ -65,6 +65,7 @@ def test_flat_and_outline_pictures_are_drawn_in_the_type_colour():
 
 
 def test_a_type_without_any_art_is_a_dot_in_its_colour(monkeypatch):
+    monkeypatch.setattr(icons, "_content_art", lambda raw, size: None)
     monkeypatch.setattr(icons, "_zip_art", lambda raw: None)
     monkeypatch.setattr(icons, "_poe2db_art", lambda raw, size: None)
     for style in ("game art", "poe2db art", "from screenshots"):
@@ -81,6 +82,43 @@ def test_game_art_comes_from_the_icon_zip():
     img = icons.icon_picture("MapBoss", 48)
     assert img.size == (48, 48)
     assert icons._zip_art(UNKNOWN) is None
+
+
+def _ring_alpha(img: Image.Image) -> tuple[int, int, int]:
+    """(centre, just inside the edge, corner) alpha of a square picture."""
+    a = np.array(img.getchannel("A"))
+    n = a.shape[0]
+    return int(a[n // 2, n // 2]), int(a[n // 2, round(n * 0.06)]), int(a[0, 0])
+
+
+def test_game_art_is_the_atlas_icon_in_its_ring():
+    # (user: the lists and the map showed boxed pictures for some types; the atlas's own pictures, ringed)
+    img = icons.icon_picture("Corruption", 64)  # (boxed in poe2db's art)
+    assert img == icons._content_art("Corruption", 64) and img.size == (64, 64)
+    centre, edge, corner = _ring_alpha(img)
+    assert centre == 255 and edge > 200 and corner == 0  # the ring reaches the edge, the corners are clear
+    assert icons._content_art("GrandMirror", 32) is not None  # (the game calls its picture "gigamirror")
+    assert icons._content_art("AffluentArmies", 32) is None  # (inner art only: poe2db's, ringed below)
+    assert icons._content_art(UNKNOWN, 32) is None
+
+
+def test_a_few_types_have_their_own_ring():
+    # (user's rule: abyss goo, the advanced ring, corruption's vines, the deadly boss's special ring)
+    from grand_project.app.constants import ICON_FRAME_OF
+
+    art = Image.new("RGBA", (104, 104), (90, 90, 90, 255))
+    plain = np.array(icons._in_frame(art, "MapBoss", 64))
+    for raw in ("MapBossSpecial", "AbyssalDepths", "Hideout", "CorruptionNexus"):
+        assert ICON_FRAME_OF[raw] and not np.array_equal(np.array(icons._in_frame(art, raw, 64)), plain), raw
+    assert np.array_equal(np.array(icons._in_frame(art, "Breach", 64)), plain)  # (the rest: the plain ring)
+    assert icons._frame("nosuchring") is None
+
+
+def test_inner_art_is_cut_round_inside_the_plain_ring():
+    img = icons._poe2db_art("AffluentArmies", 64)
+    assert img is not None and img.size == (64, 64)
+    centre, edge, corner = _ring_alpha(img)
+    assert centre == 255 and edge > 200 and corner == 0
 
 
 def test_png_pictures_are_cached_per_type_size_and_style():

@@ -16,11 +16,15 @@ from PIL import Image, ImageDraw
 from grand_project import paths as rc_paths
 
 from .constants import (
-    ICON_ART_INNER,
     ICON_ART_RECHECK,
+    ICON_CONTENT_NAME,
     ICON_CROP_RIM,
     ICON_DRAW_REV,
+    ICON_FRAME_FADE,
+    ICON_FRAME_OF,
+    ICON_FRAME_SOLID,
     ICON_INFO,
+    ICON_INNER_FILL,
     ICON_ROW_DY,
     ICON_ROW_STEP,
 )
@@ -63,7 +67,12 @@ def _art_version() -> str:
     from grand_project import icon_refs
 
     h = hashlib.blake2b(digest_size=4)
-    for p in (rc_paths.ref("atlas_icons.zip"), rc_paths.ref("poe2db_icons"), icon_refs.DB_PATH):
+    for p in (
+        rc_paths.ref("atlas_icons.zip"),
+        rc_paths.ref("poe2db_icons"),
+        rc_paths.ref("atlas_icon_content"),
+        icon_refs.DB_PATH,
+    ):
         try:
             h.update(str(p.stat().st_mtime_ns).encode())
         except OSError:
@@ -196,23 +205,67 @@ def _zip_art(raw: str) -> Image.Image | None:
     return im.crop(bbox) if bbox else im
 
 
-def _rim(size: int) -> Image.Image | None:
-    """The game's icon rim at `size` px: the outer ring of the Map Boss icon (inside it transparent), or None."""
-    im = _zip_art("MapBoss")
-    if im is None:
+_FRAMES: dict[str, tuple | None] = {}  # ring name -> (picture, centre x, centre y, outer radius, hole radius) or None
+
+
+def _frame(kind: str = "") -> tuple | None:
+    """A ring of the game's atlas icons (atlasiconframe<kind>), measured on its solid part: its centre, outer edge and
+    hole's edge (the pictures carry empty space, and the shadow reaches further down). None without it."""
+    if kind not in _FRAMES:
+        _FRAMES[kind] = None
+        f = rc_paths.ref("atlas_icon_content") / f"atlasiconframe{kind}.webp"
+        with contextlib.suppress(OSError, ValueError):
+            im = Image.open(f).convert("RGBA")
+            a = np.array(im.getchannel("A"))
+            ys, xs = np.nonzero(a >= ICON_FRAME_SOLID)
+            if len(xs):
+                cx, cy = (xs.min() + xs.max() + 1) / 2, (ys.min() + ys.max() + 1) / 2
+                d = np.hypot(xs + 0.5 - cx, ys + 0.5 - cy)
+                _FRAMES[kind] = (im, cx, cy, float(d.max()), float(d.min()))
+    return _FRAMES[kind]
+
+
+def _in_frame(art: Image.Image, raw: str, size: int) -> Image.Image | None:
+    """An icon's picture (the art inside the ring) set in its type's ring as the atlas draws it, cut a little past the
+    plain ring's outer edge (a bigger ring fades out there) and drawn `size` px; None without the plain ring."""
+    plain = _frame()
+    if plain is None:
         return None
-    im = im.resize((size, size), Image.LANCZOS)
-    yy, xx = np.mgrid[:size, :size]
-    r = np.hypot(xx - size / 2 + 0.5, yy - size / 2 + 0.5) / (size / 2)
-    a = np.array(im.getchannel("A"))
-    a[r < ICON_ART_INNER] = 0
-    im.putalpha(Image.fromarray(a))
-    return im
+    im, fx, fy, _out, _hole = _frame(ICON_FRAME_OF.get(raw, "")) or plain
+    r = plain[3]
+    a = np.array(art.getchannel("A"))
+    ys, xs = np.nonzero(a > 120)
+    if len(xs):
+        ax, ay = (xs.min() + xs.max() + 1) / 2, (ys.min() + ys.max() + 1) / 2
+    else:
+        ax, ay = art.width / 2, art.height / 2
+    edge = r * (1 + ICON_FRAME_FADE)
+    pad = int(np.ceil(max(edge, art.width, art.height, im.width, im.height))) + 2
+    canvas = Image.new("RGBA", (2 * pad, 2 * pad), (0, 0, 0, 0))
+    canvas.alpha_composite(art, (round(pad - ax), round(pad - ay)))
+    canvas.alpha_composite(im, (round(pad - fx), round(pad - fy)))
+    out = canvas.crop((round(pad - edge), round(pad - edge), round(pad + edge), round(pad + edge)))
+    n = out.width
+    yy, xx = np.mgrid[:n, :n]
+    d = np.hypot(xx + 0.5 - n / 2, yy + 0.5 - n / 2)
+    fade = np.clip((edge - d) / max(edge - r, 1e-6), 0, 1)  # (whole inside the plain ring, gone at the cut)
+    out.putalpha(Image.fromarray((np.array(out.getchannel("A")) * fade).astype(np.uint8)))
+    return out.resize((size, size), Image.LANCZOS)
+
+
+def _content_art(raw: str, size: int) -> Image.Image | None:
+    """The game's atlas icon of a type (references/atlas_icon_content): its picture in its ring, or None."""
+    f = rc_paths.ref("atlas_icon_content") / f"atlasiconcontent{ICON_CONTENT_NAME.get(raw, raw).lower()}.webp"
+    try:  # (none, or a damaged picture: the next source)
+        art = Image.open(f).convert("RGBA")
+    except (OSError, ValueError):
+        return None
+    return _in_frame(art, raw, size)
 
 
 def _poe2db_art(raw: str, size: int) -> Image.Image | None:
     """poe2db's sharp art of an icon type (references/poe2db_icons): the whole icon, or the inner art set in the
-    game's rim (user: the db pictures had no rim), or None."""
+    game's ring (user: the db pictures had no rim; then: the atlas's own ring), or None."""
     try:  # a damaged picture falls through to the next source (CodeRabbit)
         return _poe2db_art_read(raw, size)
     except (OSError, ValueError):
@@ -228,27 +281,29 @@ def _poe2db_art_read(raw: str, size: int) -> Image.Image | None:
         bbox = im.getchannel("A").point(lambda a: 255 if a > 120 else 0).getbbox()
         return (im.crop(bbox) if bbox else im).resize((size, size), Image.LANCZOS)
     inner = folder / f"inner__{raw}.webp"
-    if not inner.exists():
+    plain = _frame()
+    if not inner.exists() or plain is None:
         return None
-    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    yy, xx = np.mgrid[:size, :size]
-    disc = np.hypot(xx - size / 2 + 0.5, yy - size / 2 + 0.5) <= size / 2 * ICON_ART_INNER + 1
-    out.paste((14, 12, 10, 255), (0, 0, size, size), Image.fromarray(disc.astype(np.uint8) * 255))
-    d = round(size * ICON_ART_INNER * 0.98)
-    art = Image.open(inner).convert("RGBA").resize((d, d), Image.LANCZOS)
-    out.alpha_composite(art, ((size - d) // 2, (size - d) // 2))
-    rim = _rim(size)
-    if rim is not None:
-        out.alpha_composite(rim)
-    return out
+    # the square art cut round on a dark disc the size of the ring's hole (reaching a little under the ring), ringed
+    hole = plain[4]
+    n = int(np.ceil(hole * 2)) + 4
+    yy, xx = np.mgrid[:n, :n]
+    disc = np.clip(hole + 2 - np.hypot(xx + 0.5 - n / 2, yy + 0.5 - n / 2), 0, 1)
+    pic = Image.new("RGBA", (n, n), (14, 12, 10, 255))
+    s = round(2 * hole * ICON_INNER_FILL)
+    pic.alpha_composite(Image.open(inner).convert("RGBA").resize((s, s), Image.LANCZOS), ((n - s) // 2, (n - s) // 2))
+    pic.putalpha(Image.fromarray((np.array(pic.getchannel("A")) * disc).astype(np.uint8)))
+    return _in_frame(pic, raw, size)
 
 
 def icon_picture(raw: str, size: int, style: str = "game art") -> Image.Image:
     """Return the picture of an icon type, every source drawn to the same size (rim to the edge).
 
-    In order: the game's own icon from atlas_icons.zip; poe2db's sharp art (references/poe2db_icons, inner art put
-    in the game's rim); a taught on-screen crop (icon database) cut at the rim, since the crop has a margin around
-    the icon that drew those icons smaller than the others (user); a dot in the type's colour.
+    In order: the game's atlas icon, its picture in its ring (references/atlas_icon_content: user, the lists and
+    the map showed boxed pictures for some); the game's icon from atlas_icons.zip; poe2db's sharp art
+    (references/poe2db_icons, inner art put in the game's ring); a taught on-screen crop (icon database) cut at the
+    rim, since the crop has a margin around the icon that drew those icons smaller than the others (user); a dot in
+    the type's colour.
 
     Args:
         raw: The icon's raw (game) name, e.g. "LostTower".
@@ -271,6 +326,8 @@ def icon_picture(raw: str, size: int, style: str = "game art") -> Image.Image:
     if style == "poe2db art":
         img = _poe2db_art(raw, size)
     if img is None and style != "from screenshots":
+        img = _content_art(raw, size)
+    if img is None and style != "from screenshots":
         img = _zip_art(raw)
     if img is None and style != "from screenshots":
         img = _poe2db_art(raw, size)
@@ -292,7 +349,7 @@ def icon_picture(raw: str, size: int, style: str = "game art") -> Image.Image:
             alpha = (np.hypot(xx - ww / 2 + 0.5, yy - hh / 2 + 0.5) <= min(hh, ww) / 2).astype(np.uint8) * 255
             img = Image.fromarray(np.dstack([c, alpha]), "RGBA")
     if img is None and style == "from screenshots":  # no taught picture of this type: the game's art
-        img = _zip_art(raw) or _poe2db_art(raw, size)
+        img = _content_art(raw, size) or _zip_art(raw) or _poe2db_art(raw, size)
     if img is None:  # no picture: a dot in the type's colour
         b, g, r = icon_col(raw)
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
