@@ -229,11 +229,18 @@ describe("MapInteraction", () => {
 		);
 		const results = [{ x: 1, y: 1 }] as never;
 		act(() => useAppStore.setState({ selected: nodeInfo as never, results, query: "boss" }));
-		for (const options of [["Boss", "Farm"], undefined]) {
+		// (the third: the focus on the page, as after a right-click outside the dialog: the app check found that Esc
+		// cleared the map too)
+		for (const [options, onPage] of [
+			[["Boss", "Farm"], false],
+			[undefined, false],
+			[undefined, true],
+		] as [string[] | undefined, boolean][]) {
 			act(() =>
 				useAppStore.getState().ask({ title: "Bookmark all", label: "Group", value: "Picked", options, onOk: vi.fn() }),
 			);
 			await screen.findByRole("dialog");
+			if (onPage) act(() => (document.activeElement as HTMLElement | null)?.blur());
 			await user.keyboard("{Escape}");
 			await waitFor(() => expect(useAppStore.getState().prompt).toBeNull());
 			expect(useAppStore.getState().selected).not.toBeNull();

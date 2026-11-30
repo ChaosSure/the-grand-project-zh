@@ -63,6 +63,7 @@ export function BookmarkTour() {
 	useEffect(() => {
 		if (!tour) return;
 		const key = (e: KeyboardEvent) => {
+			if (e.defaultPrevented) return; // (a dialog's Esc, say: not the tour's)
 			const t = e.target as HTMLElement | null;
 			if (t?.closest?.("input, textarea, select, [contenteditable='true']")) return;
 			if (e.key === "ArrowRight") go(1);

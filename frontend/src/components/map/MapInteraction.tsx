@@ -333,6 +333,9 @@ export function MapInteraction() {
 	// --- keys: Esc cancels, Enter places the ghost
 	useEffect(() => {
 		const onKey = async (e: KeyboardEvent) => {
+			// a key something else used already isn't the map's: a dialog closing on Esc, or its list (app check: after
+			// a right-click outside a dialog the focus was on the page, and the Esc that closed it cleared the map too)
+			if (e.defaultPrevented) return;
 			const t = e.target as HTMLElement | null;
 			if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
 			// (nor in a dialog: its Esc closes it, the maps picked for it stay)
