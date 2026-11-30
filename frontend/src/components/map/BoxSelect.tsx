@@ -1,12 +1,17 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Source } from "react-map-gl/maplibre";
 import { BookmarkAll } from "@/components/find/ResultRows";
+import { Button } from "@/components/ui/button";
 import type { ResultRow } from "@/domain/find/SearchResult";
+import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useMeta } from "@/hooks/app/UseMeta";
 import { useSettings } from "@/hooks/app/UseSettings";
+import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { useRouteGraph } from "@/hooks/map/UseGraph";
 import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
+import { bookmarksOn } from "@/logic/BookmarkOf";
 import { collection, EMPTY, point } from "@/logic/map/Features";
 import { boxPickedLayer, pickedMapLayers } from "@/logic/map/OverlayLayers";
 import { useAppStore } from "@/store/AppStore";
@@ -26,8 +31,9 @@ export function mapsInBox(at: [number, number][], ids: number[], b: Box): number
 
 /**
  * Box select (MapLibre's "Select features with boxZoomEnd"): Shift-drag a box on the map to pick every map in it.
- * They are ringed, and a bar over the map's bottom says how many with Bookmark all (into a group) and its x to let
- * them go (Esc too: MapInteraction's, with every other selected map). Shift-drag again for another box; Shift held, the map doesn't pan (MapPan) and MapLibre's own
+ * They are ringed, and a bar over the map's bottom says how many with Bookmark all (into a group), Un-bookmark all
+ * (the bookmarks on them) and its x to let them go (Esc too: MapInteraction's, with every other selected map). A
+ * click on a picked map lets it go (MapInteraction). Shift-drag again for another box; Shift held, the map doesn't pan (MapPan) and MapLibre's own
  * Shift-drag zoom is off (AtlasMap).
  */
 export function BoxSelect() {
@@ -100,6 +106,40 @@ export function BoxSelect() {
 	const spec = useMemo(() => boxPickedLayer(geo), [geo]);
 	const meta = useMeta().data;
 	const style = useSettings()?.style;
+	const app = useAppClient();
+	const queryClient = useQueryClient();
+	const askConfirm = useAppStore((s) => s.askConfirm);
+	const showError = useAppStore((s) => s.showError);
+	// the bookmarks on the picked maps: Un-bookmark all takes them off (user)
+	const marks = useBookmarks(picked.length > 0).data;
+	const onPicked = useMemo(
+		() =>
+			marks && graph && picked.length
+				? bookmarksOn(
+						picked.flatMap((id) => {
+							const p = graph.at(id);
+							return p ? [[p[0], p[1]] as [number, number]] : [];
+						}),
+						marks.groups.flatMap((g) => g.items),
+					)
+				: [],
+		[marks, graph, picked],
+	);
+	const unBookmark = () =>
+		askConfirm({
+			title: "Un-bookmark all",
+			text: `Remove the ${onPicked.length === 1 ? "bookmark" : `${onPicked.length} bookmarks`} on the picked maps?`,
+			yes: "Remove",
+			danger: true,
+			onYes: () =>
+				void app
+					.deleteBookmarks(onPicked.map((b) => b.id))
+					.then(() => {
+						setPicked([]);
+						return queryClient.invalidateQueries({ queryKey: ["bookmarks"] });
+					})
+					.catch(showError),
+		});
 	const mapSpecs = useMemo(
 		() => (meta && style && picked.length ? pickedMapLayers(geo, meta, style, picked) : []),
 		[geo, meta, style, picked],
@@ -138,6 +178,16 @@ export function BoxSelect() {
 					</span>
 					{/* bookmarked, the maps picked let go and the bar with them (user: it stayed after) */}
 					<BookmarkAll rows={rows} name="Picked" what="maps" onDone={() => setPicked([])} />
+					{onPicked.length > 0 && (
+						<Button
+							size="xs"
+							variant="destructive"
+							title={`Remove the bookmarks on the picked maps (${onPicked.length})`}
+							onClick={unBookmark}
+						>
+							Un-bookmark all
+						</Button>
+					)}
 					<button
 						type="button"
 						aria-label="Let the picked maps go"

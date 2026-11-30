@@ -178,6 +178,21 @@ describe("SelectionBox", () => {
 		expect(screen.queryByRole("menuitem", { name: "Bookmark this…" })).toBeNull(); // (the box has its own)
 	});
 
+	it("a bookmarked map: the gear has Edit and Remove bookmark (user: there was no Remove on a clicked map)", async () => {
+		const marked = { ...map, bookmark: 0, bookmark_of: { id: 0, name: "big boss", group: "Boss", note: "" } };
+		const { user, calls } = renderOnMap(
+			<SelectionBox />,
+			on({ "GET /api/info": marked, "POST /api/bookmarks/delete": { deleted: [] } }),
+			fm,
+		);
+		act(() => useAppStore.getState().select(marked));
+		await user.click(await screen.findByRole("button", { name: "Edit" }));
+		expect(await screen.findByRole("menuitem", { name: "Edit bookmark…" })).toBeInTheDocument();
+		await user.click(screen.getByRole("menuitem", { name: "Remove bookmark" }));
+		act(() => useAppStore.getState().confirm?.onYes());
+		await waitFor(() => expect(calls.find((c) => c.path === "/api/bookmarks/delete")?.body).toEqual({ ids: [0] }));
+	});
+
 	it("its x closes it", async () => {
 		const { user } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));

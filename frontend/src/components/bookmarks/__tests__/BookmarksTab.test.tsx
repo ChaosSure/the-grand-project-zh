@@ -168,6 +168,11 @@ describe("BookmarksTab", () => {
 		// your position stays as it is (user: deleting a tracked route left a stray "I'm here")
 		expect(calls.some((c) => c.path === "/api/settings")).toBe(false);
 	});
+
+	it("says how to pick several maps on the map (user)", async () => {
+		renderWithApp(<BookmarksTab />, { "GET /api/bookmarks": bookmarks });
+		expect(await screen.findByText(/Shift-drag on the map to pick several maps/)).toBeInTheDocument();
+	});
 });
 
 // a route saved before routes kept their maps (its one line), on the atlas 252 - 253 - 262

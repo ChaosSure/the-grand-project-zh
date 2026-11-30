@@ -139,7 +139,7 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 						</DropdownMenuSub>
 					</>
 				)}
-				<MapEditItems hit={hit} at={at} meta={meta} debug={debug} />
+				<MapEditItems hit={hit} at={at} meta={meta} debug={debug} bookmark={false} />
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
@@ -155,11 +155,15 @@ export function MapEditItems({
 	at,
 	meta,
 	debug,
+	bookmark = true,
 }: {
 	hit: ItemInfo | null;
 	at: Point;
 	meta: Meta;
 	debug: boolean;
+	/** Its bookmark's Edit / Remove too (the gear: user, there was no Remove bookmark on a clicked map; the
+	 * right-click menu has them at its top). */
+	bookmark?: boolean;
 }) {
 	const app = useAppClient();
 	const queryClient = useQueryClient();
@@ -190,9 +194,29 @@ export function MapEditItems({
 			onOk: (note) => void fn(note).catch(s.showError),
 		});
 	const refreshDebug = () => queryClient.invalidateQueries({ queryKey: AppQueryKeys.debug });
+	const mark = bookmark ? bookmarkOf(hit) : null;
 
 	return (
 		<>
+			{mark?.id != null && (
+				<>
+					<DropdownMenuItem onSelect={() => s.editBookmark(mark)}>Edit bookmark…</DropdownMenuItem>
+					<DropdownMenuItem
+						variant="destructive"
+						onSelect={() =>
+							s.askConfirm({
+								title: "Remove bookmark",
+								text: `Remove the bookmark "${mark.name}"?`,
+								yes: "Remove",
+								danger: true,
+								onYes: run(() => app.deleteBookmarks([mark.id as number])),
+							})
+						}
+					>
+						Remove bookmark
+					</DropdownMenuItem>
+				</>
+			)}
 			{lm && (
 				<>
 					<DropdownMenuSeparator />

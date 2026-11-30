@@ -29,6 +29,16 @@ import { RouteMenu } from "./RouteMenu";
 
 const HOVER = ["maps", "landmarks", "bookmarks", "icons", "paths"];
 
+/** A click (left or right) on a map box select picked lets it go from the picks (user: easier than a new box);
+ * true when it did. */
+export function unpick(hit: ItemInfo | null): boolean {
+	const map = hit?.kind === "node" ? hit.id : null;
+	const st = useAppStore.getState();
+	if (map === null || !st.boxPicked.includes(map)) return false;
+	st.setBoxPicked(st.boxPicked.filter((m) => m !== map));
+	return true;
+}
+
 /** Clicks, drags and keys on the map, by mode: select, draw a city biome, add a bookmark, place a screenshot by
  * hand, set your position, link two maps for a debug mark; and the right-click menu. */
 export function MapInteraction() {
@@ -119,6 +129,7 @@ export function MapInteraction() {
 				switch (mode.kind) {
 					case "normal": {
 						const hit = await pick3d(e);
+						if (unpick(hit)) break;
 						select(hit);
 						if (hit) setTab("find");
 						break;
@@ -383,6 +394,7 @@ export function MapInteraction() {
 			} catch {
 				hit = null;
 			}
+			if (unpick(hit)) return;
 			// the menu only: a right-click no longer selects what it is on (user: it did both)
 			setMenu({ x: e.point.x, y: e.point.y, at, hit });
 		};

@@ -229,6 +229,11 @@ export function BookmarksTab() {
 					</Button>
 				</div>
 			)}
+			{/* (user: say it where bookmarks are) */}
+			<p className="px-0.5 pb-1 text-xs text-muted-foreground">
+				Shift-drag on the map to pick several maps, then Bookmark all or Un-bookmark all; a click on a picked map leaves
+				it out.
+			</p>
 			{groups.map((g) => {
 				const folded = !!g.folded;
 				return (

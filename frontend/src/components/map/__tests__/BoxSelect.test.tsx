@@ -82,4 +82,38 @@ describe("BoxSelect", () => {
 		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([]));
 		expect(screen.queryByRole("toolbar", { name: "Maps picked" })).toBeNull();
 	});
+
+	it("Un-bookmark all: the bookmarks on the picked maps go, after asking, with the picks (user)", async () => {
+		const marks = {
+			groups: [
+				{
+					name: "Boss",
+					hidden: false,
+					items: [
+						{ id: 5, name: "a", note: "", x: 1, y: 1, created: "", hidden: false, shown: true },
+						{ id: 6, name: "b", note: "", x: 900, y: 900, created: "", hidden: false, shown: true },
+					],
+				},
+			],
+		};
+		const { user, calls } = renderOnMap(<BoxSelect />, {
+			"GET /api/graph": graph,
+			"GET /api/bookmarks": marks,
+			"POST /api/bookmarks/delete": { deleted: ["a"] },
+		});
+		act(() => useAppStore.getState().setBoxPicked([1, 2]));
+		await user.click(await screen.findByRole("button", { name: "Un-bookmark all" }));
+		const confirm = useAppStore.getState().confirm;
+		expect(confirm?.text).toBe("Remove the bookmark on the picked maps?"); // (only the one on them)
+		act(() => confirm?.onYes());
+		await waitFor(() => expect(calls.find((c) => c.path === "/api/bookmarks/delete")?.body).toEqual({ ids: [5] }));
+		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([]));
+	});
+
+	it("no bookmark on the picked maps: no Un-bookmark all", async () => {
+		renderOnMap(<BoxSelect />, { "GET /api/graph": graph, "GET /api/bookmarks": { groups: [] } });
+		act(() => useAppStore.getState().setBoxPicked([1]));
+		await screen.findByRole("toolbar", { name: "Maps picked" });
+		expect(screen.queryByRole("button", { name: "Un-bookmark all" })).toBeNull();
+	});
 });

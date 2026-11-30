@@ -2,6 +2,14 @@ import type { ItemInfo } from "@/domain/map/ItemInfo";
 import type { Point } from "@/logic/Geo";
 import type { BookmarkEdit } from "@/store/AppStore";
 
+/** How far (atlas units) a bookmark may be from a map and be that map's bookmark (SAME_SPOT in the app). */
+export const BOOKMARK_SPOT = 28;
+
+/** The bookmarks standing on some spots (each within BOOKMARK_SPOT of one; saved routes are no pins). */
+export function bookmarksOn(spots: [number, number][], marks: { id: number; x: number; y: number; route?: unknown }[]) {
+	return marks.filter((b) => !b.route && spots.some(([x, y]) => Math.hypot(b.x - x, b.y - y) < BOOKMARK_SPOT));
+}
+
 /** The bookmark an item is, or the one on it (a bookmarked map): ready to edit, or null when it has none.
  *
  * A map's details carry the bookmark on it, with its own name, group and note (`bookmark_of`); before, only a bookmark

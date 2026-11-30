@@ -264,6 +264,18 @@ describe("MapInteraction", () => {
 		box.remove();
 	});
 
+	it("a click, left or right, on a map box select picked lets it go from the picks (user)", async () => {
+		const { fm } = setup();
+		act(() => useAppStore.getState().setBoxPicked([12, 13]));
+		act(() => fm.fire("click", at(440, 200)));
+		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([13]));
+		expect(useAppStore.getState().selected).toBeNull(); // (not selected)
+		act(() => useAppStore.getState().setBoxPicked([12, 13]));
+		act(() => fm.fire("contextmenu", at(440, 200)));
+		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([13]));
+		expect(screen.queryByRole("menuitem", { name: "Bookmark this…" })).toBeNull(); // (no menu)
+	});
+
 	it("a right-click opens the map menu for what is there, without selecting it (user: it did both)", async () => {
 		const { fm } = setup();
 		act(() => fm.fire("contextmenu", at(440, 200)));
