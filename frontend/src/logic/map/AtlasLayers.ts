@@ -5,7 +5,7 @@ import type { MapInfo } from "@/domain/map/MapInfo";
 import { cityColours, landmarkColours, styleColour } from "@/logic/Colours";
 import type { Geo } from "@/logic/Geo";
 import { RING_TINT } from "./RingTint";
-import { iconMinZoom, iconRooms, iconSize, nodeRadius, ringIconSize, worldSize, zoomAt } from "./Sizes";
+import { iconMinZoom, iconRooms, iconSize, nodeRadius, ringIconSize, STYLE_PX, worldSize, zoomAt } from "./Sizes";
 
 /** Everything that decides how the atlas's own layers look besides their tiles. */
 export interface Look {
@@ -180,7 +180,7 @@ export function nodeLayers(geo: Geo, meta: Meta, look: Look): LayerSpecification
 		layerOn(look.settings, "Nodes") &&
 		st.map_style !== "hidden" &&
 		!(look.tilted && layerOn(look.settings, "3D models"));
-	const zDots = zoomAt(geo, 0.45);
+	const zDots = zoomAt(geo, STYLE_PX);
 	const z07 = zoomAt(geo, 0.7);
 	const circles = st.map_style !== "squares" && st.map_style !== "map icons";
 	const from = { source: ATLAS, "source-layer": "maps" };

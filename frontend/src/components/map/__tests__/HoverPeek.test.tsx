@@ -23,6 +23,7 @@ const graph = {
 const setup = () => {
 	const r = renderOnMap(<HoverPeek />, { "GET /api/graph": graph, "GET /api/types": types });
 	r.fm.map.addLayer({ id: "maps", type: "circle", source: "atlas" });
+	r.fm.map.jumpTo({ zoom: geo.zoomFor(1) } as never); // (zoomed in: 1 px per atlas unit, the tips show)
 	return r;
 };
 const over = (fm: ReturnType<typeof setup>["fm"], id: number | null, buttons = 0) => {
@@ -90,6 +91,22 @@ describe("HoverPeek", () => {
 		expect(lit.filter((f) => f.geometry.type === "Point").map((f) => f.properties?.id)).toEqual([2, 3]);
 		act(() => useAppStore.getState().select({ kind: "path", id: 8 } as never)); // (the selected path: no tip)
 		act(() => fm.fire("mousemove", { point: { x: 101, y: 50 }, originalEvent: { buttons: 0 } }));
+		expect(screen.queryByRole("tooltip")).toBeNull();
+	});
+
+	it("only zoomed in, from where maps take their style; zooming out takes the tip away (user)", async () => {
+		const { fm } = setup();
+		await new Promise((r) => setTimeout(r, 50));
+		act(() => fm.map.jumpTo({ zoom: geo.zoomFor(0.41) } as never));
+		over(fm, 2);
+		expect(screen.queryByRole("tooltip")).toBeNull();
+		act(() => fm.map.jumpTo({ zoom: geo.zoomFor(0.5) } as never));
+		over(fm, 2);
+		expect(screen.getByRole("tooltip")).toBeInTheDocument();
+		act(() => {
+			fm.map.jumpTo({ zoom: geo.zoomFor(0.3) } as never);
+			fm.fire("zoom");
+		});
 		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 

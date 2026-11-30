@@ -2,6 +2,10 @@ import type { ExpressionSpecification } from "maplibre-gl";
 import type { MapInfo } from "@/domain/map/MapInfo";
 import type { Geo } from "@/logic/Geo";
 
+/** Screen px per atlas unit from which maps are drawn in their own style (zoomed out: dots) and the hover tips show
+ * (user: all the tips were too much zoomed out). */
+export const STYLE_PX = 0.45;
+
 /** The map zoom where a size in atlas units is `px` screen px. */
 export const zoomAt = (geo: Geo, px: number): number => geo.zoomFor(px);
 
@@ -25,8 +29,8 @@ export function worldSize(geo: Geo, units: number, minPx: number, capPx = 0): Ex
  * setting (a big size made the far view one blob: user), then 8 px per screen px per unit times the size, up to 13.
  */
 export function nodeRadius(geo: Geo, size: number): ExpressionSpecification {
-	const z = zoomAt(geo, 0.45);
-	const r = Math.max(2, 0.45 * 8) * size;
+	const z = zoomAt(geo, STYLE_PX);
+	const r = Math.max(2, STYLE_PX * 8) * size;
 	const zCap = zoomAt(geo, 13 / 8);
 	// the dots: 2.2 px radius (1.5 with soft edges looked like 1 px and vanished into the ground: user)
 	if (zCap <= z + 0.02) return ["step", ["zoom"], 2.2, z, 13 * size];

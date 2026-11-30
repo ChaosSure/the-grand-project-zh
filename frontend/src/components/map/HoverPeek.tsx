@@ -11,6 +11,7 @@ import { bookmarkLook } from "@/logic/BookmarkLook";
 import { bookmarksOn } from "@/logic/BookmarkOf";
 import { collection, EMPTY, line, point } from "@/logic/map/Features";
 import { hoverLayers } from "@/logic/map/OverlayLayers";
+import { STYLE_PX } from "@/logic/map/Sizes";
 import { useAppStore } from "@/store/AppStore";
 import { MapLayer } from "./layers/MapLayer";
 import { mapLook, OneLineHeader, PathEnd, PathMark, PeekCard, useIconLabels } from "./MapTooltip";
@@ -83,7 +84,9 @@ export function HoverPeek() {
 		const move = (e: MapLayerMouseEvent) => {
 			// not with a map mode on or a button held; not on the selected map (user: its box says it already)
 			const st = useAppStore.getState();
-			const calm = st.mode.kind === "normal" && !(e.originalEvent?.buttons ?? 0);
+			// only zoomed in, from where maps take their style (user: far out, the tips were too much)
+			const near = geo.pxPerUnit(map.getZoom()) >= STYLE_PX;
+			const calm = near && st.mode.kind === "normal" && !(e.originalEvent?.buttons ?? 0);
 			const own = st.selected?.kind === "node" ? st.selected.id : null;
 			const ownPath = st.selected?.kind === "path" ? st.selected.id : null;
 			const flat = map.getPitch() <= 1 && layers().length > 0;
@@ -107,13 +110,19 @@ export function HoverPeek() {
 			});
 		};
 		const out = () => setHover(null);
+		// zoomed out past it with the mouse still: the tip goes
+		const zoomed = () => {
+			if (geo.pxPerUnit(map.getZoom()) < STYLE_PX) setHover(null);
+		};
 		map.on("mousemove", move);
 		map.on("mouseout", out);
+		map.on("zoom", zoomed);
 		// a right-click: the menu shows the tip itself (MapMenu)
 		map.on("contextmenu", out);
 		return () => {
 			map.off("mousemove", move);
 			map.off("mouseout", out);
+			map.off("zoom", zoomed);
 			map.off("contextmenu", out);
 		};
 	}, [map, geo]);
