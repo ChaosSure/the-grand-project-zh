@@ -66,6 +66,7 @@ def test_flat_and_outline_pictures_are_drawn_in_the_type_colour():
 
 def test_a_type_without_any_art_is_a_dot_in_its_colour(monkeypatch):
     monkeypatch.setattr(icons, "_content_art", lambda raw, size: None)
+    monkeypatch.setattr(icons, "_tree_art", lambda raw, size: None)
     monkeypatch.setattr(icons, "_zip_art", lambda raw: None)
     monkeypatch.setattr(icons, "_poe2db_art", lambda raw, size: None)
     for style in ("game art", "poe2db art", "from screenshots"):
@@ -98,8 +99,19 @@ def test_game_art_is_the_atlas_icon_in_its_ring():
     centre, edge, corner = _ring_alpha(img)
     assert centre == 255 and edge > 200 and corner == 0  # the ring reaches the edge, the corners are clear
     assert icons._content_art("GrandMirror", 32) is not None  # (the game calls its picture "gigamirror")
-    assert icons._content_art("AffluentArmies", 32) is None  # (inner art only: poe2db's, ringed below)
+    assert icons._content_art("AffluentArmies", 32) is None  # (square art only: ringed below)
     assert icons._content_art(UNKNOWN, 32) is None
+    assert icons._content_art("HideoutRed", 32) is not None  # (poe2db's AtlasIconContentArchon: user's pick)
+
+
+def test_square_art_is_the_game_s_own_skill_icon_in_the_plain_ring():
+    # (user: the game's native files; for the types that had only on-screen crops too, the user's picks)
+    for raw in ("AffluentArmies", "SacredSpirit", "AzmeriBloodline", "ZealousReverence"):
+        img = icons.icon_picture(raw, 64)
+        assert img == icons._tree_art(raw, 64), raw
+        centre, edge, corner = _ring_alpha(img)
+        assert centre == 255 and edge > 200 and corner == 0, raw
+    assert icons._tree_art(UNKNOWN, 64) is None
 
 
 def test_a_few_types_have_their_own_ring_kept_whole():
@@ -135,6 +147,7 @@ def test_a_taught_crop_is_set_in_the_plain_ring(monkeypatch):
     from grand_project import icon_refs
 
     monkeypatch.setattr(icons, "_content_art", lambda raw, size: None)
+    monkeypatch.setattr(icons, "_tree_art", lambda raw, size: None)
     monkeypatch.setattr(icons, "_zip_art", lambda raw: None)
     monkeypatch.setattr(icons, "_poe2db_art", lambda raw, size: None)
     monkeypatch.setattr(icon_refs, "load", lambda raw: [("crop", np.full((34, 34, 3), 120, np.uint8))])

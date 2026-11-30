@@ -399,13 +399,15 @@ FS_LIST_MAX = 5000  # entries listed by the folder browser at most
 REPLAY_FOG_RES = 512  # timelapse: the "revealed yet" grid has this many cells on the atlas's long side
 
 
-ICON_DRAW_REV = 5  # bump when icon_picture draws differently: the page's picture URLs carry it (icon_art_version)
+ICON_DRAW_REV = 6  # bump when icon_picture draws differently: the page's picture URLs carry it (icon_art_version)
 ICON_ART_RECHECK = 2.0  # s: the icon art version (file times) is read again at most this often
 ICON_CROP_RIM = 13.5  # px: the rim's outer edge from the centre of a taught on-screen icon crop (34 px at 1080p; the
 # detector's rim reaches 12.5, detect ICON_RIM_R): the crop is cut there so it is drawn as big as the game's art
 # the game's atlas icons (references/atlas_icon_content, tools.import_atlas_icons): a picture set in a ring, as the
 # atlas draws them (user: the lists and the map showed boxed pictures for some types)
-ICON_CONTENT_NAME = {"GrandMirror": "gigamirror"}  # the game's picture name of a type named otherwise
+# the game's picture name of a type named otherwise (Red hideout's: poe2db's AtlasIconContentArchon, user; the UI
+# files have none)
+ICON_CONTENT_NAME = {"GrandMirror": "gigamirror", "HideoutRed": "archon"}
 # the ring of a type, other than the plain atlasiconframe (user's rule, from the game)
 ICON_FRAME_OF = {
     "AbyssOverrun": "abyss",
@@ -423,7 +425,8 @@ ICON_FRAME_SOLID = 200  # alpha: a ring's solid part, its centre and its edges m
 ICON_FRAME_MARGIN = 2.0  # px of the game's art (168 px rings): a ring's soft edge kept past its solid part, where the
 # picture is cut. A bigger ring (abyss goo, vines, spikes) is kept whole (user: not trimmed, as in the game): its
 # picture reaches further, and the page draws it that much bigger (icon_rooms), its icon's art as big as any other's
-ICON_INNER_FILL = 0.98  # share of a ring's hole that inner art (poe2db's, square) fills, cut round on a dark disc
+ICON_INNER_FILL = 0.98  # share of a ring's hole that square art (the game's skill icons, poe2db's copies) fills, cut
+# round on a dark disc
 
 # --- weak-match previews and hand placement (app.adding)
 PREVIEW_AGREE_TOL = 8  # atlas units: a weak match's map node on an atlas one counts as agreeing (core REFINE_TOLS)

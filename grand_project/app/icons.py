@@ -282,6 +282,7 @@ def icon_room(raw: str) -> float:
     has_art = (
         rc_paths.ref("atlas_icon_content") / f"atlasiconcontent{ICON_CONTENT_NAME.get(raw, raw).lower()}.webp"
     ).exists()
+    has_art = has_art or (rc_paths.ref("atlas_icon_content") / f"atlastree{raw.lower()}.webp").exists()
     has_art = has_art or (rc_paths.ref("poe2db_icons") / f"inner__{raw}.webp").exists()
     return (ring[3] + ICON_FRAME_MARGIN) / (plain[3] + ICON_FRAME_MARGIN) if has_art else 1.0
 
@@ -290,6 +291,33 @@ def icon_rooms() -> dict[str, float]:
     """icon_room of every type whose ring reaches past the plain one (the page's map info: sprite.rooms)."""
     rooms = {raw: round(icon_room(raw), 3) for raw in ICON_FRAME_OF}
     return {raw: k for raw, k in rooms.items() if k > 1.0}
+
+
+def _square_in_ring(f, raw: str, size: int) -> Image.Image | None:
+    """Square art (a file) cut round on a dark disc the size of the plain ring's hole (reaching a little under the
+    ring) and set in the ring, or None (no such file, no ring, or a damaged picture)."""
+    plain = _frame()
+    if plain is None or not f.exists():
+        return None
+    try:
+        art = Image.open(f).convert("RGBA")
+    except (OSError, ValueError):
+        return None
+    hole = plain[4]
+    n = int(np.ceil(hole * 2)) + 4
+    yy, xx = np.mgrid[:n, :n]
+    disc = np.clip(hole + 2 - np.hypot(xx + 0.5 - n / 2, yy + 0.5 - n / 2), 0, 1)
+    pic = Image.new("RGBA", (n, n), (14, 12, 10, 255))
+    s = round(2 * hole * ICON_INNER_FILL)
+    pic.alpha_composite(art.resize((s, s), Image.LANCZOS), ((n - s) // 2, (n - s) // 2))
+    pic.putalpha(Image.fromarray((np.array(pic.getchannel("A")) * disc).astype(np.uint8)))
+    return _in_frame(pic, raw, size)
+
+
+def _tree_art(raw: str, size: int) -> Image.Image | None:
+    """The game's own square art of a type (references/atlas_icon_content/atlastree<type>: its skill icons, the atlas
+    tree's for most; tools.import_atlas_icons) in the plain ring, or None. User: the game's native files."""
+    return _square_in_ring(rc_paths.ref("atlas_icon_content") / f"atlastree{raw.lower()}.webp", raw, size)
 
 
 def _content_art(raw: str, size: int) -> Image.Image | None:
@@ -319,27 +347,15 @@ def _poe2db_art_read(raw: str, size: int) -> Image.Image | None:
         im = Image.open(full).convert("RGBA")
         bbox = im.getchannel("A").point(lambda a: 255 if a > 120 else 0).getbbox()
         return (im.crop(bbox) if bbox else im).resize((size, size), Image.LANCZOS)
-    inner = folder / f"inner__{raw}.webp"
-    plain = _frame()
-    if not inner.exists() or plain is None:
-        return None
-    # the square art cut round on a dark disc the size of the ring's hole (reaching a little under the ring), ringed
-    hole = plain[4]
-    n = int(np.ceil(hole * 2)) + 4
-    yy, xx = np.mgrid[:n, :n]
-    disc = np.clip(hole + 2 - np.hypot(xx + 0.5 - n / 2, yy + 0.5 - n / 2), 0, 1)
-    pic = Image.new("RGBA", (n, n), (14, 12, 10, 255))
-    s = round(2 * hole * ICON_INNER_FILL)
-    pic.alpha_composite(Image.open(inner).convert("RGBA").resize((s, s), Image.LANCZOS), ((n - s) // 2, (n - s) // 2))
-    pic.putalpha(Image.fromarray((np.array(pic.getchannel("A")) * disc).astype(np.uint8)))
-    return _in_frame(pic, raw, size)
+    return _square_in_ring(folder / f"inner__{raw}.webp", raw, size)
 
 
 def icon_picture(raw: str, size: int, style: str = "game art") -> Image.Image:
     """Return the picture of an icon type, every source drawn to the same size (rim to the edge).
 
     In order: the game's atlas icon, its picture in its ring (references/atlas_icon_content: user, the lists and
-    the map showed boxed pictures for some); the game's icon from atlas_icons.zip; poe2db's sharp art
+    the map showed boxed pictures for some); the game's own square art (its skill icons) in the plain ring; the
+    game's icon from atlas_icons.zip; poe2db's sharp art
     (references/poe2db_icons, inner art put in the game's ring); a taught on-screen crop (icon database) cut at the
     rim, since the crop has a margin around the icon that drew those icons smaller than the others (user); a dot in
     the type's colour.
@@ -365,7 +381,7 @@ def icon_picture(raw: str, size: int, style: str = "game art") -> Image.Image:
     if style == "poe2db art":
         img = _poe2db_art(raw, size)
     if img is None and style != "from screenshots":
-        img = _content_art(raw, size)
+        img = _content_art(raw, size) or _tree_art(raw, size)
     if img is None and style != "from screenshots":
         img = _zip_art(raw)
     if img is None and style != "from screenshots":
@@ -390,7 +406,7 @@ def icon_picture(raw: str, size: int, style: str = "game art") -> Image.Image:
             if style != "from screenshots":  # (that style shows the on-screen pictures as they are)
                 img = _crop_in_ring(c, raw, size) or img
     if img is None and style == "from screenshots":  # no taught picture of this type: the game's art
-        img = _content_art(raw, size) or _zip_art(raw) or _poe2db_art(raw, size)
+        img = _content_art(raw, size) or _tree_art(raw, size) or _zip_art(raw) or _poe2db_art(raw, size)
     if img is None:  # no picture: a dot in the type's colour
         b, g, r = icon_col(raw)
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
