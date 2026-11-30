@@ -45,6 +45,11 @@ export function HoverPeek() {
 	const graph = useRouteGraph(true);
 	const labels = useIconLabels();
 	const [hover, setHover] = useState<{ id: number; x: number; y: number } | null>(null);
+	// a click selecting something: the tip goes at once (no mouse move needed)
+	const selected = useAppStore((s) => s.selected);
+	useEffect(() => {
+		if (selected) setHover(null);
+	}, [selected]);
 
 	const graphRef = useRef(graph);
 	graphRef.current = graph;
@@ -69,7 +74,9 @@ export function HoverPeek() {
 			return nearestSpot(spots, x, y, REACH);
 		};
 		const move = (e: MapLayerMouseEvent) => {
-			const calm = useAppStore.getState().mode.kind === "normal" && !(e.originalEvent?.buttons ?? 0);
+			// not with a map mode on, a button held, or something selected (user: its box says it already)
+			const st = useAppStore.getState();
+			const calm = st.mode.kind === "normal" && !st.selected && !(e.originalEvent?.buttons ?? 0);
 			const flat = map.getPitch() <= 1 && layers().length > 0;
 			let id: unknown = null;
 			if (calm && flat) id = map.queryRenderedFeatures(e.point, { layers: layers() })[0]?.properties?.id;
@@ -135,12 +142,9 @@ export function HoverPeek() {
 						<div className="poe-prop">
 							Paths: <b>{graph ? graph.neighbours(hover.id).length : 0}</b>
 						</div>
-						{icons.length > 0 && (
-							<>
-								<Separator rarity={look.rarity} />
-								<IconLines icons={icons} labels={labels} />
-							</>
-						)}
+						{/* the separator always, under Paths (user) */}
+						<Separator rarity={look.rarity} />
+						{icons.length > 0 && <IconLines icons={icons} labels={labels} />}
 					</div>
 				</div>
 			)}

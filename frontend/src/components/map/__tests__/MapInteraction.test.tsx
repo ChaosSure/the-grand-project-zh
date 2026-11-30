@@ -248,11 +248,27 @@ describe("MapInteraction", () => {
 		}
 	});
 
-	it("a right-click selects what is there and opens the map menu", async () => {
+	it("Esc from inside the selected box (after a click on its buttons) closes it (app check)", async () => {
+		setup();
+		act(() => useAppStore.setState({ selected: nodeInfo as never }));
+		const box = document.createElement("div");
+		box.setAttribute("role", "dialog");
+		box.setAttribute("data-map-box", "");
+		const button = document.createElement("button");
+		box.append(button);
+		document.body.append(box);
+		act(() => {
+			button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		});
+		expect(useAppStore.getState().selected).toBeNull();
+		box.remove();
+	});
+
+	it("a right-click opens the map menu for what is there, without selecting it (user: it did both)", async () => {
 		const { fm } = setup();
 		act(() => fm.fire("contextmenu", at(440, 200)));
 		expect(await screen.findByRole("menuitem", { name: "Bookmark this…" })).toBeInTheDocument();
-		expect(useAppStore.getState().selected?.id).toBe(12);
+		expect(useAppStore.getState().selected).toBeNull();
 	});
 
 	it("the pointer shows what can be clicked", () => {

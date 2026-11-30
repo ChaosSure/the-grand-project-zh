@@ -1,4 +1,4 @@
-import { BookmarkIcon, EllipsisIcon, ImagesIcon, MapPinIcon, RouteIcon, Trash2Icon } from "lucide-react";
+import { BookmarkIcon, EllipsisIcon, ImagesIcon, MapPinIcon, RouteIcon, SettingsIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconPicture } from "@/components/common/IconPicture";
 import { Button } from "@/components/ui/button";
@@ -10,12 +10,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ItemInfo } from "@/domain/map/ItemInfo";
 import { useAppClient } from "@/hooks/app/UseAppClient";
+import { useAppState } from "@/hooks/app/UseAppState";
+import { useMeta } from "@/hooks/app/UseMeta";
 import { useInfo } from "@/hooks/find/UseInfo";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import { kindLine } from "@/logic/MapRarity";
 import { useAppStore } from "@/store/AppStore";
+import { MapEditItems } from "./MapMenu";
 import { IconLines, MapHeader, mapLook, OneLineHeader, Separator } from "./MapTooltip";
 
 /** Screen px between the selected spot and the box's pointer. */
@@ -52,6 +55,9 @@ export function deleteMapText(info: ItemInfo): string {
 		? `${what} You added it: it goes for good.`
 		: `${what} (Kept in the atlas: Layers > Removed shows it; right-click its spot, Add here > Map, to bring it back.)`;
 }
+
+/** The box's small square buttons (⋯, the gear, Delete): the game's square framed button. */
+const SQUARE = "poe-icon-btn grid size-7 place-items-center disabled:opacity-50";
 
 /** A map's icon that names its kind (the header's second line), else its first: shown by a connected map. */
 function kindIcon(icons: string[]): string | undefined {
@@ -100,6 +106,8 @@ function Box({ info }: { info: ItemInfo }) {
 	const box = useRef<HTMLDivElement>(null);
 	const inner = useRef<HTMLDivElement>(null);
 	const tip = useRef<HTMLSpanElement>(null);
+	const side = useRef<HTMLElement>(null);
+	const placeAgain = useRef(() => {});
 	const [details, setDetails] = useState(false);
 
 	// placed over the spot on every move of the map, straight on the element (not a React draw per frame)
@@ -132,8 +140,17 @@ function Box({ info }: { info: ItemInfo }) {
 				t.style.bottom = below ? "" : "-17px";
 				t.style.transform = below ? "rotate(225deg)" : "rotate(45deg)";
 			}
+			// the details open from the box's side, the box staying where it is (user); on its left near the map's
+			// right edge
+			const d = side.current;
+			if (d) {
+				const right = left + w + d.offsetWidth > W - EDGE && left - d.offsetWidth >= EDGE;
+				d.style.left = right ? "" : "100%";
+				d.style.right = right ? "100%" : "";
+			}
 		};
 		place();
+		placeAgain.current = place;
 		map.on("move", place);
 		map.on("resize", place);
 		// (its size changes with its details, its icons, a longer name; cut short, only its contents' does)
@@ -146,6 +163,9 @@ function Box({ info }: { info: ItemInfo }) {
 			sized.disconnect();
 		};
 	}, [map, geo, info.x, info.y]);
+	// the details opened or closed: placed again (on the box's left or right)
+	// biome-ignore lint/correctness/useExhaustiveDependencies: details is when, not what
+	useLayoutEffect(() => placeAgain.current(), [details]);
 
 	const select = useAppStore((s) => s.select);
 	const names = (info.icons ?? []).map((i) => i.name);
@@ -167,11 +187,12 @@ function Box({ info }: { info: ItemInfo }) {
 		<div
 			ref={box}
 			role="dialog"
+			data-map-box=""
 			aria-label={`Selected: ${info.heading ?? info.title}`}
 			style={{ visibility: "hidden" }}
-			className="absolute top-0 left-0 z-10 flex max-w-[calc(100%-1rem)] items-start text-popover-foreground drop-shadow-[0_2px_10px_rgb(0_0_0/0.7)]"
+			className="absolute top-0 left-0 z-10 w-max max-w-[min(24rem,calc(100%-1rem))] min-w-64 text-popover-foreground drop-shadow-[0_2px_10px_rgb(0_0_0/0.7)]"
 		>
-			<div className="relative w-max max-w-[24rem] min-w-64">
+			<div className="relative">
 				{look ? (
 					<MapHeader look={look} title={`Map #${info.id}`}>
 						{close}
@@ -187,15 +208,15 @@ function Box({ info }: { info: ItemInfo }) {
 				</div>
 				<span ref={tip} aria-hidden="true" className="absolute size-3 border-r border-b border-[#8a6d38] bg-black" />
 			</div>
-			{/* beside the box, its top level with ⋯ (user) */}
-			{details && <Details info={info} top={look ? 54 : 34} />}
+			{/* from the box's side, its top level with ⋯ (user); placed by the effect above */}
+			{details && <Details ref={side} info={info} top={look ? 54 : 34} />}
 		</div>
 	);
 }
 
 /** The details beside the box (user's list): seen, detected last, status, why it is a map (wrapping), position; for
  * anything else what is known about it. */
-function Details({ info, top }: { info: ItemInfo; top: number }) {
+function Details({ ref, info, top }: { ref: React.Ref<HTMLElement>; info: ItemInfo; top: number }) {
 	const row = (k: string, v: string) => (
 		<div key={k} className="poe-prop max-w-60 text-left whitespace-normal">
 			{k}: <b>{v}</b>
@@ -203,7 +224,7 @@ function Details({ info, top }: { info: ItemInfo; top: number }) {
 	);
 	const node = info.kind === "node";
 	return (
-		<section aria-label="Details" className="-ml-0.5 w-max" style={{ marginTop: top }}>
+		<section ref={ref} aria-label="Details" className="absolute w-max" style={{ top, left: "100%" }}>
 			<OneLineHeader>Details</OneLineHeader>
 			<div className="poe-tip-body flex flex-col gap-0.5 text-left">
 				{node ? (
@@ -217,7 +238,7 @@ function Details({ info, top }: { info: ItemInfo; top: number }) {
 					info.lines.filter((l) => !l.startsWith("position ")).map((l) => row("About", l.trim()))
 				)}
 				{row("Position", `${Math.round(info.x)}, ${Math.round(info.y)}`)}
-				<p className="mt-1 max-w-60 text-xs text-muted-foreground">Right-click on the map for more.</p>
+				<p className="mt-1 max-w-60 text-xs text-muted-foreground">The gear changes what it is.</p>
 			</div>
 		</section>
 	);
@@ -243,6 +264,8 @@ function Contents({
 	const askConfirm = useAppStore((s) => s.askConfirm);
 	const showError = useAppStore((s) => s.showError);
 	const routes = useRoutes();
+	const meta = useMeta().data;
+	const debug = !!useAppState().data?.debug;
 	const node = info.kind === "node" ? info.id : (info.node ?? null);
 	// the bookmark this is, or the one on this map ("★ Bookmarked" made a second one: user)
 	const mark = bookmarkOf(info);
@@ -331,95 +354,123 @@ function Contents({
 							.catch(showError),
 				}),
 		});
-	// small and square at the body's top right, ⋯ first (user)
+	// small and square at the body's top right: ⋯, the gear (edits), Delete (user)
 	const deleteButton = (
-		<Button
-			size="icon-sm"
-			variant="destructive"
+		<button
+			type="button"
 			aria-label="Delete"
 			disabled={!deletes.length}
 			title={deletes.length ? deletes.map((d) => d.label).join(" / ") : "Nothing here to delete"}
 			onClick={deletes.length === 1 ? deletes[0].run : undefined}
+			className={`${SQUARE} poe-btn-red`}
 		>
-			<Trash2Icon className="text-red-300" aria-hidden />
-		</Button>
+			<Trash2Icon className="size-4 text-red-300" aria-hidden />
+		</button>
 	);
 	const rarity = look?.rarity ?? "normal";
+	const icons = info.icons ?? [];
+	// the gear: on a map or a landmark (what it is), or anything with debug marks on
+	const edits = !!meta && (info.kind === "node" || info.kind === "landmark" || debug);
 
 	return (
-		<div className="relative flex flex-col items-center px-8">
-			<div className="absolute top-0 right-[-10px] flex flex-col gap-1">
-				<Button
-					size="icon-sm"
-					aria-label="Details"
-					aria-expanded={details}
-					title={details ? "Hide the details" : "Details: the maps it connects to, how it was found"}
-					onClick={() => setDetails(!details)}
-				>
-					<EllipsisIcon aria-hidden />
-				</Button>
-				{deletes.length > 1 ? (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>{deleteButton}</DropdownMenuTrigger>
-						<DropdownMenuContent>
-							{deletes.map((d) => (
-								<DropdownMenuItem key={d.label} variant="destructive" onSelect={d.run}>
-									{d.label}
-								</DropdownMenuItem>
-							))}
-						</DropdownMenuContent>
-					</DropdownMenu>
-				) : (
-					deleteButton
-				)}
-			</div>
-			{info.kind === "icon" && node !== null && (
-				<button type="button" className="poe-prop hover:text-gold" onClick={() => goToMap(node)}>
-					on map #{node}
-				</button>
-			)}
-			{!!info.icons?.length && (
-				<>
-					<IconLines icons={info.icons.map((i) => i.name)} labels={labels} />
-					<Separator rarity={rarity} />
-				</>
-			)}
-			{info.kind === "node" && (
-				<>
-					<div className="poe-prop">
-						Paths: <b>{info.connected?.length ?? 0}</b>
-					</div>
-					{/* ⋯ open: the maps its paths lead to, each with its kind (user) */}
-					{details &&
-						(info.connected ?? []).map((id) => {
-							const icons = routes.graph?.iconsOf(id) ?? [];
-							const top = kindIcon(icons);
-							return (
-								<button
-									key={id}
-									type="button"
-									className="flex items-center gap-1.5 text-sm text-[#c8c8c8] hover:text-gold"
-									onClick={() => goToMap(id)}
-								>
-									{top && <IconPicture name={top} size={17} />}
-									map #{id} <span className="text-[#7f7f7f]">· {kindLine(icons, routes.graph?.landmarkOf(id))}</span>
+		<>
+			<div className="grid grid-cols-[1.75rem_1fr_1.75rem] items-start gap-x-2">
+				<span aria-hidden />
+				<div className="flex min-w-0 flex-col items-center">
+					{info.kind === "icon" && node !== null && (
+						<button type="button" className="poe-prop hover:text-gold" onClick={() => goToMap(node)}>
+							on map #{node}
+						</button>
+					)}
+					{/* the separator always: under the icons, or with none under Paths (user) */}
+					{icons.length > 0 && (
+						<>
+							<IconLines icons={icons.map((i) => i.name)} labels={labels} />
+							<Separator rarity={rarity} />
+						</>
+					)}
+					{info.kind === "node" && (
+						<div className="poe-prop">
+							Paths: <b>{info.connected?.length ?? 0}</b>
+						</div>
+					)}
+					{icons.length === 0 && <Separator rarity={rarity} />}
+					{info.kind === "node" && details && (
+						// ⋯ open: the maps its paths lead to, each with its kind (user); as wide as the box already is, so
+						// it doesn't move (app check: a longer line widened it and moved it over its spot)
+						<div className="flex w-0 min-w-full flex-col items-center">
+							{(info.connected ?? []).map((id) => {
+								const its = routes.graph?.iconsOf(id) ?? [];
+								const top = kindIcon(its);
+								return (
+									<button
+										key={id}
+										type="button"
+										className="flex max-w-full items-center gap-1.5 text-sm text-[#c8c8c8] hover:text-gold"
+										onClick={() => goToMap(id)}
+									>
+										{top && <IconPicture name={top} size={17} />}
+										<span className="truncate">
+											map #{id} <span className="text-[#7f7f7f]">· {kindLine(its, routes.graph?.landmarkOf(id))}</span>
+										</span>
+									</button>
+								);
+							})}
+						</div>
+					)}
+					{info.biome && (
+						<div className="poe-prop">
+							Biome: <b>{info.biome}</b>
+						</div>
+					)}
+					{info.seen && (
+						<div className="poe-prop">
+							Screenshots: <b>{info.seen[0]}</b>
+						</div>
+					)}
+				</div>
+				<div className="flex flex-col gap-1">
+					<button
+						type="button"
+						aria-label="Details"
+						aria-expanded={details}
+						title={details ? "Hide the details" : "Details: the maps it connects to, how it was found"}
+						onClick={() => setDetails(!details)}
+						className={SQUARE}
+					>
+						<EllipsisIcon className="size-4" aria-hidden />
+					</button>
+					{/* the edits (what the right-click menu had beyond the box's own buttons: user) */}
+					{edits && (
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<button type="button" aria-label="Edit" title="Edit: what it is, debug marks" className={SQUARE}>
+									<SettingsIcon className="size-4" aria-hidden />
 								</button>
-							);
-						})}
-				</>
-			)}
-			{info.biome && (
-				<div className="poe-prop">
-					Biome: <b>{info.biome}</b>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="start" className="w-60">
+								<MapEditItems hit={info} at={[info.x, info.y]} meta={meta} debug={debug} />
+							</DropdownMenuContent>
+						</DropdownMenu>
+					)}
+					{deletes.length > 1 ? (
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>{deleteButton}</DropdownMenuTrigger>
+							<DropdownMenuContent>
+								{deletes.map((d) => (
+									<DropdownMenuItem key={d.label} variant="destructive" onSelect={d.run}>
+										{d.label}
+									</DropdownMenuItem>
+								))}
+							</DropdownMenuContent>
+						</DropdownMenu>
+					) : (
+						deleteButton
+					)}
 				</div>
-			)}
-			{info.seen && (
-				<div className="poe-prop">
-					Screenshots: <b>{info.seen[0]}</b>
-				</div>
-			)}
+			</div>
 			{/* two equal columns: the gap between them is the box's middle (user) */}
-			<div className="mt-2 -mx-6 grid w-[calc(100%+3rem)] grid-cols-2 gap-1.5">
+			<div className="mt-2 grid grid-cols-2 gap-1.5">
 				<Button
 					size="xs"
 					disabled={info.kind === "path"}
@@ -454,6 +505,6 @@ function Contents({
 					</Button>
 				)}
 			</div>
-		</div>
+		</>
 	);
 }

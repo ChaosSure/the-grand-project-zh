@@ -4,6 +4,7 @@ import type { Background, UiSettings } from "@/domain/app/UiSettings";
 import type { MapInfo } from "@/domain/map/MapInfo";
 import { cityColours, landmarkColours, styleColour } from "@/logic/Colours";
 import type { Geo } from "@/logic/Geo";
+import { RING_TINT } from "./RingTint";
 import { iconMinZoom, iconRooms, iconSize, nodeRadius, ringIconSize, worldSize, zoomAt } from "./Sizes";
 
 /** Everything that decides how the atlas's own layers look besides their tiles. */
@@ -18,6 +19,7 @@ export interface Look {
 
 /** The source the app's vector tiles are in. */
 export const ATLAS = "atlas";
+export { RING_TINT } from "./RingTint";
 
 export const NONE: FilterSpecification = ["==", ["get", "id"], -1];
 
@@ -28,10 +30,11 @@ export const visibility = (on: boolean) => (on ? ("visible" as const) : ("none" 
 
 type Spec<T extends LayerSpecification["type"]> = Extract<LayerSpecification, { type: T }>;
 
-/** A map ring: one of the game's glows (RING pictures, MapSprites) lying on the ground over a map, sized with it. */
+/** A map ring: one of the game's glows (RING pictures, MapSprites; "ring-tint:<colour>" the gem glow in a colour)
+ * lying on the ground over a map, sized with it. */
 export function ringSymbol(
 	id: string,
-	image: "ring-hover" | "ring-selected" | "ring-search",
+	image: "ring-hover" | "ring-selected" | "ring-search" | string | ExpressionSpecification,
 	from: { source: string; "source-layer"?: string; filter?: FilterSpecification },
 	geo: Geo,
 ): Spec<"symbol"> {
@@ -259,28 +262,22 @@ export function landmarkLayers(geo: Geo, meta: Meta, look: Look): LayerSpecifica
 	const st = look.settings.style;
 	const on = layerOn(look.settings, "Landmarks");
 	const lm = landmarkColours(meta, st);
-	return [
-		{
-			id: "landmarks",
-			type: "circle",
-			source: ATLAS,
-			"source-layer": "landmarks",
-			layout: { visibility: visibility(on) },
-			paint: {
-				"circle-radius": worldSize(geo, 14, 4),
-				"circle-color": "rgba(0,0,0,0)",
-				"circle-stroke-width": worldSize(geo, 2.2, 1),
-				"circle-stroke-color": [
-					"case",
-					["get", "removed"],
-					meta.colours.removed,
-					["get", "locked"],
-					lm["Locked stronghold"] ?? "#966496",
-					["match", ["get", "kind"], ...Object.entries(lm).flat(), "#c8c8c8"],
-				] as unknown as ExpressionSpecification,
-			},
-		},
-	];
+	// the game's glow in the kind's colour (user: they were still flat rings)
+	const colour = [
+		"case",
+		["get", "removed"],
+		meta.colours.removed,
+		["get", "locked"],
+		lm["Locked stronghold"] ?? "#966496",
+		["match", ["get", "kind"], ...Object.entries(lm).flat(), "#c8c8c8"],
+	] as unknown as ExpressionSpecification;
+	const ring = ringSymbol(
+		"landmarks",
+		["concat", RING_TINT, ["downcase", colour]] as ExpressionSpecification,
+		{ source: ATLAS, "source-layer": "landmarks" },
+		geo,
+	);
+	return [{ ...ring, layout: { ...ring.layout, visibility: visibility(on) } }];
 }
 
 /** The maps taken out of the atlas, ringed where they were. */

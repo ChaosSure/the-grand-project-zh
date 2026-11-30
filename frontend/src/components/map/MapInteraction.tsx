@@ -338,8 +338,9 @@ export function MapInteraction() {
 			if (e.defaultPrevented) return;
 			const t = e.target as HTMLElement | null;
 			if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-			// (nor in a dialog: its Esc closes it, the maps picked for it stay)
-			if (t?.closest?.("[role='dialog']")) return;
+			// (nor in a dialog: its Esc closes it, the maps picked for it stay; the selected box is the map's own, its Esc
+			// closes it: app check, after a click on one of its buttons Esc did nothing)
+			if (t?.closest?.("[role='dialog']:not([data-map-box])")) return;
 			if (e.key === "Escape" && mode.kind !== "normal") {
 				setMode({ kind: "normal" }); // (what the mode left behind goes: the effect below)
 			} else if (e.key === "Escape") {
@@ -382,14 +383,14 @@ export function MapInteraction() {
 			} catch {
 				hit = null;
 			}
-			if (hit) select(hit);
+			// the menu only: a right-click no longer selects what it is on (user: it did both)
 			setMenu({ x: e.point.x, y: e.point.y, at, hit });
 		};
 		map.on("contextmenu", onMenu);
 		return () => {
 			map.off("contextmenu", onMenu);
 		};
-	}, [map, mode, select, clickAt, pick3d, adjustRoute, atlasAt, showError]);
+	}, [map, mode, clickAt, pick3d, adjustRoute, atlasAt, showError]);
 
 	// --- pointer over things that can be clicked
 	useEffect(() => {

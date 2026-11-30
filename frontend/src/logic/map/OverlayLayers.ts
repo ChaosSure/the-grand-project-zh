@@ -2,6 +2,7 @@ import type { FilterSpecification, LayerSpecification } from "maplibre-gl";
 import type { Meta } from "@/domain/app/Meta";
 import type { Geo } from "@/logic/Geo";
 import { findRing, ringSymbol, visibility } from "./AtlasLayers";
+import { ringTint } from "./RingTint";
 import { ringRadius, worldSize } from "./Sizes";
 
 /**
@@ -93,13 +94,13 @@ export function hoverLayers(geo: Geo): { lines: Spec; maps: Spec; ring: Spec } {
 			layout: { "line-cap": "round", "line-join": "round" },
 			paint: { "line-color": "#5dcaa5", "line-width": 4, "line-opacity": 0.9 },
 		},
-		maps: {
-			id: "hover-maps",
-			type: "circle",
-			source: "hover-peek",
-			filter: ["all", ["==", ["geometry-type"], "Point"], ["!", ["get", "here"]]],
-			paint: { "circle-radius": ringRadius(geo, 5), ...hollow("#5dcaa5", 2.5) },
-		},
+		// its neighbours: the gem glow in teal (user: teal is fine, but the right picture)
+		maps: ringSymbol(
+			"hover-maps",
+			ringTint("#5dcaa5"),
+			{ source: "hover-peek", filter: ["all", ["==", ["geometry-type"], "Point"], ["!", ["get", "here"]]] },
+			geo,
+		),
 		ring: ringSymbol(
 			"hover-ring",
 			"ring-hover",
@@ -109,13 +110,9 @@ export function hoverLayers(geo: Geo): { lines: Spec; maps: Spec; ring: Spec } {
 	};
 }
 
-/** The maps a shift-drag box picked (BoxSelect), ringed in blue. */
-export const boxPickedLayer = (geo: Geo): Spec => ({
-	id: "box-picked",
-	type: "circle",
-	source: "box-picked",
-	paint: { "circle-radius": ringRadius(geo, 3), ...hollow("#4da3ff", 3) },
-});
+/** The maps a shift-drag box picked (BoxSelect): the gem glow in blue (as the other rings: the game's glows). */
+export const boxPickedLayer = (geo: Geo): Spec =>
+	ringSymbol("box-picked", ringTint("#4da3ff"), { source: "box-picked" }, geo);
 
 /** The screenshots added last, outlined, the newest brightest. */
 export const recentLayer = (meta: Meta, on: boolean): Spec => ({

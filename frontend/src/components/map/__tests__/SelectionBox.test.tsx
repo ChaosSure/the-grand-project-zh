@@ -161,6 +161,23 @@ describe("SelectionBox", () => {
 		expect(boxPlace(600, 740, 700, 26)).toEqual({ top: 8, cut: 548 });
 	});
 
+	it("a map with no icons still has its separator, under Paths (user)", async () => {
+		const plain = { ...map, icons: [] };
+		const { container } = renderOnMap(<SelectionBox />, on({ "GET /api/info": plain }), fm);
+		act(() => useAppStore.getState().select(plain));
+		const box = await screen.findByRole("dialog");
+		expect(box.querySelector(".poe-hdr-normal")).not.toBeNull();
+		expect(container.querySelectorAll(".poe-sep")).toHaveLength(1);
+	});
+
+	it("the gear: the edits (what the map is), as the right-click menu has them (user)", async () => {
+		const { user } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
+		act(() => useAppStore.getState().select(map));
+		await user.click(await screen.findByRole("button", { name: "Edit" }));
+		expect(await screen.findByRole("menuitem", { name: "This map is a…" })).toBeInTheDocument();
+		expect(screen.queryByRole("menuitem", { name: "Bookmark this…" })).toBeNull(); // (the box has its own)
+	});
+
 	it("its x closes it", async () => {
 		const { user } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));

@@ -34,27 +34,12 @@ interface Props {
  * debug marks. */
 export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 	const app = useAppClient();
-	const queryClient = useQueryClient();
 	const s = useAppStoreCalm();
 	const routes = useRoutes();
 	const node = hit?.kind === "node" ? hit.id : (hit?.node ?? null);
-	const reasons: Record<string, string[]> = useDebugMarks(debug).data?.reasons ?? {};
 	// the bookmark this is, or the one on this map (user: a bookmarked map offered to bookmark it again, and had no
 	// way to remove it)
 	const mark = bookmarkOf(hit);
-	// the landmark this is, or the one on this map: a click on a landmark selects its map, whose menu could only
-	// make it a landmark, never back (user: false Cities that couldn't be made normal maps)
-	const lm = hit?.kind === "landmark" ? hit : (hit?.on_landmark ?? null);
-	const removed = hit?.kind === "landmark" && !!hit.removed;
-	const deleteLandmark = (what: string) =>
-		lm &&
-		s.askConfirm({
-			title: what,
-			text: `Make this ${lm.title} a normal map? (Kept in the atlas: Layers > Removed shows it; right-click it to bring it back.)`,
-			yes: "Normal map",
-			danger: true,
-			onYes: run(() => app.setLandmark(lm.x, lm.y, "")),
-		});
 
 	const run = (fn: () => Promise<unknown>) => () => {
 		fn().catch((e) => s.showError(e));
@@ -71,14 +56,6 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 		});
 	// a map added by hand where the detector missed one (user), plain or with a landmark on it
 	const addKinds = ["Map", ...meta.landmark_kinds.filter((k) => k !== "Locked stronghold")];
-	const withNote = (title: string, fn: (note: string) => Promise<unknown>) => () =>
-		s.ask({
-			title: "Debug mark",
-			label: `${title} - note (optional)`,
-			value: "",
-			onOk: (note) => void fn(note).catch(s.showError),
-		});
-	const refreshDebug = () => queryClient.invalidateQueries({ queryKey: AppQueryKeys.debug });
 
 	return (
 		<DropdownMenu open onOpenChange={(open) => !open && onClose()}>
@@ -132,52 +109,6 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 						<DropdownMenuItem onSelect={() => routes.routeTo(node)}>Route here</DropdownMenuItem>
 					</>
 				)}
-				{lm && (
-					<>
-						<DropdownMenuSeparator />
-						<DropdownMenuSub>
-							<DropdownMenuSubTrigger>{hit?.kind === "node" ? "This map is a…" : "Change to"}</DropdownMenuSubTrigger>
-							<DropdownMenuSubContent>
-								{meta.landmark_kinds.map((k) => (
-									<DropdownMenuItem key={k} onSelect={run(() => app.setLandmark(lm.x, lm.y, k))}>
-										{k === lm.landmark_kind && !removed ? `● ${k}` : k}
-									</DropdownMenuItem>
-								))}
-								{!removed && (
-									<>
-										<DropdownMenuSeparator />
-										<DropdownMenuItem onSelect={() => deleteLandmark("Normal map")}>Normal map</DropdownMenuItem>
-									</>
-								)}
-							</DropdownMenuSubContent>
-						</DropdownMenuSub>
-						{removed ? (
-							<DropdownMenuItem onSelect={run(() => app.setLandmark(lm.x, lm.y, lm.landmark_kind ?? "City"))}>
-								Restore landmark
-							</DropdownMenuItem>
-						) : (
-							<DropdownMenuItem variant="destructive" onSelect={() => deleteLandmark("Delete landmark")}>
-								Delete landmark
-							</DropdownMenuItem>
-						)}
-						{lm.landmark_kind === "City" && !removed && (
-							<DropdownMenuSub>
-								<DropdownMenuSubTrigger>City type</DropdownMenuSubTrigger>
-								<DropdownMenuSubContent>
-									{meta.city_types.map((t) => (
-										<DropdownMenuItem key={t} onSelect={run(() => app.setCityType(lm.id, t))}>
-											{lm.city_type === t ? `● ${t}` : t}
-										</DropdownMenuItem>
-									))}
-									<DropdownMenuSeparator />
-									<DropdownMenuItem onSelect={run(() => app.setCityType(lm.id, null))}>
-										{lm.city_type ? "Automatic" : "● Automatic"}
-									</DropdownMenuItem>
-								</DropdownMenuSubContent>
-							</DropdownMenuSub>
-						)}
-					</>
-				)}
 				{hit?.kind === "node" && !hit.removed && (
 					<>
 						<DropdownMenuSeparator />
@@ -205,78 +136,177 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 						</DropdownMenuSub>
 					</>
 				)}
-				{hit?.kind === "node" && !lm && (
-					<>
-						<DropdownMenuSeparator />
+				<MapEditItems hit={hit} at={at} meta={meta} debug={debug} />
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+/**
+ * A map's (or a landmark's, a path's) edit items: what it is (a landmark kind, normal map, city type), and the debug
+ * marks. In the right-click menu, and in the selected box's gear menu (user: the box's edit functions, the right-click
+ * menu's others being in the box already).
+ */
+export function MapEditItems({
+	hit,
+	at,
+	meta,
+	debug,
+}: {
+	hit: ItemInfo | null;
+	at: Point;
+	meta: Meta;
+	debug: boolean;
+}) {
+	const app = useAppClient();
+	const queryClient = useQueryClient();
+	const s = useAppStoreCalm();
+	const node = hit?.kind === "node" ? hit.id : (hit?.node ?? null);
+	const reasons: Record<string, string[]> = useDebugMarks(debug).data?.reasons ?? {};
+	const run = (fn: () => Promise<unknown>) => () => {
+		fn().catch((e) => s.showError(e));
+	};
+	// the landmark this is, or the one on this map: a click on a landmark selects its map, whose menu could only
+	// make it a landmark, never back (user: false Cities that couldn't be made normal maps)
+	const lm = hit?.kind === "landmark" ? hit : (hit?.on_landmark ?? null);
+	const removed = hit?.kind === "landmark" && !!hit.removed;
+	const deleteLandmark = (what: string) =>
+		lm &&
+		s.askConfirm({
+			title: what,
+			text: `Make this ${lm.title} a normal map? (Kept in the atlas: Layers > Removed shows it; right-click it to bring it back.)`,
+			yes: "Normal map",
+			danger: true,
+			onYes: run(() => app.setLandmark(lm.x, lm.y, "")),
+		});
+	const withNote = (title: string, fn: (note: string) => Promise<unknown>) => () =>
+		s.ask({
+			title: "Debug mark",
+			label: `${title} - note (optional)`,
+			value: "",
+			onOk: (note) => void fn(note).catch(s.showError),
+		});
+	const refreshDebug = () => queryClient.invalidateQueries({ queryKey: AppQueryKeys.debug });
+
+	return (
+		<>
+			{lm && (
+				<>
+					<DropdownMenuSeparator />
+					<DropdownMenuSub>
+						<DropdownMenuSubTrigger>{hit?.kind === "node" ? "This map is a…" : "Change to"}</DropdownMenuSubTrigger>
+						<DropdownMenuSubContent>
+							{meta.landmark_kinds.map((k) => (
+								<DropdownMenuItem key={k} onSelect={run(() => app.setLandmark(lm.x, lm.y, k))}>
+									{k === lm.landmark_kind && !removed ? `● ${k}` : k}
+								</DropdownMenuItem>
+							))}
+							{!removed && (
+								<>
+									<DropdownMenuSeparator />
+									<DropdownMenuItem onSelect={() => deleteLandmark("Normal map")}>Normal map</DropdownMenuItem>
+								</>
+							)}
+						</DropdownMenuSubContent>
+					</DropdownMenuSub>
+					{removed ? (
+						<DropdownMenuItem onSelect={run(() => app.setLandmark(lm.x, lm.y, lm.landmark_kind ?? "City"))}>
+							Restore landmark
+						</DropdownMenuItem>
+					) : (
+						<DropdownMenuItem variant="destructive" onSelect={() => deleteLandmark("Delete landmark")}>
+							Delete landmark
+						</DropdownMenuItem>
+					)}
+					{lm.landmark_kind === "City" && !removed && (
 						<DropdownMenuSub>
-							<DropdownMenuSubTrigger>This map is a…</DropdownMenuSubTrigger>
+							<DropdownMenuSubTrigger>City type</DropdownMenuSubTrigger>
 							<DropdownMenuSubContent>
-								{meta.landmark_kinds.map((k) => (
-									<DropdownMenuItem key={k} onSelect={run(() => app.setLandmark(hit.x, hit.y, k, "map"))}>
-										{k}
+								{meta.city_types.map((t) => (
+									<DropdownMenuItem key={t} onSelect={run(() => app.setCityType(lm.id, t))}>
+										{lm.city_type === t ? `● ${t}` : t}
 									</DropdownMenuItem>
 								))}
+								<DropdownMenuSeparator />
+								<DropdownMenuItem onSelect={run(() => app.setCityType(lm.id, null))}>
+									{lm.city_type ? "Automatic" : "● Automatic"}
+								</DropdownMenuItem>
 							</DropdownMenuSubContent>
 						</DropdownMenuSub>
-					</>
-				)}
-				{debug && (
-					<>
-						<DropdownMenuSeparator />
-						<DropdownMenuSub>
-							<DropdownMenuSubTrigger>Debug</DropdownMenuSubTrigger>
-							<DropdownMenuSubContent className="w-72">
-								{node !== null && (
-									<>
-										{(reasons["wrong map"] ?? []).map((r) => (
-											<DropdownMenuItem
-												key={r}
-												onSelect={withNote(`Map: ${r}`, async (note) => {
-													await app.addDebugMark({ kind: "wrong map", reason: r, note, maps: [node] });
-													await refreshDebug();
-												})}
-											>
-												Map: {r}…
-											</DropdownMenuItem>
-										))}
-										<DropdownMenuItem
-											onSelect={withNote("Missing path from here", async (note) =>
-												s.setMode({ kind: "debug-link", from: node, note }),
-											)}
-										>
-											Missing path from here: click the other map
-										</DropdownMenuItem>
-										<DropdownMenuSeparator />
-									</>
-								)}
-								{hit?.kind === "path" &&
-									(reasons["wrong path"] ?? []).map((r) => (
+					)}
+				</>
+			)}
+			{hit?.kind === "node" && !lm && (
+				<>
+					<DropdownMenuSeparator />
+					<DropdownMenuSub>
+						<DropdownMenuSubTrigger>This map is a…</DropdownMenuSubTrigger>
+						<DropdownMenuSubContent>
+							{meta.landmark_kinds.map((k) => (
+								<DropdownMenuItem key={k} onSelect={run(() => app.setLandmark(hit.x, hit.y, k, "map"))}>
+									{k}
+								</DropdownMenuItem>
+							))}
+						</DropdownMenuSubContent>
+					</DropdownMenuSub>
+				</>
+			)}
+			{debug && (
+				<>
+					<DropdownMenuSeparator />
+					<DropdownMenuSub>
+						<DropdownMenuSubTrigger>Debug</DropdownMenuSubTrigger>
+						<DropdownMenuSubContent className="w-72">
+							{node !== null && (
+								<>
+									{(reasons["wrong map"] ?? []).map((r) => (
 										<DropdownMenuItem
 											key={r}
-											onSelect={withNote(`Path: ${r}`, async (note) => {
-												await app.addDebugMark({ kind: "wrong path", reason: r, note, path: hit.id });
+											onSelect={withNote(`Map: ${r}`, async (note) => {
+												await app.addDebugMark({ kind: "wrong map", reason: r, note, maps: [node] });
 												await refreshDebug();
 											})}
 										>
-											Path: {r}…
+											Map: {r}…
 										</DropdownMenuItem>
 									))}
-								{(reasons["missing map"] ?? []).map((r) => (
+									<DropdownMenuItem
+										onSelect={withNote("Missing path from here", async (note) =>
+											s.setMode({ kind: "debug-link", from: node, note }),
+										)}
+									>
+										Missing path from here: click the other map
+									</DropdownMenuItem>
+									<DropdownMenuSeparator />
+								</>
+							)}
+							{hit?.kind === "path" &&
+								(reasons["wrong path"] ?? []).map((r) => (
 									<DropdownMenuItem
 										key={r}
-										onSelect={withNote(`Add a map here: ${r}`, async (note) => {
-											await app.addDebugMark({ kind: "missing map", reason: r, note, x: at[0], y: at[1] });
+										onSelect={withNote(`Path: ${r}`, async (note) => {
+											await app.addDebugMark({ kind: "wrong path", reason: r, note, path: hit.id });
 											await refreshDebug();
 										})}
 									>
-										Add a map here: {r}…
+										Path: {r}…
 									</DropdownMenuItem>
 								))}
-							</DropdownMenuSubContent>
-						</DropdownMenuSub>
-					</>
-				)}
-			</DropdownMenuContent>
-		</DropdownMenu>
+							{(reasons["missing map"] ?? []).map((r) => (
+								<DropdownMenuItem
+									key={r}
+									onSelect={withNote(`Add a map here: ${r}`, async (note) => {
+										await app.addDebugMark({ kind: "missing map", reason: r, note, x: at[0], y: at[1] });
+										await refreshDebug();
+									})}
+								>
+									Add a map here: {r}…
+								</DropdownMenuItem>
+							))}
+						</DropdownMenuSubContent>
+					</DropdownMenuSub>
+				</>
+			)}
+		</>
 	);
 }

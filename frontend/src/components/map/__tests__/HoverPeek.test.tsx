@@ -56,6 +56,27 @@ describe("HoverPeek", () => {
 		expect(screen.getByRole("tooltip").querySelector(".poe-hdr-normal")).not.toBeNull(); // (no icons: normal)
 	});
 
+	it("nothing while something is selected; a click selecting goes at once (user: its box says it already)", async () => {
+		const { fm } = setup();
+		await new Promise((r) => setTimeout(r, 50));
+		over(fm, 2);
+		expect(screen.getByRole("tooltip")).toBeInTheDocument();
+		act(() => useAppStore.getState().select({ kind: "node", id: 3 } as never));
+		expect(screen.queryByRole("tooltip")).toBeNull();
+		over(fm, 2);
+		expect(screen.queryByRole("tooltip")).toBeNull();
+		act(() => useAppStore.getState().select(null));
+		over(fm, 2);
+		expect(screen.getByRole("tooltip")).toBeInTheDocument();
+	});
+
+	it("the separator always, under Paths, with or without icons (user)", async () => {
+		const { fm } = setup();
+		await new Promise((r) => setTimeout(r, 50));
+		over(fm, 1); // (no icons)
+		expect((await screen.findByRole("tooltip")).querySelector(".poe-sep")).not.toBeNull();
+	});
+
 	it("off a map, the mouse out, a map mode on or a button held: nothing", async () => {
 		const { fm } = setup();
 		await new Promise((r) => setTimeout(r, 50));

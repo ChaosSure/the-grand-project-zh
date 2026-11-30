@@ -9,6 +9,7 @@ import { useSettings } from "@/hooks/app/UseSettings";
 import { mapAlive, useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { OWN_IMAGES, squareImage } from "@/logic/map/Pictures";
+import { hexRgb, RING_TINT, tintPixels } from "@/logic/map/RingTint";
 import { RING_PX } from "@/logic/map/Sizes";
 import { symbolImage } from "@/logic/Symbols";
 
@@ -55,6 +56,41 @@ export function MapSprites() {
 	// the pictures in the current style replace the blank (or older) ones, several at once: another style or art loads
 	// every picture again (the effect anew: the older one's late pictures are dropped by `live`, not by comparing a
 	// ref made anew every render, which dropped pictures after any re-render: CodeRabbit)
+	// coloured rings ("ring-tint:#rrggbb"): the gem glow in that colour, made when a layer first asks (blank until the
+	// glow has loaded: then put in)
+	useEffect(() => {
+		let live = true;
+		const glow = map.loadImage(ringHover).then((r) => r.data);
+		const tinted = (name: string, img: HTMLImageElement | ImageBitmap) => {
+			const rgb = hexRgb(name.slice(RING_TINT.length));
+			const c = document.createElement("canvas");
+			c.width = img.width;
+			c.height = img.height;
+			const ctx = c.getContext("2d");
+			if (!rgb || !ctx) return null;
+			ctx.drawImage(img, 0, 0);
+			const px = ctx.getImageData(0, 0, c.width, c.height);
+			return { width: c.width, height: c.height, data: new Uint8Array(tintPixels(px.data, rgb).buffer) };
+		};
+		const missing = (e: MapStyleImageMissingEvent) => {
+			if (!e.id.startsWith(RING_TINT) || map.hasImage(e.id)) return;
+			map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+			void glow
+				.then((img) => {
+					const pic = tinted(e.id, img);
+					if (!live || !pic || !mapAlive(map) || !map.hasImage(e.id)) return;
+					map.removeImage(e.id);
+					map.addImage(e.id, pic, { pixelRatio: pic.width / RING_PX });
+				})
+				.catch(() => undefined);
+		};
+		map.on("styleimagemissing", missing);
+		return () => {
+			live = false;
+			map.off("styleimagemissing", missing);
+		};
+	}, [map]);
+
 	useEffect(() => {
 		let live = true;
 		const loadPicture = (name: string) =>
@@ -75,7 +111,7 @@ export function MapSprites() {
 		let waiting: (readonly [string, HTMLImageElement | ImageBitmap])[] = [];
 		let timer: ReturnType<typeof setTimeout> | null = null;
 		const missing = (e: MapStyleImageMissingEvent) => {
-			if (OWN_IMAGES.has(e.id) || map.hasImage(e.id)) return;
+			if (OWN_IMAGES.has(e.id) || e.id.startsWith(RING_TINT) || map.hasImage(e.id)) return;
 			// a bookmark's symbol in its colour ("sym:<name>:<colour>"): drawn here, not fetched
 			if (e.id.startsWith("sym:")) {
 				const pic = symbolImage(e.id);
