@@ -15,8 +15,9 @@ does that for single pictures, the plain copies). These are made from several:
   parts.
 - grain: the panels' dark grain (stashunavailablebg.jpg), the stash's unavailable tab (stashtabwindow).
 - close: the close button (buttonclosethree.png), the game's red round one (common/4k/buttonclosenormal) with three of
-  its rim's twelve spikes, right, top and left (user: less spiky), the red carried out to the rim where the others
-  were (user: the rim's dark edge bled inwards).
+  its rim's twelve spikes, right, top and left (user: less spiky). Where the others were, the top half takes the red
+  out to the rim (user: the rim's dark edge bled inwards there) and the bottom half the red fading into the rim's
+  dark inner edge, as the button's own shading has it (user: the bottom shouldn't change).
 """
 
 from __future__ import annotations
@@ -43,7 +44,9 @@ CLOSE_KEEP = (0, 90, 180)  # degrees, counter-clockwise from the right: the clos
 CLOSE_HALF = 22.0  # degrees each side of a kept spike kept as it was (its tip and the arches leading to it)
 CLOSE_FADE = 3.0  # degrees over which a kept spike blends into the plain rim
 CLOSE_BAND = 8.0  # px (the 4k picture's): the spikes' band starts this far inside the rim's bright band
-CLOSE_EDGE = 1.0  # px inside the rim's bright band where the red carried out ends
+CLOSE_EDGE = 1.0  # px inside the rim's bright band where the red carried out ends (the top half)
+CLOSE_EDGE_LOW = 1.4  # px inside it: the rim's dark inner edge the red fades into (the bottom half)
+CLOSE_JOIN = 10.0  # degrees each side of left and right (inside the spikes kept there) where the two halves blend
 CLOSE_SCALE = 8  # worked this many times bigger (the polar picture's detail)
 CLOSE_ROWS = 2880  # angles in the polar picture
 
@@ -201,15 +204,23 @@ def three_spikes(im: Image.Image) -> Image.Image:
     )  # rows: angle clockwise, cols: radius
     v = pol[:, :, :3].max(axis=2)
     gold = int(np.argmax(v.mean(axis=0)[r_max // 2 :])) + r_max // 2  # the rim's bright band
-    r_edge, r_in = gold - int(CLOSE_EDGE * k), gold - int(CLOSE_BAND * k)
+    r_edge, r_in, r_low = gold - int(CLOSE_EDGE * k), gold - int(CLOSE_BAND * k), gold - int(CLOSE_EDGE_LOW * k)
+    screen = (360 - np.arange(CLOSE_ROWS) * 360 / CLOSE_ROWS) % 360
     plain = pol.copy()
-    plain[:, r_in : r_edge + 1] = pol[:, r_in - 2 : r_in + 1].mean(axis=1, keepdims=True)
+    red = pol[:, r_in - 2 : r_in + 1].mean(axis=1, keepdims=True)
+    t = np.linspace(0, 1, r_low - r_in + 1)[None, :, None]
+    low = pol.copy()  # (the bottom half: the red fading into the rim's dark inner edge)
+    low[:, r_in : r_low + 1] = red * (1 - t) + pol[:, r_low : r_low + 1] * t
+    plain[:, r_in : r_edge + 1] = red
+    # top half (0..180 degrees): the red out to the rim; bottom half: the fade; blended inside the kept side spikes
+    # (sin: up the top half, down the bottom; near left and right it goes as the angle, so the ramp is CLOSE_JOIN wide)
+    top = np.clip(0.5 + np.degrees(np.sin(np.radians(screen))) / (2 * CLOSE_JOIN), 0, 1)[:, None, None]
+    plain = plain * top + low * (1 - top)
     pad = CLOSE_ROWS // 4  # (round the circle: rows wrapped before blurring along it)
     wrapped = np.concatenate([plain[-pad:], plain, plain[:pad]])
     plain[:, r_in : r_edge + 1] = cv2.GaussianBlur(wrapped, (1, 0), sigmaX=0.1, sigmaY=CLOSE_ROWS / 90)[pad:-pad][
         :, r_in : r_edge + 1
     ]
-    screen = (360 - np.arange(CLOSE_ROWS) * 360 / CLOSE_ROWS) % 360
     d = np.min([np.abs(((screen - s) + 180) % 360 - 180) for s in CLOSE_KEEP], axis=0)
     w = np.clip((CLOSE_HALF + CLOSE_FADE - d) / CLOSE_FADE, 0, 1)[:, None, None]
     cart = cv2.warpPolar(
@@ -217,7 +228,8 @@ def three_spikes(im: Image.Image) -> Image.Image:
     )
     yy, xx = np.mgrid[: n * k, : n * k]
     r = np.hypot(xx - c[0], yy - c[1])
-    m = cv2.GaussianBlur(((r >= r_in - k) & (r <= r_edge + k)).astype(np.float32), (0, 0), k * 0.5)[:, :, None]
+    m = cv2.GaussianBlur(((r >= r_in - k) & (r <= max(r_edge, r_low) + k)).astype(np.float32), (0, 0), k * 0.5)
+    m = m[:, :, None]
     small = cv2.resize(cart * m + big * (1 - m), (n, n), interpolation=cv2.INTER_AREA)
     small[:, :, 3] = a[:, :, 3]  # (its outline as it was)
     return Image.fromarray(np.clip(small, 0, 255).astype(np.uint8), "RGBA")

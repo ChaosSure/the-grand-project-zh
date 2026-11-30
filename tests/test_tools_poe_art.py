@@ -61,7 +61,8 @@ def test_the_outline_is_found_without_wrapping_round_the_picture():
 
 
 def test_the_close_button_keeps_three_spikes_right_top_and_left():
-    # (user: less spiky; the red carried out to the rim where the others were, not the rim's dark edge)
+    # (user: less spiky; where the others were, the top half's red reaches the rim, the bottom half fades into the
+    # rim's dark edge as the button's own shading has it)
     n, c = 55, 27.0
     yy, xx = np.mgrid[:n, :n]
     r = np.hypot(xx - c, yy - c)
@@ -79,5 +80,8 @@ def test_the_close_button_keeps_three_spikes_right_top_and_left():
 
     for d in (0, 90, 180):
         assert at(d).sum() < 120, d  # kept: still dark
-    for d in (60, 120, 210, 240, 270, 300):
-        assert at(d)[2] > 150 and at(d)[0] < 90, d  # gone: the red reaches out to the rim there
+    for d in (60, 120):
+        assert at(d)[2] > 150 and at(d)[0] < 90, d  # gone, top half: the red reaches out to the rim there
+    for d in (210, 240, 270, 300):
+        assert at(d)[2] > 60 and at(d).sum() > 100, d  # gone, bottom half: no dark spike, the red fading outwards
+        assert at(d)[2] < 200, d
