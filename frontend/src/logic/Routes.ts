@@ -23,6 +23,7 @@ export class RouteGraph {
 	private readonly icons = new Map<number, string[]>();
 	private readonly counts = new Map<number, number>();
 	private readonly marks = new Map<number, MapLandmark>();
+	private readonly paths = new Map<number, [number, number]>();
 	private readonly lines = new Map<string, Point[]>();
 
 	constructor(graph: Graph) {
@@ -38,6 +39,7 @@ export class RouteGraph {
 			this.adj.get(e.a)?.push(e.b);
 			this.adj.get(e.b)?.push(e.a);
 			if (e.line) this.lines.set(`${e.a}-${e.b}`, e.line);
+			if (e.id !== undefined) this.paths.set(e.id, [e.a, e.b]);
 		}
 	}
 
@@ -57,6 +59,11 @@ export class RouteGraph {
 	/** Every map and where it is. */
 	positions(): [number, Point][] {
 		return [...this.pos];
+	}
+
+	/** The maps a path (by its id) joins, or undefined (not shown). */
+	pathEnds(id: number): [number, number] | undefined {
+		return this.paths.get(id);
 	}
 
 	/** How many icons a map has, each one (its rarity). */

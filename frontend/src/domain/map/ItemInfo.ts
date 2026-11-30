@@ -10,8 +10,9 @@ export interface ItemInfo {
 	x: number;
 	y: number;
 	node?: number | null;
-	/** A path's points (atlas units). */
+	/** A path's points (atlas units), and the maps it joins. */
 	line?: [number, number][];
+	ends?: [number, number];
 	icon?: string;
 	landmark_kind?: string;
 	removed?: boolean;

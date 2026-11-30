@@ -15,8 +15,8 @@ const graph = {
 		{ id: 4, x: 90, y: 90, icons: [], status: "" },
 	],
 	edges: [
-		{ a: 1, b: 2 },
-		{ a: 2, b: 3 },
+		{ a: 1, b: 2, id: 7 },
+		{ a: 2, b: 3, id: 8 },
 	],
 };
 
@@ -71,6 +71,26 @@ describe("HoverPeek", () => {
 		expect(screen.getByRole("tooltip")).toHaveTextContent("Map #1");
 		act(() => fm.fire("contextmenu"));
 		expect(screen.queryByRole("tooltip")).toBeNull(); // (the right-click menu shows its own)
+	});
+
+	it("a path under the mouse (off the maps): its tip names both its maps, lit end to end (user)", async () => {
+		const { fm } = setup();
+		fm.map.addLayer({ id: "paths", type: "line", source: "atlas" });
+		await new Promise((r) => setTimeout(r, 50));
+		// no map under the mouse; the path layer has path 8 (maps 2 and 3)
+		vi.mocked(fm.map.queryRenderedFeatures).mockImplementation(((_p: unknown, o?: { layers?: string[] }) =>
+			o?.layers?.includes("paths") ? [{ properties: { id: 8 } }] : []) as never);
+		act(() => fm.fire("mousemove", { point: { x: 100, y: 50 }, originalEvent: { buttons: 0 } }));
+		const tip = await screen.findByRole("tooltip");
+		expect(tip).toHaveTextContent("Path");
+		expect(tip).toHaveTextContent("map #2 · Map");
+		expect(tip).toHaveTextContent("map #3 · Map");
+		const lit = features(fm, "hover-peek");
+		expect(lit.filter((f) => f.geometry.type === "LineString")).toHaveLength(1);
+		expect(lit.filter((f) => f.geometry.type === "Point").map((f) => f.properties?.id)).toEqual([2, 3]);
+		act(() => useAppStore.getState().select({ kind: "path", id: 8 } as never)); // (the selected path: no tip)
+		act(() => fm.fire("mousemove", { point: { x: 101, y: 50 }, originalEvent: { buttons: 0 } }));
+		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 
 	it("the separator always, under Paths, with or without icons (user)", async () => {

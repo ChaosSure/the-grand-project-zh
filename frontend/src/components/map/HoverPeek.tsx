@@ -13,7 +13,7 @@ import { collection, EMPTY, line, point } from "@/logic/map/Features";
 import { hoverLayers } from "@/logic/map/OverlayLayers";
 import { useAppStore } from "@/store/AppStore";
 import { MapLayer } from "./layers/MapLayer";
-import { mapLook, PeekCard, useIconLabels } from "./MapTooltip";
+import { mapLook, OneLineHeader, PathEnd, PathMark, PeekCard, useIconLabels } from "./MapTooltip";
 
 /** The layers a map node is drawn in (the style picked shows one of them). */
 const MAP_LAYERS = ["maps", "maps-square", "maps-icon"];
@@ -49,12 +49,13 @@ export function HoverPeek() {
 	const { geo } = useMapView();
 	const graph = useRouteGraph(true);
 	const labels = useIconLabels();
-	const [hover, setHover] = useState<{ id: number; x: number; y: number } | null>(null);
+	// a map, or a path (path: its id, the flat map only: user, paths need the same hover)
+	const [hover, setHover] = useState<{ id: number; x: number; y: number; path?: boolean } | null>(null);
 	// the selected map has no tip (its box says it), the others still do (user): a click selecting the map under the
 	// mouse takes its tip away at once
 	const selectedMap = useAppStore((s) => (s.selected?.kind === "node" ? s.selected.id : null));
 	useEffect(() => {
-		if (selectedMap !== null) setHover((h) => (h?.id === selectedMap ? null : h));
+		if (selectedMap !== null) setHover((h) => (h && !h.path && h.id === selectedMap ? null : h));
 	}, [selectedMap]);
 
 	const graphRef = useRef(graph);
@@ -84,13 +85,25 @@ export function HoverPeek() {
 			const st = useAppStore.getState();
 			const calm = st.mode.kind === "normal" && !(e.originalEvent?.buttons ?? 0);
 			const own = st.selected?.kind === "node" ? st.selected.id : null;
+			const ownPath = st.selected?.kind === "path" ? st.selected.id : null;
 			const flat = map.getPitch() <= 1 && layers().length > 0;
 			let id: unknown = null;
+			let path: unknown = null;
 			if (calm && flat) id = map.queryRenderedFeatures(e.point, { layers: layers() })[0]?.properties?.id;
 			else if (calm) id = spotNear(e.point.x, e.point.y);
+			// off the maps, a path drawn under the mouse (a few px round it: a dashed line is thin)
+			if (calm && flat && typeof id !== "number" && map.getLayer("paths")) {
+				const box: [[number, number], [number, number]] = [
+					[e.point.x - 4, e.point.y - 4],
+					[e.point.x + 4, e.point.y + 4],
+				];
+				path = map.queryRenderedFeatures(box, { layers: ["paths"] })[0]?.properties?.id;
+			}
 			setHover((h) => {
-				if (typeof id !== "number" || id === own) return h ? null : h;
-				return { id, x: e.point.x, y: e.point.y };
+				if (typeof id === "number" && id !== own) return { id, x: e.point.x, y: e.point.y };
+				if (typeof path === "number" && path !== ownPath && graphRef.current?.pathEnds(path))
+					return { id: path, x: e.point.x, y: e.point.y, path: true };
+				return h ? null : h;
 			});
 		};
 		const out = () => setHover(null);
@@ -105,8 +118,20 @@ export function HoverPeek() {
 		};
 	}, [map, geo]);
 
-	const id = hover?.id ?? null;
+	const id = hover && !hover.path ? hover.id : null;
+	const pathEnds = hover?.path ? graph?.pathEnds(hover.id) : undefined;
 	const lit = useMemo(() => {
+		if (pathEnds && graph) {
+			// a path: lit end to end, both its maps ringed (none the "here" one)
+			const [a, b] = pathEnds;
+			return collection([
+				line(graph.line([a, b]).map(([x, y]) => geo.toLngLat(x, y))),
+				...[a, b].flatMap((n) => {
+					const p = graph.at(n);
+					return p ? [point(geo.toLngLat(p[0], p[1]), { id: n, here: false })] : [];
+				}),
+			]);
+		}
 		if (id === null || !graph?.has(id)) return EMPTY;
 		const at = (n: number) => {
 			const p = graph.at(n);
@@ -120,7 +145,7 @@ export function HoverPeek() {
 				return c ? [point(c, { id: n, here: n === id })] : [];
 			}),
 		]);
-	}, [id, graph, geo]);
+	}, [id, pathEnds, graph, geo]);
 	const specs = useMemo(() => hoverLayers(geo), [geo]);
 	const icons = id !== null && graph ? graph.iconsOf(id) : [];
 	// a bookmark on it: its mark in the header's left end (user)
@@ -144,6 +169,25 @@ export function HoverPeek() {
 				<MapLayer spec={specs.maps} />
 				<MapLayer spec={specs.ring} />
 			</Source>
+			{hover && pathEnds && graph && (
+				<div
+					role="tooltip"
+					className="pointer-events-none absolute z-30 w-max drop-shadow-[0_2px_8px_rgb(0_0_0/0.7)]"
+					style={{
+						left: flipX ? undefined : hover.x + OFF,
+						right: flipX ? box.clientWidth - hover.x + OFF : undefined,
+						top: flipY ? undefined : hover.y + OFF,
+						bottom: flipY ? box.clientHeight - hover.y + OFF : undefined,
+					}}
+				>
+					<OneLineHeader mark={<PathMark />}>Path</OneLineHeader>
+					<div className="poe-tip-body flex flex-col items-center gap-0.5">
+						{pathEnds.map((n) => (
+							<PathEnd key={n} id={n} icons={graph.iconsOf(n)} landmark={graph.landmarkOf(n)} />
+						))}
+					</div>
+				</div>
+			)}
 			{hover && look && (
 				<div
 					role="tooltip"

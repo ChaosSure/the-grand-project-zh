@@ -2,7 +2,7 @@ import { type ReactNode, useMemo } from "react";
 import veiled from "@/assets/poe/veileditemsymbol.png";
 import { IconPicture } from "@/components/common/IconPicture";
 import { useTypes } from "@/hooks/find/UseTypes";
-import { hasAbyss, kindLine, type MapLandmark, type Rarity, rarityOf } from "@/logic/MapRarity";
+import { hasAbyss, kindIcon, kindLine, type MapLandmark, type Rarity, rarityOf } from "@/logic/MapRarity";
 import { cn } from "@/utils/Cn";
 
 /** What a map's header shows: its rarity (the header's art), the abyss symbol, its number and its kind. */
@@ -80,6 +80,56 @@ export function PeekCard({
 				{icons.length > 0 && <IconLines icons={icons} labels={labels} />}
 			</div>
 		</div>
+	);
+}
+
+/** A path's mark in a header's left end: a short dashed curve in the paths' gold (user: as an icon's picture). */
+export function PathMark() {
+	return (
+		<svg viewBox="0 0 24 24" width={22} height={22} aria-hidden="true">
+			<path
+				d="M3 19 C 8 18, 9 8, 13 8 S 18 5, 21 4"
+				fill="none"
+				stroke="#f2c14e"
+				strokeWidth={2.6}
+				strokeLinecap="round"
+				strokeDasharray="3.2 3"
+			/>
+		</svg>
+	);
+}
+
+/** One of a path's maps in its tip or box: its kind's icon, its number, its kind (a click on it in the box). */
+export function PathEnd({
+	id,
+	icons,
+	landmark,
+	onClick,
+}: {
+	id: number;
+	icons: string[];
+	landmark?: MapLandmark;
+	onClick?: () => void;
+}) {
+	const top = kindIcon(icons);
+	const inner = (
+		<>
+			{top ? <IconPicture name={top} size={18} /> : <span className="inline-block size-[18px]" />}
+			<span className="whitespace-nowrap">
+				map #{id} <span className="text-[#7f7f7f]">· {kindLine(icons, landmark)}</span>
+			</span>
+		</>
+	);
+	return onClick ? (
+		<button
+			type="button"
+			onClick={onClick}
+			className="flex items-center gap-1.5 text-sm text-[#c8c8c8] hover:text-gold"
+		>
+			{inner}
+		</button>
+	) : (
+		<div className="flex items-center gap-1.5 text-sm text-[#c8c8c8]">{inner}</div>
 	);
 }
 

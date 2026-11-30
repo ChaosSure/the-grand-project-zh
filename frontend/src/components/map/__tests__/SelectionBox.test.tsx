@@ -269,6 +269,35 @@ describe("SelectionBox", () => {
 		);
 	});
 
+	it("a path: compact, both its maps named (a click goes there), Screenshots, nothing else (user)", async () => {
+		const path = {
+			kind: "path" as const,
+			id: 5,
+			title: "Path: map #12 - map #13",
+			lines: ["traced along its dashes"],
+			x: 470,
+			y: 200,
+			ends: [12, 13] as [number, number],
+			line: [
+				[440, 200],
+				[500, 200],
+			] as [number, number][],
+		};
+		const { user, calls } = renderOnMap(<SelectionBox />, on({ "GET /api/info": path }), fm);
+		act(() => useAppStore.getState().select(path));
+		const box = await screen.findByRole("dialog");
+		expect(box.querySelector(".poe-hdr-one svg")).not.toBeNull(); // (the path's mark)
+		expect(box.querySelector(".poe-hdr-one")).toHaveTextContent("Path");
+		expect(screen.getByRole("button", { name: /map #12/ })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Screenshots" })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Bookmark" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Route here" })).toBeNull();
+		await user.click(screen.getByRole("button", { name: /map #13/ }));
+		await waitFor(() =>
+			expect(calls.some((c) => c.path === "/api/info" && String(c.params?.id ?? "") === "13")).toBe(true),
+		);
+	});
+
 	it("its x closes it", async () => {
 		const { user } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));

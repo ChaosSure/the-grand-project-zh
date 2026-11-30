@@ -28,11 +28,11 @@ import { useInfo } from "@/hooks/find/UseInfo";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
-import { kindLine } from "@/logic/MapRarity";
+import { kindIcon, kindLine } from "@/logic/MapRarity";
 import { useAppStore } from "@/store/AppStore";
 import { BookmarkMark } from "./BookmarkMark";
 import { MapEditItems } from "./MapMenu";
-import { IconLines, MapHeader, mapLook, OneLineHeader, Separator } from "./MapTooltip";
+import { IconLines, MapHeader, mapLook, OneLineHeader, PathEnd, PathMark, Separator } from "./MapTooltip";
 
 /** Screen px between the selected spot and the box's pointer. */
 const GAP = 18;
@@ -71,22 +71,6 @@ export function deleteMapText(info: ItemInfo): string {
 
 /** The box's small square buttons (⋯, the gear, Delete): the game's square framed button. */
 const SQUARE = "poe-icon-btn grid size-7 place-items-center disabled:opacity-50";
-
-/** A map's icon that names its kind (the header's second line), else its first: shown by a connected map. */
-function kindIcon(icons: string[]): string | undefined {
-	const kind = kindLine(icons);
-	const of: Record<string, string[]> = {
-		"Deadly Boss": ["MapBossSpecial"],
-		"Grand Expedition": ["Expedition"],
-		"Abyssal Map": ["Abyss", "AbyssOverrun", "AbyssalDepths"],
-		Hideout: ["Hideout", "HideoutRed"],
-		"Corrupted Map": ["Corruption", "CorruptionNexus", "CorruptionNexusNoGrowth"],
-		"Cleansed Map": ["Sanctification", "SanctificationBoss"],
-		"Irradiated Map": ["Irradiated"],
-		"Delirious Map": ["Delirium"],
-	};
-	return icons.find((i) => of[kind]?.includes(i)) ?? icons[0];
-}
 
 /**
  * The selection, in a box over the map pointing at it, in the game's item tooltip look (user's design): a map's header
@@ -218,9 +202,17 @@ function Box({ info }: { info: ItemInfo }) {
 				) : (
 					// an icon: its picture in the header's left end, as a bookmarked map's mark (user: obviously an icon)
 					<OneLineHeader
-						mark={info.kind === "icon" && info.icon ? <IconPicture name={info.icon} size={22} /> : undefined}
+						mark={
+							info.kind === "icon" && info.icon ? (
+								<IconPicture name={info.icon} size={22} />
+							) : info.kind === "path" ? (
+								<PathMark />
+							) : undefined
+						}
 					>
-						<span className="max-w-72 truncate pr-4">{info.heading ?? info.title}</span>
+						<span className="max-w-72 truncate pr-4">
+							{info.kind === "path" ? "Path" : (info.heading ?? info.title)}
+						</span>
 						{close}
 					</OneLineHeader>
 				)}
@@ -447,6 +439,35 @@ function Contents({
 		</Button>
 	);
 
+	// a path (user: the icon's box): Delete | its two maps | gear ⋯, then Screenshots of its middle
+	if (info.kind === "path") {
+		const [a, b] = info.ends ?? [];
+		const end = (id: number | undefined) =>
+			id === undefined ? null : (
+				<PathEnd
+					id={id}
+					icons={routes.graph?.iconsOf(id) ?? []}
+					landmark={routes.graph?.landmarkOf(id)}
+					onClick={() => goToMap(id)}
+				/>
+			);
+		return (
+			<>
+				<div className="flex items-start gap-1.5">
+					{del}
+					<div className="flex min-w-0 flex-1 flex-col items-center px-1">
+						{end(a)}
+						{end(b)}
+					</div>
+					{gear}
+					{dots}
+				</div>
+				<Separator rarity="normal" />
+				<div className="mt-1 grid">{screenshots}</div>
+			</>
+		);
+	}
+
 	// an icon (user): compact, obviously an icon: Delete | Icon on map #N | gear ⋯, then Bookmark (or, once
 	// bookmarked, Go to map: its map's box edits the bookmark) and Screenshots; no Route here or I'm here
 	if (isIcon)
@@ -549,11 +570,7 @@ function Contents({
 			</div>
 			{/* two equal columns: the gap between them is the box's middle (user) */}
 			<div className="mt-2 grid grid-cols-2 gap-1.5">
-				<Button
-					size="xs"
-					disabled={info.kind === "path"}
-					onClick={() => editBookmark(mark ?? newBookmark(info, [info.x, info.y]))}
-				>
+				<Button size="xs" onClick={() => editBookmark(mark ?? newBookmark(info, [info.x, info.y]))}>
 					<BookmarkIcon className="text-green-400" aria-hidden />
 					{mark ? "Edit bookmark" : "Bookmark"}
 				</Button>

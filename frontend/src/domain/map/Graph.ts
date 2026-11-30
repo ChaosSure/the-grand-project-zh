@@ -19,5 +19,7 @@ export interface GraphNode {
 export interface GraphEdge {
 	a: number;
 	b: number;
+	/** The path's id (the hover tip: a path drawn under the mouse). */
+	id?: number;
 	line?: [number, number][];
 }

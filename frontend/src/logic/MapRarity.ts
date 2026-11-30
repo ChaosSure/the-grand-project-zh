@@ -45,5 +45,21 @@ export function kindLine(icons: string[], landmark?: MapLandmark | null): string
 	return "Map";
 }
 
+/** A map's icon that names its kind (the header's second line), else its first: shown by a map named in a list. */
+export function kindIcon(icons: string[]): string | undefined {
+	const kind = kindLine(icons);
+	const of: Record<string, string[]> = {
+		"Deadly Boss": ["MapBossSpecial"],
+		"Grand Expedition": ["Expedition"],
+		"Abyssal Map": ["Abyss", "AbyssOverrun", "AbyssalDepths"],
+		Hideout: ["Hideout", "HideoutRed"],
+		"Corrupted Map": ["Corruption", "CorruptionNexus", "CorruptionNexusNoGrowth"],
+		"Cleansed Map": ["Sanctification", "SanctificationBoss"],
+		"Irradiated Map": ["Irradiated"],
+		"Delirious Map": ["Delirium"],
+	};
+	return icons.find((i) => of[kind]?.includes(i)) ?? icons[0];
+}
+
 /** "1 path", "3 paths". */
 export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
