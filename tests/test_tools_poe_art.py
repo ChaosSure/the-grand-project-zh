@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from tools.poe_art import _shifted, line_up, stash_tab, trimmed
+from tools.poe_art import _shifted, line_up, stash_tab, three_spikes, trimmed
 
 
 def piece(width: int, strip: tuple[int, int]) -> np.ndarray:
@@ -58,3 +58,26 @@ def test_the_outline_is_found_without_wrapping_round_the_picture():
     grey[43, 10] = (40, 40, 40, 255)
     out = np.asarray(stash_tab(grey, np.ones((44, 30), np.float32), False)).astype(int)
     assert (out[0, 10] == out[0, 20]).all()  # the top row's pixel above it is fill, as its neighbour
+
+
+def test_the_close_button_keeps_three_spikes_right_top_and_left():
+    # (user: less spiky; the red carried out to the rim where the others were, not the rim's dark edge)
+    n, c = 55, 27.0
+    yy, xx = np.mgrid[:n, :n]
+    r = np.hypot(xx - c, yy - c)
+    ang = (np.degrees(np.arctan2(-(yy - c), xx - c)) + 360) % 360
+    a = np.zeros((n, n, 4), np.uint8)
+    a[r <= 26] = (40, 40, 200, 255)  # (RGBA: a red disc)
+    a[(r > 23.5) & (r <= 26)] = (220, 190, 120, 255)  # its gold rim
+    for d in range(0, 360, 30):  # a dark spike every 30 degrees, hanging inwards from the rim
+        a[(r > 19) & (r <= 23.5) & (np.abs(((ang - d) + 180) % 360 - 180) < 5)] = (10, 10, 10, 255)
+    out = np.array(three_spikes(Image.fromarray(a, "RGBA"))).astype(int)
+
+    def at(deg: float) -> np.ndarray:
+        t = np.radians(deg)
+        return out[round(c - 21 * np.sin(t)), round(c + 21 * np.cos(t)), :3]
+
+    for d in (0, 90, 180):
+        assert at(d).sum() < 120, d  # kept: still dark
+    for d in (60, 120, 210, 240, 270, 300):
+        assert at(d)[2] > 150 and at(d)[0] < 90, d  # gone: the red reaches out to the rim there

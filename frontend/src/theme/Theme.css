@@ -523,7 +523,8 @@ button[data-state="open"] .poe-hamburger {
 .poe-close {
 	width: 24px;
 	height: 24px;
-	background: url("../assets/poe/optionsclosebutton.png") center / contain no-repeat;
+	/* the game's red round close button with three spikes, right, top and left (user: less spiky; tools.poe_art close) */
+	background: url("../assets/poe/buttonclosethree.png") center / contain no-repeat;
 	opacity: 0.9;
 }
 .poe-close:hover {

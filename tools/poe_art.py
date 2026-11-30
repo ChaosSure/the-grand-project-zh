@@ -1,6 +1,6 @@
 """The page's pictures made from Path of Exile 2's own interface art (frontend/src/assets/poe, © Grinding Gear Games).
 
-    python -m tools.poe_art --ui "<the game's UI folder>" [--out frontend/src/assets/poe] [tabs bar frame grain]
+    python -m tools.poe_art --ui "<the game's UI folder>" [--out frontend/src/assets/poe] [tabs bar frame grain close]
     python -m tools.poe_art --trim <picture.png> [...] [--out ...]
 
 The game's pictures carry empty space at their right and bottom; every one used is cut to its art first (--trim
@@ -14,6 +14,9 @@ does that for single pictures, the plain copies). These are made from several:
 - frame: the panels' frame (stashframe9.png), the stash panel's gold-lined ring (stashtabwindow/stashtabbg) in nine
   parts.
 - grain: the panels' dark grain (stashunavailablebg.jpg), the stash's unavailable tab (stashtabwindow).
+- close: the close button (buttonclosethree.png), the game's red round one (common/4k/buttonclosenormal) with three of
+  its rim's twelve spikes, right, top and left (user: less spiky), the red carried out to the rim where the others
+  were (user: the rim's dark edge bled inwards).
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -35,6 +39,13 @@ FRAME_RING = 16  # px: the stash panel's frame (its gold line and the dark band 
 FRAME_MIDDLE = 64  # px: the middle span of the composed frame
 BAR_ROWS = 9  # the bar: as tall as 6px at the tabs' scale (the tab's last 9 rows)
 BAR_FADE = 48  # px: the bar texture's ends cross-faded so it repeats without a seam
+CLOSE_KEEP = (0, 90, 180)  # degrees, counter-clockwise from the right: the close button's spikes kept (of one every 30)
+CLOSE_HALF = 22.0  # degrees each side of a kept spike kept as it was (its tip and the arches leading to it)
+CLOSE_FADE = 3.0  # degrees over which a kept spike blends into the plain rim
+CLOSE_BAND = 8.0  # px (the 4k picture's): the spikes' band starts this far inside the rim's bright band
+CLOSE_EDGE = 1.0  # px inside the rim's bright band where the red carried out ends
+CLOSE_SCALE = 8  # worked this many times bigger (the polar picture's detail)
+CLOSE_ROWS = 2880  # angles in the polar picture
 
 
 def trimmed(im: Image.Image) -> Image.Image:
@@ -176,7 +187,47 @@ def make_grain(ui: Path, out: Path) -> None:
     im.save(out / "stashunavailablebg.jpg", quality=88)
 
 
-MAKERS = {"tabs": make_tabs, "bar": make_bar, "frame": make_frame, "grain": make_grain}
+def three_spikes(im: Image.Image) -> Image.Image:
+    """A round button whose rim has spikes every 30 degrees with only those at CLOSE_KEEP: elsewhere the spikes' band
+    takes the red just inside it, out to the rim (in polar space, smoothed along the circle; the outline as it was)."""
+    im = trimmed(im.convert("RGBA"))
+    a = np.array(im, np.float32)
+    n, k = im.height, CLOSE_SCALE
+    big = cv2.resize(a, (n * k, n * k), interpolation=cv2.INTER_CUBIC)
+    c = ((n * k - 1) / 2, (n * k - 1) / 2)
+    r_max = n * k // 2
+    pol = cv2.warpPolar(
+        big, (r_max, CLOSE_ROWS), c, r_max, cv2.WARP_POLAR_LINEAR
+    )  # rows: angle clockwise, cols: radius
+    v = pol[:, :, :3].max(axis=2)
+    gold = int(np.argmax(v.mean(axis=0)[r_max // 2 :])) + r_max // 2  # the rim's bright band
+    r_edge, r_in = gold - int(CLOSE_EDGE * k), gold - int(CLOSE_BAND * k)
+    plain = pol.copy()
+    plain[:, r_in : r_edge + 1] = pol[:, r_in - 2 : r_in + 1].mean(axis=1, keepdims=True)
+    pad = CLOSE_ROWS // 4  # (round the circle: rows wrapped before blurring along it)
+    wrapped = np.concatenate([plain[-pad:], plain, plain[:pad]])
+    plain[:, r_in : r_edge + 1] = cv2.GaussianBlur(wrapped, (1, 0), sigmaX=0.1, sigmaY=CLOSE_ROWS / 90)[pad:-pad][
+        :, r_in : r_edge + 1
+    ]
+    screen = (360 - np.arange(CLOSE_ROWS) * 360 / CLOSE_ROWS) % 360
+    d = np.min([np.abs(((screen - s) + 180) % 360 - 180) for s in CLOSE_KEEP], axis=0)
+    w = np.clip((CLOSE_HALF + CLOSE_FADE - d) / CLOSE_FADE, 0, 1)[:, None, None]
+    cart = cv2.warpPolar(
+        pol * w + plain * (1 - w), (n * k, n * k), c, r_max, cv2.WARP_POLAR_LINEAR | cv2.WARP_INVERSE_MAP
+    )
+    yy, xx = np.mgrid[: n * k, : n * k]
+    r = np.hypot(xx - c[0], yy - c[1])
+    m = cv2.GaussianBlur(((r >= r_in - k) & (r <= r_edge + k)).astype(np.float32), (0, 0), k * 0.5)[:, :, None]
+    small = cv2.resize(cart * m + big * (1 - m), (n, n), interpolation=cv2.INTER_AREA)
+    small[:, :, 3] = a[:, :, 3]  # (its outline as it was)
+    return Image.fromarray(np.clip(small, 0, 255).astype(np.uint8), "RGBA")
+
+
+def make_close(ui: Path, out: Path) -> None:
+    three_spikes(Image.open(ui / "common" / "4k" / "buttonclosenormal.png")).save(out / "buttonclosethree.png")
+
+
+MAKERS = {"tabs": make_tabs, "bar": make_bar, "frame": make_frame, "grain": make_grain, "close": make_close}
 
 
 def main() -> int:
@@ -195,7 +246,7 @@ def main() -> int:
     if a.trim and not a.what:
         return 0
     if a.ui is None:
-        ap.error("--ui is needed to make tabs, bar, frame or grain")
+        ap.error("--ui is needed to make tabs, bar, frame, grain or close")
     for name in a.what or MAKERS:
         MAKERS[name](a.ui, a.out)
         print("made", name)
