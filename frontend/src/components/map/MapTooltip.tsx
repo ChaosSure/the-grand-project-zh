@@ -37,6 +37,37 @@ export function MapHeader({ look, title, children }: { look: MapLook; title: str
 	);
 }
 
+/**
+ * A map's tip (user's design): its header, Paths, the separator (always, under Paths) and its icons as blue mod lines.
+ * The hover tip, and on a right-click the same tip with the menu under it (a small left-click + gear: user).
+ */
+export function PeekCard({
+	look,
+	title,
+	paths,
+	icons,
+	labels,
+}: {
+	look: MapLook;
+	title: string;
+	paths: number;
+	icons: string[];
+	labels: Map<string, string>;
+}) {
+	return (
+		<div className="w-full">
+			<MapHeader look={look} title={title} />
+			<div className="poe-tip-body">
+				<div className="poe-prop">
+					Paths: <b>{paths}</b>
+				</div>
+				<Separator rarity={look.rarity} />
+				{icons.length > 0 && <IconLines icons={icons} labels={labels} />}
+			</div>
+		</div>
+	);
+}
+
 /** The one-line white header (the details beside the selected box, items other than maps). */
 export function OneLineHeader({ children }: { children: ReactNode }) {
 	return <div className="poe-hdr poe-hdr-one">{children}</div>;

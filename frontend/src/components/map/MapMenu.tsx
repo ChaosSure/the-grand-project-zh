@@ -18,6 +18,7 @@ import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import type { Point } from "@/logic/Geo";
 import { useAppStoreCalm } from "@/store/AppStore";
+import { mapLook, PeekCard } from "./MapTooltip";
 import { deleteMapText } from "./SelectionBox";
 
 interface Props {
@@ -31,12 +32,13 @@ interface Props {
 }
 
 /** The right-click menu: bookmarks, screenshots of the spot, routes, maps deleted or added, landmark and city edits,
- * debug marks. */
+ * debug marks. On a map, its tip on top (user: the tip and the right-click menu, a small left-click + gear). */
 export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 	const app = useAppClient();
 	const s = useAppStoreCalm();
 	const routes = useRoutes();
 	const node = hit?.kind === "node" ? hit.id : (hit?.node ?? null);
+	const peek = hit?.kind === "node" ? <MenuPeek hit={hit} /> : null;
 	// the bookmark this is, or the one on this map (user: a bookmarked map offered to bookmark it again, and had no
 	// way to remove it)
 	const mark = bookmarkOf(hit);
@@ -64,7 +66,7 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 			</DropdownMenuTrigger>
 			<DropdownMenuContent
 				align="start"
-				className="w-60"
+				className={peek ? "w-max max-w-96 min-w-60" : "w-60"}
 				// what was chosen goes in the log (user: I'm here and Route here left no line of their own); submenus
 				// open, they aren't a choice
 				onClickCapture={(e) => {
@@ -74,6 +76,7 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 					app.log([`Right-click menu on ${on}: ${item.textContent?.replace(/^● /, "")}`]).catch(() => {});
 				}}
 			>
+				{peek && <div className="-mx-1 -mt-1 mb-1">{peek}</div>}
 				{mark ? (
 					<>
 						<DropdownMenuItem onSelect={() => s.editBookmark(mark)}>Edit bookmark…</DropdownMenuItem>
@@ -308,5 +311,21 @@ export function MapEditItems({
 				</>
 			)}
 		</>
+	);
+}
+
+/** A right-clicked map's tip, from what the click found (its icons, its landmark, the maps its paths lead to). */
+function MenuPeek({ hit }: { hit: ItemInfo }) {
+	const icons = hit.icons ?? [];
+	const names = icons.map((i) => i.name);
+	const lm = hit.on_landmark;
+	return (
+		<PeekCard
+			look={mapLook(names, names.length, lm && { kind: lm.landmark_kind, name: lm.title })}
+			title={`Map #${hit.id}`}
+			paths={hit.connected?.length ?? 0}
+			icons={names}
+			labels={new Map(icons.map((i) => [i.name, i.label]))}
+		/>
 	);
 }

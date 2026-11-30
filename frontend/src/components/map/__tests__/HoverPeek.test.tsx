@@ -56,18 +56,21 @@ describe("HoverPeek", () => {
 		expect(screen.getByRole("tooltip").querySelector(".poe-hdr-normal")).not.toBeNull(); // (no icons: normal)
 	});
 
-	it("nothing while something is selected; a click selecting goes at once (user: its box says it already)", async () => {
+	it("the selected map has no tip, the others still do; selecting the map under the mouse takes it away (user)", async () => {
 		const { fm } = setup();
 		await new Promise((r) => setTimeout(r, 50));
 		over(fm, 2);
 		expect(screen.getByRole("tooltip")).toBeInTheDocument();
-		act(() => useAppStore.getState().select({ kind: "node", id: 3 } as never));
+		act(() => useAppStore.getState().select({ kind: "node", id: 3 } as never)); // (another map selected)
+		expect(screen.getByRole("tooltip")).toHaveTextContent("Map #2");
+		act(() => useAppStore.getState().select({ kind: "node", id: 2 } as never)); // (this one)
 		expect(screen.queryByRole("tooltip")).toBeNull();
 		over(fm, 2);
 		expect(screen.queryByRole("tooltip")).toBeNull();
-		act(() => useAppStore.getState().select(null));
-		over(fm, 2);
-		expect(screen.getByRole("tooltip")).toBeInTheDocument();
+		over(fm, 1);
+		expect(screen.getByRole("tooltip")).toHaveTextContent("Map #1");
+		act(() => fm.fire("contextmenu"));
+		expect(screen.queryByRole("tooltip")).toBeNull(); // (the right-click menu shows its own)
 	});
 
 	it("the separator always, under Paths, with or without icons (user)", async () => {

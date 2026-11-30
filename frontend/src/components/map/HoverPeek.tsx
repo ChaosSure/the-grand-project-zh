@@ -8,7 +8,7 @@ import { collection, EMPTY, line, point } from "@/logic/map/Features";
 import { hoverLayers } from "@/logic/map/OverlayLayers";
 import { useAppStore } from "@/store/AppStore";
 import { MapLayer } from "./layers/MapLayer";
-import { IconLines, MapHeader, mapLook, Separator, useIconLabels } from "./MapTooltip";
+import { mapLook, PeekCard, useIconLabels } from "./MapTooltip";
 
 /** The layers a map node is drawn in (the style picked shows one of them). */
 const MAP_LAYERS = ["maps", "maps-square", "maps-icon"];
@@ -45,11 +45,12 @@ export function HoverPeek() {
 	const graph = useRouteGraph(true);
 	const labels = useIconLabels();
 	const [hover, setHover] = useState<{ id: number; x: number; y: number } | null>(null);
-	// a click selecting something: the tip goes at once (no mouse move needed)
-	const selected = useAppStore((s) => s.selected);
+	// the selected map has no tip (its box says it), the others still do (user): a click selecting the map under the
+	// mouse takes its tip away at once
+	const selectedMap = useAppStore((s) => (s.selected?.kind === "node" ? s.selected.id : null));
 	useEffect(() => {
-		if (selected) setHover(null);
-	}, [selected]);
+		if (selectedMap !== null) setHover((h) => (h?.id === selectedMap ? null : h));
+	}, [selectedMap]);
 
 	const graphRef = useRef(graph);
 	graphRef.current = graph;
@@ -74,24 +75,28 @@ export function HoverPeek() {
 			return nearestSpot(spots, x, y, REACH);
 		};
 		const move = (e: MapLayerMouseEvent) => {
-			// not with a map mode on, a button held, or something selected (user: its box says it already)
+			// not with a map mode on or a button held; not on the selected map (user: its box says it already)
 			const st = useAppStore.getState();
-			const calm = st.mode.kind === "normal" && !st.selected && !(e.originalEvent?.buttons ?? 0);
+			const calm = st.mode.kind === "normal" && !(e.originalEvent?.buttons ?? 0);
+			const own = st.selected?.kind === "node" ? st.selected.id : null;
 			const flat = map.getPitch() <= 1 && layers().length > 0;
 			let id: unknown = null;
 			if (calm && flat) id = map.queryRenderedFeatures(e.point, { layers: layers() })[0]?.properties?.id;
 			else if (calm) id = spotNear(e.point.x, e.point.y);
 			setHover((h) => {
-				if (typeof id !== "number") return h ? null : h;
+				if (typeof id !== "number" || id === own) return h ? null : h;
 				return { id, x: e.point.x, y: e.point.y };
 			});
 		};
 		const out = () => setHover(null);
 		map.on("mousemove", move);
 		map.on("mouseout", out);
+		// a right-click: the menu shows the tip itself (MapMenu)
+		map.on("contextmenu", out);
 		return () => {
 			map.off("mousemove", move);
 			map.off("mouseout", out);
+			map.off("contextmenu", out);
 		};
 	}, [map, geo]);
 
@@ -137,15 +142,13 @@ export function HoverPeek() {
 						bottom: flipY ? box.clientHeight - hover.y + OFF : undefined,
 					}}
 				>
-					<MapHeader look={look} title={`Map #${hover.id}`} />
-					<div className="poe-tip-body">
-						<div className="poe-prop">
-							Paths: <b>{graph ? graph.neighbours(hover.id).length : 0}</b>
-						</div>
-						{/* the separator always, under Paths (user) */}
-						<Separator rarity={look.rarity} />
-						{icons.length > 0 && <IconLines icons={icons} labels={labels} />}
-					</div>
+					<PeekCard
+						look={look}
+						title={`Map #${hover.id}`}
+						paths={graph ? graph.neighbours(hover.id).length : 0}
+						icons={icons}
+						labels={labels}
+					/>
 				</div>
 			)}
 		</>

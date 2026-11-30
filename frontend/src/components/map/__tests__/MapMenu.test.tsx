@@ -48,6 +48,30 @@ describe("MapMenu", () => {
 		expect(useAppStore.getState().sources).toEqual([1, 2]);
 	});
 
+	it("on a map: its tip on top of the menu (user: the tip and the menu, a small left-click + gear)", async () => {
+		const withIcons = {
+			...nodeInfo,
+			icons: [
+				{ name: "Breach", label: "Breach" },
+				{ name: "Delirium", label: "Delirium" },
+			],
+			connected: [11, 13, 14],
+		};
+		menu(withIcons);
+		const tip = await screen.findByText("Map #12");
+		const card = tip.closest(".poe-hdr")?.parentElement as HTMLElement;
+		expect(card.querySelector(".poe-hdr-magic")).not.toBeNull(); // (two icons: magic)
+		expect(card).toHaveTextContent("Paths: 3");
+		expect(card).toHaveTextContent("Delirium");
+		expect(screen.getByRole("menuitem", { name: "Bookmark this…" })).toBeInTheDocument();
+	});
+
+	it("on empty ground: no tip", async () => {
+		menu(null);
+		expect(await screen.findByRole("menuitem", { name: "Add bookmark here…" })).toBeInTheDocument();
+		expect(document.querySelector(".poe-hdr")).toBeNull();
+	});
+
 	it("on a map: bookmark it with its suggested name", async () => {
 		const { user } = menu(nodeInfo);
 		await user.click(screen.getByRole("menuitem", { name: "Bookmark this…" }));

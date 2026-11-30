@@ -180,7 +180,8 @@ function Box({ info }: { info: ItemInfo }) {
 			title="Close (Esc)"
 			onClick={() => select(null)}
 			className="poe-close absolute"
-			style={{ width: 19, height: 19, right: 8, top: look ? 5 : 2 }}
+			// (user's mock-up: about 4/10 of the header's height, in its corner over the end's ornament)
+			style={look ? { width: 23, height: 23, right: 1, top: 3 } : { width: 20, height: 20, right: 2, top: 7 }}
 		/>
 	);
 	return (
@@ -394,7 +395,6 @@ function Contents({
 							Paths: <b>{info.connected?.length ?? 0}</b>
 						</div>
 					)}
-					{icons.length === 0 && <Separator rarity={rarity} />}
 					{info.kind === "node" && details && (
 						// ⋯ open: the maps its paths lead to, each with its kind (user); as wide as the box already is, so
 						// it doesn't move (app check: a longer line widened it and moved it over its spot)
@@ -418,6 +418,8 @@ function Contents({
 							})}
 						</div>
 					)}
+					{/* with no icons, under Paths and its maps (user: the list above the line) */}
+					{icons.length === 0 && <Separator rarity={rarity} />}
 					{info.biome && (
 						<div className="poe-prop">
 							Biome: <b>{info.biome}</b>
