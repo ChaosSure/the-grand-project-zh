@@ -319,11 +319,13 @@ export const useAppStore = create<AppStoreState>()((set) => ({
 	setBoxPicked: (boxPicked) => set({ boxPicked }),
 	mode: { kind: "normal" },
 	// refused while the timelapse is open, and said so (user: it was dropped without a word, not even in the log)
+	// planning a route lets a saved route lit up go: both have the route planner's look, and the two showed alike
+	// (self review of the map extras: which was which?), as tracking one lets it go
 	setMode: (mode) =>
 		set((st) =>
 			st.replay && mode.kind !== "normal"
 				? { error: "That doesn't work while the timelapse is open: close it first.", errorBrief: true }
-				: { mode },
+				: { mode, ...(mode.kind === "route" && st.mode.kind !== "route" ? { routeLit: null } : {}) },
 		),
 	lassoAsked: false,
 	fly: null,

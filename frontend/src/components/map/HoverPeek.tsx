@@ -19,6 +19,9 @@ const OFF = 14;
  * one hovered. */
 const REACH = 18;
 
+/** "1 path", "3 paths". */
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 /** The map whose spot on the screen is nearest a point, within `reach` px (`spots`: [id, x, y]); null: none. */
 export function nearestSpot(spots: [number, number, number][], x: number, y: number, reach: number): number | null {
 	let best: number | null = null;
@@ -123,7 +126,7 @@ export function HoverPeek() {
 				>
 					<span className="font-semibold">
 						Map #{hover.id}
-						{graph ? ` · ${graph.neighbours(hover.id).length} paths` : ""}
+						{graph ? ` · ${plural(graph.neighbours(hover.id).length, "path")}` : ""}
 					</span>
 					{icons.length > 0 && (
 						<span className="flex flex-wrap gap-1">

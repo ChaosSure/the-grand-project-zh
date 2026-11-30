@@ -47,6 +47,9 @@ describe("HoverPeek", () => {
 			[1, false],
 			[3, false],
 		]);
+		over(fm, 1);
+		await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent("Map #1 · 1 path")); // (not "1 paths")
+		expect(screen.getByRole("tooltip")).not.toHaveTextContent("1 paths");
 	});
 
 	it("off a map, the mouse out, a map mode on or a button held: nothing", async () => {

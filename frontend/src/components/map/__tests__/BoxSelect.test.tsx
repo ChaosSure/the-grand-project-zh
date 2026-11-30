@@ -98,6 +98,7 @@ describe("BoxSelect", () => {
 		});
 		act(() => useAppStore.getState().setBoxPicked([1, 2]));
 		await user.click(await screen.findByRole("button", { name: "Bookmark all" }));
+		expect(useAppStore.getState().prompt?.label).toBe("Bookmark all 2 maps into group:"); // (maps, not "results")
 		act(() => useAppStore.getState().prompt?.onOk("Picked"));
 		await waitFor(() => expect(useAppStore.getState().boxPicked).toEqual([]));
 		expect(screen.queryByRole("toolbar", { name: "Maps picked" })).toBeNull();

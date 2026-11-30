@@ -59,6 +59,16 @@ describe("useAppStore", () => {
 		expect(useAppStore.getState().recheckAtlas).toBeNull();
 	});
 
+	it("planning a route lets a saved route lit up go: they look alike (self review)", () => {
+		const s = useAppStore.getState();
+		s.lightRoute(7);
+		s.setMode({ kind: "route", from: null });
+		expect(useAppStore.getState().routeLit).toBeNull();
+		s.lightRoute(7); // (lit again mid-plan: the plan's next click keeps it)
+		s.setMode({ kind: "route", from: 3 });
+		expect(useAppStore.getState().routeLit).toBe(7);
+	});
+
 	it("another atlas lets the box's picked maps and a bookmark tour go (self review)", () => {
 		const s = useAppStore.getState();
 		s.setBoxPicked([3, 4]);

@@ -124,7 +124,18 @@ export function ResultRows({ rows }: { rows: ResultRow[] }) {
 
 /** Bookmark all of a list's results into one group (asked for its name first: pick an existing group or type a new
  * one, as Add bookmark's group: user). `onDone`: once they are bookmarked (box select lets its maps go). */
-export function BookmarkAll({ rows, name, onDone }: { rows: ResultRow[]; name: string; onDone?: () => void }) {
+export function BookmarkAll({
+	rows,
+	name,
+	onDone,
+	what = "results",
+}: {
+	rows: ResultRow[];
+	name: string;
+	onDone?: () => void;
+	/** What the rows are, in the question ("results"; box select: "maps"). */
+	what?: string;
+}) {
 	const app = useAppClient();
 	const groups = useBookmarks(true).data?.groups ?? [];
 	const categories = useMeta().data?.categories ?? [];
@@ -144,7 +155,7 @@ export function BookmarkAll({ rows, name, onDone }: { rows: ResultRow[]; name: s
 				const same = sameAtlas();
 				ask({
 					title: "Bookmark all",
-					label: `Bookmark all ${items.length} results into group:`,
+					label: `Bookmark all ${items.length} ${what} into group:`,
 					value: name,
 					options: [...new Set([...groups.map((g) => g.name), ...categories])],
 					onOk: (group) =>
