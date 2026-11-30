@@ -43,7 +43,7 @@ function everyLayer(): string[] {
 		bookmarkLayer(geo, meta, true),
 		bookmarkIconLayer(geo, meta, true),
 		savedRouteLayer(meta, true),
-		...litRouteLayers(geo, meta),
+		...litRouteLayers(geo),
 		...markLayers(true),
 		ghostLineLayer(),
 		...previewLayers(),

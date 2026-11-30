@@ -1,4 +1,4 @@
-import type { LayerSpecification } from "maplibre-gl";
+import type { FilterSpecification, LayerSpecification } from "maplibre-gl";
 import type { Meta } from "@/domain/app/Meta";
 import type { Geo } from "@/logic/Geo";
 import { findRing, visibility } from "./AtlasLayers";
@@ -203,28 +203,36 @@ export const savedRouteLayer = (meta: Meta, on: boolean): Spec => ({
 /** A saved route's branches on the map. */
 export const ROUTE_BRANCH = "#4dff6a"; // green, as in the user's sketch (a light blue was lost among the paths)
 
-/** The saved route lit up (clicked in Bookmarks, or its maps being changed): its lines in the selection's colour and
- * its maps ringed, as a selection is, whatever the switches and its eye say. */
-export function litRouteLayers(geo: Geo, meta: Meta): Spec[] {
+/** The saved route lit up (clicked in Bookmarks, or its maps being changed): the route planner's look, whatever the
+ * switches and its eye say. */
+export function litRouteLayers(geo: Geo): Spec[] {
+	// the route planner's look (routeLayers), as every route shown (user: a saved route showed the old look): green
+	// edged in black, its maps ringed; branches in their own green
+	const lineOf: FilterSpecification = ["==", ["geometry-type"], "LineString"];
+	const layout = { "line-cap": "round" as const, "line-join": "round" as const };
 	return [
+		{
+			id: "route-lit-casing",
+			type: "line",
+			source: "route-lit",
+			filter: lineOf,
+			layout,
+			paint: { "line-color": "#000000", "line-width": 9, "line-opacity": 0.7 },
+		},
 		{
 			id: "route-lit",
 			type: "line",
 			source: "route-lit",
-			filter: ["==", ["geometry-type"], "LineString"],
-			layout: { "line-cap": "round", "line-join": "round" },
-			paint: {
-				"line-color": ["case", ["get", "branch"], ROUTE_BRANCH, meta.colours.select],
-				"line-width": 4,
-				"line-opacity": 0.95,
-			},
+			filter: lineOf,
+			layout,
+			paint: { "line-color": ["case", ["get", "branch"], ROUTE_BRANCH, "#7cff6b"], "line-width": 5 },
 		},
 		{
 			id: "route-lit-maps",
 			type: "circle",
 			source: "route-lit",
 			filter: ["==", ["geometry-type"], "Point"],
-			paint: { "circle-radius": ringRadius(geo, 7), ...hollow(meta.colours.select, 2) },
+			paint: { "circle-radius": ringRadius(geo, 1), ...hollow("#7cff6b", 3) },
 		},
 	];
 }
