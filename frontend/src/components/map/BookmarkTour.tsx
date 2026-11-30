@@ -21,7 +21,7 @@ import {
 	drumDelta,
 	drumSelected,
 	drumStops,
-	panProgress,
+	panApproach,
 	TOUR_H,
 	TOUR_PAN_WAIT_MS,
 	TOUR_SEL_FRAME,
@@ -284,16 +284,18 @@ function TourClock({ at, n, size = 50 }: { at: number; n: number; size?: number 
 /**
  * Where the drum stands (the shown stop's index, fractional while it turns, not wrapped round). User: the pictures turn
  * smoothly from one place to the next with the camera, the stop snapping into the frame's notches when the map has
- * finished its pan there. So a new stop (the arrows, ← →, a side stop, Play) starts the drum turning the shorter way
- * round, keeping pace with the camera's way there (TOUR_SNAP_AT of it), the rest snapping in when the pan ends;
- * with no pan to follow, it turns by itself.
+ * finished its pan there, and resting there, lit, while the camera only zooms in. So a new stop (the arrows, ← →, a
+ * side stop, Play) starts the drum turning the shorter way round, keeping pace with the stop's way to the screen's
+ * middle (panApproach: on screen, so evenly through the flight's zoom out, pan and zoom in; TOUR_SNAP_AT of the turn),
+ * the rest snapping in once it is there (TOUR_PAN_DONE_PX), though the camera may still be zooming; with no pan to
+ * follow, it turns by itself.
  */
 function useDrumPos(at: number, n: number, stop: Bookmark | undefined): number {
 	const map = useAppStore((s) => s.map);
 	const view = useContext(MapViewContext); // (none outside the map: the drum steps)
 	const [pos, setPos] = useState(at);
 	const now = useRef(at);
-	const flight = useRef<{ from: number; to: number; start: Point; end: Point; moved: boolean } | null>(null);
+	const flight = useRef<{ from: number; to: number; end: Point; start: number; done: number } | null>(null);
 	const frame = useRef(0);
 	const put = (p: number) => {
 		now.current = p;
@@ -313,8 +315,15 @@ function useDrumPos(at: number, n: number, stop: Bookmark | undefined): number {
 	};
 	const turnRef = useRef(turn);
 	turnRef.current = turn;
+	// px on screen between a spot and the screen's middle
+	const offRef = useRef<(end: Point) => number>(() => 0);
+	offRef.current = (end: Point) => {
+		if (!map || !view) return 0;
+		const [a, b] = [map.project(view.geo.toLngLat(end[0], end[1])), map.project(map.getCenter())];
+		return Math.hypot(a.x - b.x, a.y - b.y);
+	};
 
-	// a new stop: from where the drum stands to it, the shorter way round, following the camera's pan to it
+	// a new stop: from where the drum stands to it, the shorter way round, following the stop's way to the middle
 	const stopX = stop?.x;
 	const stopY = stop?.y;
 	useEffect(() => {
@@ -328,12 +337,12 @@ function useDrumPos(at: number, n: number, stop: Bookmark | undefined): number {
 			setPos(to);
 			return;
 		}
-		const c = map.getCenter();
-		const f = { from, to, start: view.geo.toAtlas(c.lng, c.lat), end: [stopX, stopY] as Point, moved: false };
+		const end: Point = [stopX, stopY];
+		const f = { from, to, end, start: offRef.current(end), done: 0 };
 		flight.current = f;
 		// no pan comes (the camera there already): it turns by itself
 		const wait = setTimeout(() => {
-			if (flight.current === f && !f.moved) {
+			if (flight.current === f && f.done === 0) {
 				flight.current = null;
 				turnRef.current(to, TOUR_TURN_MS);
 			}
@@ -343,27 +352,29 @@ function useDrumPos(at: number, n: number, stop: Bookmark | undefined): number {
 
 	useEffect(() => {
 		if (!map || !view) return;
-		const progress = (f: NonNullable<typeof flight.current>) => {
-			const c = map.getCenter();
-			return panProgress(f.start, view.geo.toAtlas(c.lng, c.lat), f.end);
-		};
 		const onMove = () => {
 			const f = flight.current;
 			if (!f) return;
-			const t = progress(f);
-			if (t > 0) f.moved = true;
-			// (scaled, not capped: capped, it stood still while the camera eased in its last few per cent: self review)
-			now.current = f.from + (f.to - f.from) * t * TOUR_SNAP_AT;
+			// how far the stop has come to the middle (never back: the flight's zoom can stretch what is left)
+			f.done = Math.max(f.done, panApproach(f.start, offRef.current(f.end)));
+			// there, with only the zoom left: it snaps into the frame now, the border lit, and rests while the camera
+			// zooms in (user: it crept on through the zoom and lit only when the camera stopped)
+			if (f.done >= 1) {
+				flight.current = null;
+				turnRef.current(f.to, TOUR_SNAP_MS);
+				return;
+			}
+			now.current = f.from + (f.to - f.from) * f.done * TOUR_SNAP_AT;
 			setPos(now.current);
 		};
-		// the pan over: the stop snaps into the frame. Not there yet (a flight stopped for the next one, a drag): the
-		// rest turns by itself unless the camera moves on
+		// the camera stopped: there, the stop snaps in. Not there (a flight stopped for the next one, a drag): the rest
+		// turns by itself unless the camera moves on
 		let check: ReturnType<typeof setTimeout> | undefined;
 		const onEnd = () => {
 			const f = flight.current;
 			if (!f) return;
 			clearTimeout(check);
-			if (progress(f) >= 0.98) {
+			if (panApproach(f.start, offRef.current(f.end)) >= 1) {
 				flight.current = null;
 				turnRef.current(f.to, TOUR_SNAP_MS);
 				return;

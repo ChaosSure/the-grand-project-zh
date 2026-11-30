@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BookmarkTour } from "@/components/map/BookmarkTour";
 import type { Bookmarks } from "@/domain/bookmarks/Bookmarks";
-import { TOUR_SECS } from "@/logic/TourLook";
+import { TOUR_SECS, TOUR_SNAP_AT } from "@/logic/TourLook";
 import { useAppStore } from "@/store/AppStore";
 import { fakeMap } from "@/test/FakeMap";
 import { nodeInfo } from "@/test/Fixtures";
@@ -138,29 +138,59 @@ describe("BookmarkTour", () => {
 		expect(useAppStore.getState().tour?.at).toBe(0);
 	});
 
-	it("the drum turns with the camera's pan, the stop snapping into the frame when it ends (user)", async () => {
+	// far apart on the test map (10 atlas units are 11 px on its screen: under TOUR_PAN_DONE_PX)
+	const far = {
+		...app,
+		"GET /api/bookmarks": {
+			groups: [
+				{ name: "Boss", hidden: false, items: [mark(1, "first", 0), mark(2, "second", 1000), mark(3, "third", 2000)] },
+			],
+		},
+	};
+	const onFarMap = async () => {
 		const fm = fakeMap();
-		fm.map.jumpTo({ center: geo.toLngLat(10, 0) }); // the camera at the first stop
-		const { user } = renderOnMap(<BookmarkTour />, app, fm);
+		fm.map.jumpTo({ center: geo.toLngLat(0, 0) }); // the camera at the first stop
+		const view = renderOnMap(<BookmarkTour />, far, fm);
 		act(() => useAppStore.setState({ map: fm.map as never }));
 		start();
 		await screen.findByRole("toolbar", { name: "Bookmark tour" });
-		const second = () => document.querySelector<HTMLElement>('[data-k][title="second"]');
-		expect(second()?.dataset.k).toBe("1.00"); // beside the middle
+		return { ...view, fm };
+	};
+	const item = (name: string) => document.querySelector<HTMLElement>(`[data-k][title="${name}"]`);
+	const frame = (name: string, kind: string) =>
+		(item(name)?.querySelector(`[data-frame="${kind}"]`) as HTMLElement | null)?.style.opacity;
+
+	it("the drum turns as the stop comes to the screen's middle, snapping into the frame once there (user)", async () => {
+		const { user, fm } = await onFarMap();
+		expect(item("second")?.dataset.k).toBe("1.00"); // beside the middle
 		// each stop in its own frame: the plain one beside the middle, the selected one (notches, gold) in it
-		const frame = (el: Element | null | undefined, kind: string) =>
-			(el?.querySelector(`[data-frame="${kind}"]`) as HTMLElement | null)?.style.opacity;
-		const first = () => document.querySelector<HTMLElement>('[data-k][title="first"]');
-		expect([frame(first(), "selected"), frame(first(), "side")]).toEqual(["1", "0"]);
-		expect([frame(second(), "selected"), frame(second(), "side")]).toEqual(["0", "1"]);
+		expect([frame("first", "selected"), frame("first", "side")]).toEqual(["1", "0"]);
+		expect([frame("second", "selected"), frame("second", "side")]).toEqual(["0", "1"]);
 		await user.click(screen.getByRole("button", { name: "Next" })); // (the arrows turn it the same way)
-		act(() => fm.map.jumpTo({ center: geo.toLngLat(15, 0) })); // the camera halfway there
-		expect(second()?.dataset.k).toBe("0.55"); // the drum keeping pace (0.9 of the way: the rest snaps in)
-		act(() => fm.map.jumpTo({ center: geo.toLngLat(20, 0) })); // there: the pan over
+		act(() => fm.map.jumpTo({ center: geo.toLngLat(500, 0) })); // on its way
+		const k1 = Number(item("second")?.dataset.k);
+		act(() => fm.map.jumpTo({ center: geo.toLngLat(950, 0) })); // nearly there
+		const k2 = Number(item("second")?.dataset.k);
+		expect(k1).toBeLessThan(1);
+		expect(k2).toBeLessThan(k1); // turning on with it
+		expect(k2).toBeGreaterThan(1 - TOUR_SNAP_AT - 1e-9); // (the last of the turn is the snap's)
+		expect(frame("second", "selected")).toBe("0"); // no gold yet
+		act(() => fm.map.jumpTo({ center: geo.toLngLat(1000, 0) })); // there: the pan over
 		// snapped into the middle, the frame that came with it now the selected one
-		await waitFor(() => expect(frame(second(), "selected")).toBe("1"));
-		expect(second()?.dataset.k).toBe("0.00");
-		expect(frame(first(), "side")).toBe("1"); // and the one that left: plain again
+		await waitFor(() => expect(frame("second", "selected")).toBe("1"));
+		expect(item("second")?.dataset.k).toBe("0.00");
+		expect(frame("first", "side")).toBe("1"); // and the one that left: plain again
+	});
+
+	it("the stop in the screen's middle with the camera still zooming in: it snaps in then (user)", async () => {
+		const { user, fm } = await onFarMap();
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		// the camera there, still moving (zooming in: no moveend yet)
+		const [lng, lat] = geo.toLngLat(1000, 0);
+		Object.assign(fm.cam, { lng, lat, zoom: 4 });
+		act(() => fm.fire("move"));
+		await waitFor(() => expect(frame("second", "selected")).toBe("1"));
+		expect(item("second")?.dataset.k).toBe("0.00");
 	});
 
 	it("a group with no bookmark left: the tour ends", async () => {

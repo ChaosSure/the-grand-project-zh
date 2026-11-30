@@ -7,7 +7,7 @@ import {
 	drumLook,
 	drumSelected,
 	drumStops,
-	panProgress,
+	panApproach,
 	TOUR_H,
 	TOUR_NOTCHES_MAX,
 	TOUR_SECS_MAX,
@@ -117,10 +117,12 @@ describe("TourLook", () => {
 		expect(drumDelta(9, 2, 9)).toBe(2); // (from an unwrapped place)
 	});
 
-	it("how far the pan has come, 0..1", () => {
-		expect(panProgress([0, 0], [5, 0], [10, 0])).toBe(0.5);
-		expect(panProgress([0, 0], [-3, 0], [10, 0])).toBe(0);
-		expect(panProgress([4, 4], [4, 4], [4, 4])).toBe(1); // nowhere to go
+	it("how far the stop has come to the middle, on screen, 0..1", () => {
+		expect(panApproach(1100, 1100, 20)).toBe(0);
+		expect(panApproach(1100, 20, 20)).toBe(1); // there
+		expect(panApproach(1100, 110, 20)).toBeCloseTo(1 - Math.log(5.5) / Math.log(55), 6); // log: even through a zoom
+		expect(panApproach(1100, 2000, 20)).toBe(0); // (further than at the start: not back past 0)
+		expect(panApproach(15, 300, 20)).toBe(1); // there already
 	});
 
 	it("the gold arrows where their art was before its margins were cut, 0.6 of the end in", () => {

@@ -17,12 +17,16 @@ export const TOUR_NOTCHES_MAX = 24;
 export const TOUR_SEL_FRAME = 141 / 123;
 export const TOUR_SIDE_FRAME = 1.18;
 /** The drum keeps pace with the camera's pan to the next stop over this part of its turn; the rest snaps the stop into
- * the frame's notches when the pan ends (user: "snapping the indent when that map has finished its pan"), over TOUR_SNAP_MS. */
+ * the frame's notches when the pan is over (TOUR_PAN_DONE_PX; user: "snapping the indent when that map has finished
+ * its pan"), over TOUR_SNAP_MS. */
 export const TOUR_SNAP_AT = 0.9;
 export const TOUR_SNAP_MS = 160;
 /** Places from the middle within which a stop's frame turns into the selected one: the part the snap turns, so the
  * notches and gold come in only with it (user; 0.12 let some in while the camera was still easing in: self review). */
 export const TOUR_SEL_FADE = 1 - TOUR_SNAP_AT;
+/** px on screen: with the stop this near the screen's middle the pan is over (MapLibre's flight ends zooming in, with
+ * hardly any pan left: the user's recording had 0.9 s of it), so the drum snaps into the frame then. */
+export const TOUR_PAN_DONE_PX = 20;
 /** ms: how long the drum waits for a pan to follow; with none (the camera there already, or stopped on its way), it
  * turns by itself over TOUR_TURN_MS. */
 export const TOUR_PAN_WAIT_MS = 600;
@@ -191,12 +195,15 @@ export function drumDelta(from: number, to: number, n: number): number {
 	return d > n / 2 ? d - n : d;
 }
 
-/** How far the camera has come from `start` towards `end` (atlas units, so even across the map), 0..1; with nowhere
- * to go, 1. */
-export function panProgress(start: [number, number], at: [number, number], end: [number, number]): number {
-	const total = Math.hypot(end[0] - start[0], end[1] - start[1]);
-	if (total < 1e-6) return 1;
-	return Math.min(1, Math.max(0, 1 - Math.hypot(end[0] - at[0], end[1] - at[1]) / total));
+/**
+ * How far a stop has come to the screen's middle, 0..1, by its offset on screen: from `start` px when the drum began
+ * turning to `done` px (there: the pan over). On a log scale: the camera's flight zooms out and back in, and the log of
+ * the offset moves evenly with it, where the offset itself, or the way across the map, crawls while it zooms in (the
+ * drum hardly moved for 0.8 s there: real-app check).
+ */
+export function panApproach(start: number, off: number, done: number = TOUR_PAN_DONE_PX): number {
+	if (start <= done || off <= done) return 1;
+	return Math.min(1, Math.max(0, 1 - Math.log(off / done) / Math.log(start / done)));
 }
 
 /** A box in px: left / top from the header's left and top, or right from its right. */
