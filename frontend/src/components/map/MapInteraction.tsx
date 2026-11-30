@@ -471,7 +471,7 @@ export function MapInteraction() {
 					y={routeMenu.y}
 					from={routeMenu.path[0]}
 					to={routeMenu.path[routeMenu.path.length - 1]}
-					maps={routeMenu.path.length - 1}
+					maps={new Set(routeMenu.path).size} // (the whole count, its first map too, as tracking says it: user)
 					onChoose={chooseRoute}
 				/>
 			)}

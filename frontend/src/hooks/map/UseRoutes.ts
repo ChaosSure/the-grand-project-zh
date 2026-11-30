@@ -131,23 +131,25 @@ export function nextNew(path: number[], at: number): number | null {
 	return null;
 }
 
-/** How many maps of a route tracked are left to run (each once: the maps passed again on the way back from a branch
- * are run already). */
+/** How many maps of a route tracked are left to run, the one you are on too (user: a route of 6 starts at 6 left,
+ * then 3 left, 2 left, the last map), each once: the maps passed again on the way back from a branch are run
+ * already. */
 export function mapsLeft(path: number[], at: number): number {
-	const run = new Set(path.slice(0, at + 1));
-	return new Set(path.slice(at + 1).filter((m) => !run.has(m))).size;
+	const run = new Set(path.slice(0, at));
+	return new Set(path.slice(at).filter((m) => !run.has(m))).size;
 }
 
 /** How far along a route tracked is, 0 at its start to 1 at its last map (by its maps, each once). */
 export function routeDone(path: number[], at: number): number {
 	const maps = new Set(path).size;
-	return maps > 1 ? (maps - 1 - mapsLeft(path, at)) / (maps - 1) : 1;
+	return maps > 1 ? (maps - mapsLeft(path, at)) / (maps - 1) : 1;
 }
 
-/** What the Route page says while a route is tracked: how many maps are left (each once). */
+/** What the Route page says while a route is tracked: how many maps are left (each once), at the last one that you
+ * are there. */
 export function tracking(path: number[], at: number): string {
 	const left = mapsLeft(path, at);
-	return left > 0 ? `${plural(left, "map")} left` : "You're there: the route's last map.";
+	return left > 1 ? `${plural(left, "map")} left` : "You're there: the route's last map.";
 }
 
 /** A route to save as a bookmark (Save route): its ends' numbers, how many maps it runs, its maps and its line. */

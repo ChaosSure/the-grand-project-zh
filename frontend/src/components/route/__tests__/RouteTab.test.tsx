@@ -69,7 +69,7 @@ describe("RouteTab", () => {
 		});
 		// the progress card: its ends, its maps, how many are left (banner's #51, liked by the user)
 		expect(screen.getByText("map #12 → map #13")).toBeInTheDocument();
-		expect(screen.getByText("2 maps · 1 left")).toBeInTheDocument();
+		expect(screen.getByText("2 maps · 2 left")).toBeInTheDocument(); // (the whole count, then the ones left: user)
 		expect(screen.getByRole("progressbar", { name: "How far along the route" })).toHaveAttribute("aria-valuenow", "0");
 		await waitFor(() => expect(screen.getByRole("button", { name: /map #13/ })).toBeInTheDocument());
 		// the steps: where you are (the start), then the next map

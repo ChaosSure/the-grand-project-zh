@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { nextNew, routeBox, routeTitle, savedRoute, tracking, useRoutes } from "@/hooks/map/UseRoutes";
+import { nextNew, routeBox, routeDone, routeTitle, savedRoute, tracking, useRoutes } from "@/hooks/map/UseRoutes";
 import { RouteGraph } from "@/logic/Routes";
 import { useAppStore } from "@/store/AppStore";
 import { state } from "@/test/Fixtures";
@@ -19,17 +19,18 @@ const graph = new RouteGraph({
 });
 
 describe("routes", () => {
-	it("tracking says how many maps are left, then that you're there", () => {
-		expect(tracking([252, 253, 262], 0)).toBe("2 maps left");
-		expect(tracking([252, 253, 262], 1)).toBe("1 map left");
+	it("tracking says how many maps are left, the one you're on too, then that you're there (user)", () => {
+		expect(tracking([252, 253, 262], 0)).toBe("3 maps left");
+		expect(tracking([252, 253, 262], 1)).toBe("2 maps left");
 		expect(tracking([252, 253, 262], 2)).toMatch(/You're there/);
+		expect([0, 1, 2].map((at) => routeDone([252, 253, 262], at))).toEqual([0, 0.5, 1]);
 	});
 
 	it("a branch run there and back: the maps on the way back aren't counted or stopped on again", () => {
 		const walk = [1, 2, 3, 4, 3, 5, 6]; // 4 is a branch off 3
-		expect(tracking(walk, 2)).toBe("3 maps left");
+		expect(tracking(walk, 2)).toBe("4 maps left");
 		expect(nextNew(walk, 3)).toBe(5); // from 4 on to 5, past 3
-		expect(tracking(walk, 3)).toBe("2 maps left");
+		expect(tracking(walk, 3)).toBe("3 maps left");
 		expect(nextNew(walk, 6)).toBeNull();
 	});
 
