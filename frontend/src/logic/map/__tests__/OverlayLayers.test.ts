@@ -3,8 +3,10 @@ import { Geo } from "@/logic/Geo";
 import {
 	bookmarkLayer,
 	hitLayers,
+	invertColour,
 	markLayers,
 	outlineLayer,
+	pickedMapLayers,
 	recentLayer,
 	routeLayers,
 	selectionLayers,
@@ -48,5 +50,34 @@ describe("OverlayLayers", () => {
 		const [solid, dashed] = markLayers(true);
 		expect(solid.paint).not.toHaveProperty("line-dasharray");
 		expect(dashed.paint).toHaveProperty("line-dasharray");
+	});
+
+	it("box select's picked maps, clearer in every map style (user): map icons filled, circles inverted", () => {
+		const ids = [3, 7];
+		const [icons] = pickedMapLayers(geo, meta, { map_style: "map icons" }, ids) as never as [
+			{ type: string; filter: unknown; paint: Record<string, unknown> },
+		];
+		expect(icons.type).toBe("circle");
+		expect(icons.filter).toEqual(["in", ["get", "id"], ["literal", ids]]); // (only the picked ones)
+		expect(icons.paint["circle-color"]).toBe("#4da3ff");
+		const [solid] = pickedMapLayers(geo, meta, { map_style: "circles", map_col: "#33ccff" }, ids) as never as [
+			{ paint: Record<string, unknown> },
+		];
+		expect(solid.paint["circle-color"]).toEqual(invertColour("#33ccff"));
+		const [bordered] = pickedMapLayers(
+			geo,
+			meta,
+			{ map_style: "circles", map_fill: "bordered", map_border: "#ff0000" },
+			ids,
+		) as never as [{ paint: Record<string, unknown> }];
+		expect(bordered.paint["circle-stroke-color"]).toEqual(invertColour("#ff0000")); // (the border inverted too)
+		const [square] = pickedMapLayers(geo, meta, { map_style: "squares" }, ids) as never as [{ type: string }];
+		expect(square.type).toBe("symbol");
+		expect(invertColour("#000000")).toEqual([
+			"rgb",
+			["-", 255, ["at", 0, ["to-rgba", ["to-color", "#000000"]]]],
+			["-", 255, ["at", 1, ["to-rgba", ["to-color", "#000000"]]]],
+			["-", 255, ["at", 2, ["to-rgba", ["to-color", "#000000"]]]],
+		]);
 	});
 });

@@ -1,15 +1,16 @@
-import { XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Source } from "react-map-gl/maplibre";
 import { BookmarkAll } from "@/components/find/ResultRows";
 import type { ResultRow } from "@/domain/find/SearchResult";
+import { useMeta } from "@/hooks/app/UseMeta";
+import { useSettings } from "@/hooks/app/UseSettings";
 import { useRouteGraph } from "@/hooks/map/UseGraph";
 import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { collection, EMPTY, point } from "@/logic/map/Features";
-import { boxPickedLayer } from "@/logic/map/OverlayLayers";
+import { boxPickedLayer, pickedMapLayers } from "@/logic/map/OverlayLayers";
 import { useAppStore } from "@/store/AppStore";
-import { MapLayer } from "./layers/MapLayer";
+import { MapLayer, MapLayers } from "./layers/MapLayer";
 
 /** Less than this many screen px across is a click, not a box. */
 const LEAST = 6;
@@ -97,9 +98,16 @@ export function BoxSelect() {
 		};
 	}, [graph, picked, geo]);
 	const spec = useMemo(() => boxPickedLayer(geo), [geo]);
+	const meta = useMeta().data;
+	const style = useSettings()?.style;
+	const mapSpecs = useMemo(
+		() => (meta && style && picked.length ? pickedMapLayers(geo, meta, style, picked) : []),
+		[geo, meta, style, picked],
+	);
 
 	return (
 		<>
+			<MapLayers specs={mapSpecs} />
 			<Source id="box-picked" type="geojson" data={rings}>
 				<MapLayer spec={spec} />
 			</Source>
@@ -116,13 +124,17 @@ export function BoxSelect() {
 				/>
 			)}
 			{picked.length > 0 && (
+				// the game's look (user's pick: the framed bar, the atlas hover's grey label and white value)
 				<div
 					role="toolbar"
 					aria-label="Maps picked"
-					className="absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-md border bg-card/95 px-3 py-1.5 text-sm shadow"
+					className="poe-panel poe-panel-sm absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 px-2.5 py-1 shadow-float"
 				>
-					<span>
-						{picked.length} map{picked.length === 1 ? "" : "s"} picked
+					<span className="poe-prop font-[Fontin_SmallCaps,Fontin,Palatino_Linotype,serif] whitespace-nowrap">
+						Picked:{" "}
+						<b>
+							{picked.length} map{picked.length === 1 ? "" : "s"}
+						</b>
 					</span>
 					{/* bookmarked, the maps picked let go and the bar with them (user: it stayed after) */}
 					<BookmarkAll rows={rows} name="Picked" what="maps" onDone={() => setPicked([])} />
@@ -131,10 +143,9 @@ export function BoxSelect() {
 						aria-label="Let the picked maps go"
 						title="Let them go (Esc)"
 						onClick={() => setPicked([])}
-						className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-					>
-						<XIcon className="size-4" />
-					</button>
+						className="poe-close"
+						style={{ width: 22, height: 22 }}
+					/>
 				</div>
 			)}
 		</>

@@ -1,9 +1,9 @@
-import type { FilterSpecification, LayerSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from "maplibre-gl";
 import type { Meta } from "@/domain/app/Meta";
 import type { Geo } from "@/logic/Geo";
 import { findRing, ringSymbol, visibility } from "./AtlasLayers";
 import { ringTint } from "./RingTint";
-import { ringRadius, worldSize } from "./Sizes";
+import { nodeRadius, ringRadius, worldSize } from "./Sizes";
 
 /**
  * The layers of what the page draws over the tiles, each over a GeoJSON source of the same name (the source a layer
@@ -108,6 +108,85 @@ export function hoverLayers(geo: Geo): { lines: Spec; maps: Spec; ring: Spec } {
 			geo,
 		),
 	};
+}
+
+/** A colour turned inside out (white <-> black, blue <-> orange), worked out by MapLibre from any colour value. */
+export function invertColour(c: string | ExpressionSpecification): ExpressionSpecification {
+	const rgba: ExpressionSpecification = ["to-rgba", ["to-color", c] as ExpressionSpecification];
+	const ch = (i: number): ExpressionSpecification => ["-", 255, ["at", i, rgba]];
+	return ["rgb", ch(0), ch(1), ch(2)];
+}
+
+/** The colour box select fills a picked map's centre with in the map icons style. */
+export const PICKED_FILL = "#4da3ff";
+
+/**
+ * The maps a shift-drag box picked, drawn again over themselves so they stand out in every map style (user): in the
+ * map icons style their centre filled; as circles or squares in the inverted colours, the fill's and (bordered) the
+ * border's. Over the atlas's own map layer, only the picked ones.
+ */
+export function pickedMapLayers(geo: Geo, meta: Meta, style: Record<string, unknown>, ids: number[]): Spec[] {
+	const size = Number(style.map_size) || 1;
+	const statusColour = ["match", ["get", "status"], ...Object.entries(meta.colours.node).flat(), "#ffffff"];
+	const mapColour = (typeof style.map_col === "string" && style.map_col ? style.map_col : statusColour) as
+		| string
+		| ExpressionSpecification;
+	const solid = style.map_fill !== "bordered";
+	const iconFill: ExpressionSpecification = [
+		"case",
+		["==", ["get", "fill"], ""],
+		meta.colours.no_icon,
+		["get", "fill"],
+	];
+	const border = solid
+		? "#000000"
+		: typeof style.map_border === "string" && style.map_border
+			? style.map_border
+			: mapColour;
+	const fill = solid ? mapColour : iconFill;
+	const from = {
+		source: "atlas",
+		"source-layer": "maps",
+		filter: ["in", ["get", "id"], ["literal", ids]] as FilterSpecification,
+	};
+	const kind = style.map_style;
+	if (kind === "map icons")
+		return [
+			{
+				id: "box-picked-maps",
+				type: "circle",
+				...from,
+				paint: { "circle-radius": nodeRadius(geo, size * 0.75), "circle-color": PICKED_FILL, "circle-opacity": 0.85 },
+			},
+		];
+	if (kind === "squares")
+		return [
+			{
+				id: "box-picked-maps",
+				type: "symbol",
+				...from,
+				layout: {
+					"icon-image": solid ? "node-square-solid" : "node-square",
+					"icon-size": worldSize(geo, (16 * size) / 32, (7 * size) / 32, 13 / 8),
+					"icon-allow-overlap": true,
+					"icon-ignore-placement": true,
+				},
+				paint: { "icon-color": invertColour(solid ? fill : border) },
+			},
+		];
+	return [
+		{
+			id: "box-picked-maps",
+			type: "circle",
+			...from,
+			paint: {
+				"circle-radius": nodeRadius(geo, size),
+				"circle-color": invertColour(fill),
+				"circle-stroke-width": solid ? 0.6 : 2,
+				"circle-stroke-color": invertColour(border),
+			},
+		},
+	];
 }
 
 /** The maps a shift-drag box picked (BoxSelect): the gem glow in blue (as the other rings: the game's glows). */

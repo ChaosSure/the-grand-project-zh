@@ -32,7 +32,8 @@ export const LAYER_ORDER = [
 	"hits",
 	"hover-maps", // hover peek: the hovered map's neighbours ringed
 	"hover-ring", // hover peek: the hovered map's glow
-	"box-picked", // the maps a shift-drag box picked
+	"box-picked-maps", // the picked maps drawn again, filled or in inverted colours (user: clearer in every style)
+	"box-picked", // the maps a shift-drag box picked: their ring
 	"route-nodes",
 	"route-here", // the map you are on, on a route tracked
 	"fog-picture", // the timelapse's fog: over the map's own layers, so it hides what isn't revealed yet

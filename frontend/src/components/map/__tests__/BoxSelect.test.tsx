@@ -46,7 +46,7 @@ describe("BoxSelect", () => {
 		mouse(window, "mouseup", 560, 470);
 		expect(screen.queryByTestId("box-select")).toBeNull();
 		await waitFor(() => expect(useAppStore.getState().boxPicked).toHaveLength(3));
-		expect(screen.getByRole("toolbar", { name: "Maps picked" })).toHaveTextContent("3 maps picked");
+		expect(screen.getByRole("toolbar", { name: "Maps picked" })).toHaveTextContent("Picked: 3 maps"); // (the game's look: user)
 		expect(screen.getByRole("button", { name: "Bookmark all" })).toBeInTheDocument();
 		await waitFor(() => expect(features(fm, "box-picked")).toHaveLength(3));
 	});
