@@ -3,6 +3,10 @@ import {
 	clockDeg,
 	clockNotches,
 	curveBottom,
+	drumDelta,
+	drumLook,
+	drumStops,
+	panProgress,
 	TOUR_H,
 	TOUR_NOTCHES_MAX,
 	TOUR_SECS_MAX,
@@ -69,6 +73,45 @@ describe("TourLook", () => {
 			expect(right[i].x).toBeGreaterThan(right[i - 1].x);
 		}
 		expect(tourDrum(1)).toEqual([]);
+	});
+
+	it("the drum's look between places: the middle's, a side one's, and halfway between them", () => {
+		const mid = drumLook(0);
+		const one = tourDrum(9).find((d) => d.k === 1);
+		expect(mid).toMatchObject({ x: 0, opacity: 1, turn: 0 });
+		expect(mid.size).toBeCloseTo(tourSelector().pic, 6);
+		expect(drumLook(1)).toMatchObject({ x: one?.x, size: one?.size, opacity: one?.opacity, turn: one?.turn });
+		const half = drumLook(0.5);
+		expect(half.x).toBeCloseTo((one?.x ?? 0) / 2, 6);
+		expect(half.size).toBeCloseTo((mid.size + (one?.size ?? 0)) / 2, 6);
+		expect(drumLook(-0.5).x).toBeCloseTo(-half.x, 6); // left: mirrored
+		expect(drumLook(4).opacity).toBe(0); // past the side places: gone
+	});
+
+	it("the stops on the drum: steady places while it turns, none past the group's sides", () => {
+		const rest = drumStops(2, 9);
+		expect(rest.map((d) => d.k)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
+		expect(rest.map((d) => d.i)).toEqual([8, 0, 1, 2, 3, 4, 5]); // round the ends
+		const turning = drumStops(2.5, 9);
+		expect(turning.map((d) => d.j)).toEqual([-1, 0, 1, 2, 3, 4, 5, 6]); // one fading in, one out
+		expect(turning[0].opacity).toBeLessThan(0.1); // (fading out past the far place)
+		expect(turning[turning.length - 1].opacity).toBeLessThan(0.1);
+		expect(drumStops(0, 1).map((d) => d.k)).toEqual([0]); // one stop: just it
+		expect(drumStops(0.5, 3).every((d) => d.opacity >= 0)).toBe(true);
+	});
+
+	it("the drum turns the shorter way round", () => {
+		expect(drumDelta(2, 3, 9)).toBe(1);
+		expect(drumDelta(8, 0, 9)).toBe(1); // past the end: on, not back 8
+		expect(drumDelta(0, 8, 9)).toBe(-1);
+		expect(drumDelta(2.4, 3, 9)).toBeCloseTo(0.6, 6); // from part-way
+		expect(drumDelta(9, 2, 9)).toBe(2); // (from an unwrapped place)
+	});
+
+	it("how far the pan has come, 0..1", () => {
+		expect(panProgress([0, 0], [5, 0], [10, 0])).toBe(0.5);
+		expect(panProgress([0, 0], [-3, 0], [10, 0])).toBe(0);
+		expect(panProgress([4, 4], [4, 4], [4, 4])).toBe(1); // nowhere to go
 	});
 
 	it("the gold arrows where their art was before its margins were cut, 0.6 of the end in", () => {

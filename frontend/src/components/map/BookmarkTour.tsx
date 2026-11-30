@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import arrowBack from "@/assets/poe/goldscrollarrowleft.png";
 import arrowNext from "@/assets/poe/goldscrollarrowright.png";
 import sideFrame from "@/assets/poe/skillunselected.png";
@@ -11,14 +11,23 @@ import type { Bookmark } from "@/domain/bookmarks/Bookmarks";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
+import { mapAlive } from "@/hooks/map/UseMapLibre";
+import { MapViewContext } from "@/hooks/map/UseMapView";
+import type { Point } from "@/logic/Geo";
 import {
 	type Box,
 	clockDeg,
 	clockNotches,
+	drumDelta,
+	drumStops,
+	panProgress,
 	TOUR_H,
+	TOUR_PAN_WAIT_MS,
+	TOUR_SNAP_AT,
+	TOUR_SNAP_MS,
+	TOUR_TURN_MS,
 	tourArrows,
 	tourClip,
-	tourDrum,
 	tourSecs,
 	tourSelector,
 	tourTotal,
@@ -269,14 +278,120 @@ function TourClock({ at, n, size = 50 }: { at: number; n: number; size?: number 
 	);
 }
 
-/** The keystone header (trimmed along its own curve), the gold arrows and the drum of stops: the selected one in the
+/**
+ * Where the drum stands (the shown stop's index, fractional while it turns, not wrapped round). User: the pictures turn
+ * smoothly from one place to the next with the camera, the stop snapping into the frame's notches when the map has
+ * finished its pan there. So a new stop (the arrows, ← →, a side stop, Play) starts the drum turning the shorter way
+ * round, keeping pace with the camera's way there (TOUR_SNAP_AT of it), the rest snapping in when the pan ends;
+ * with no pan to follow, it turns by itself.
+ */
+function useDrumPos(at: number, n: number, stop: Bookmark | undefined): number {
+	const map = useAppStore((s) => s.map);
+	const view = useContext(MapViewContext); // (none outside the map: the drum steps)
+	const [pos, setPos] = useState(at);
+	const now = useRef(at);
+	const flight = useRef<{ from: number; to: number; start: Point; end: Point; moved: boolean } | null>(null);
+	const frame = useRef(0);
+	const put = (p: number) => {
+		now.current = p;
+		setPos(p);
+	};
+	const turn = (to: number, ms: number) => {
+		cancelAnimationFrame(frame.current);
+		const [from, t0] = [now.current, performance.now()];
+		// (timed by performance.now, not the frame's own time: a frame's time can be from before the turn began, which
+		// sent the drum the wrong way: self review)
+		const step = () => {
+			const u = Math.min(1, Math.max(0, (performance.now() - t0) / ms));
+			put(from + (to - from) * (1 - (1 - u) ** 3)); // (easing out: it settles)
+			if (u < 1) frame.current = requestAnimationFrame(step);
+		};
+		frame.current = requestAnimationFrame(step);
+	};
+	const turnRef = useRef(turn);
+	turnRef.current = turn;
+
+	// a new stop: from where the drum stands to it, the shorter way round, following the camera's pan to it
+	const stopX = stop?.x;
+	const stopY = stop?.y;
+	useEffect(() => {
+		if (!n || stopX === undefined || stopY === undefined) return;
+		const from = now.current;
+		const to = from + drumDelta(from, at, n);
+		if (Math.abs(to - from) < 1e-6) return;
+		cancelAnimationFrame(frame.current);
+		if (!map || !view || !mapAlive(map)) {
+			now.current = to;
+			setPos(to);
+			return;
+		}
+		const c = map.getCenter();
+		const f = { from, to, start: view.geo.toAtlas(c.lng, c.lat), end: [stopX, stopY] as Point, moved: false };
+		flight.current = f;
+		// no pan comes (the camera there already): it turns by itself
+		const wait = setTimeout(() => {
+			if (flight.current === f && !f.moved) {
+				flight.current = null;
+				turnRef.current(to, TOUR_TURN_MS);
+			}
+		}, TOUR_PAN_WAIT_MS);
+		return () => clearTimeout(wait);
+	}, [at, n, stopX, stopY, map, view]);
+
+	useEffect(() => {
+		if (!map || !view) return;
+		const progress = (f: NonNullable<typeof flight.current>) => {
+			const c = map.getCenter();
+			return panProgress(f.start, view.geo.toAtlas(c.lng, c.lat), f.end);
+		};
+		const onMove = () => {
+			const f = flight.current;
+			if (!f) return;
+			const t = progress(f);
+			if (t > 0) f.moved = true;
+			// (scaled, not capped: capped, it stood still while the camera eased in its last few per cent: self review)
+			now.current = f.from + (f.to - f.from) * t * TOUR_SNAP_AT;
+			setPos(now.current);
+		};
+		// the pan over: the stop snaps into the frame. Not there yet (a flight stopped for the next one, a drag): the
+		// rest turns by itself unless the camera moves on
+		let check: ReturnType<typeof setTimeout> | undefined;
+		const onEnd = () => {
+			const f = flight.current;
+			if (!f) return;
+			clearTimeout(check);
+			if (progress(f) >= 0.98) {
+				flight.current = null;
+				turnRef.current(f.to, TOUR_SNAP_MS);
+				return;
+			}
+			check = setTimeout(() => {
+				if (flight.current === f && !map.isMoving()) {
+					flight.current = null;
+					turnRef.current(f.to, TOUR_TURN_MS);
+				}
+			}, TOUR_PAN_WAIT_MS / 2);
+		};
+		map.on("move", onMove);
+		map.on("moveend", onEnd);
+		return () => {
+			clearTimeout(check);
+			map.off("move", onMove);
+			map.off("moveend", onEnd);
+		};
+	}, [map, view]);
+	useEffect(() => () => cancelAnimationFrame(frame.current), []);
+	return pos;
+}
+
+/** The keystone header (trimmed along its own curve), the gold arrows and the drum of stops: the shown one under the
  * mirrored frame between the selection bars (on the rims' thin lines, the chevrons in the frame's notches), the others
- * turning away and fading, each clickable. */
+ * turning away and fading, each clickable; the drum turns with the camera (useDrumPos). */
 function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: (i: number) => void }) {
 	const n = stops.length;
+	const pos = useDrumPos(at, n, stops[at]);
 	const s = tourSelector();
 	const arrows = tourArrows();
-	const stopAt = (k: number) => (((at + k) % n) + n) % n;
 	const box = (b: Box) => ({ left: b.left, right: b.right, top: b.top, width: b.width, height: b.height });
 	return (
 		<div className="poe-tour-header w-full" style={{ ["--tour-h" as string]: `${TOUR_H}px`, clipPath: tourClip() }}>
@@ -290,15 +405,18 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 			>
 				<img src={arrowBack} alt="" />
 			</button>
-			{tourDrum(n).map((d) => {
-				const i = stopAt(d.k);
+			{drumStops(pos, n).map((d) => {
+				const shown = Math.abs(d.k) < 0.5; // (under the frame: its own frame fades, and it isn't one to go to)
 				return (
 					<button
-						key={d.k}
+						key={d.j}
 						type="button"
-						aria-label={`Go to ${stops[i].name}`}
-						title={stops[i].name}
-						onClick={() => onGo(i)}
+						data-k={d.k.toFixed(2)}
+						aria-label={shown ? undefined : `Go to ${stops[d.i].name}`}
+						aria-hidden={shown || undefined}
+						tabIndex={shown ? -1 : undefined}
+						title={stops[d.i].name}
+						onClick={() => !shown && onGo(d.i)}
 						className="absolute"
 						style={{
 							left: `calc(50% + ${d.x}px)`,
@@ -306,37 +424,38 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 							width: d.size,
 							height: d.size,
 							opacity: d.opacity,
+							zIndex: 3 - Math.round(Math.abs(d.k)),
 							transform: `translate(-50%, -50%) perspective(320px) rotateY(${d.turn}deg)`,
 						}}
 					>
-						<StopPicture stop={stops[i]} />
+						<StopPicture stop={stops[d.i]} />
 						<img
 							src={sideFrame}
 							alt=""
 							// (max-w-none: the base style caps a picture at its box's width, which squeezed the frame
 							// round the picture to 100% and let the picture show at its right: self review)
 							className="pointer-events-none absolute max-w-none"
-							style={{ inset: "-9%", width: "118%", height: "118%" }}
+							style={{
+								inset: "-9%",
+								width: "118%",
+								height: "118%",
+								// (gone while it is under the selected frame: its edge showed inside it as a gold line)
+								opacity: Math.min(1, Math.max(0, (Math.abs(d.k) - 0.75) / 0.25)),
+							}}
 						/>
 					</button>
 				);
 			})}
-			<span
-				className="absolute"
-				style={{ left: "50%", top: s.cy, width: s.pic, height: s.pic, transform: "translate(-50%, -50%)" }}
-			>
-				<StopPicture stop={stops[at]} />
-			</span>
 			<img
 				src={selFrame}
 				alt=""
-				className="pointer-events-none absolute"
+				className="pointer-events-none absolute z-[4]"
 				style={{ left: `calc(50% - ${s.frame / 2}px)`, top: s.frameTop, width: s.frame, height: s.frame }}
 			/>
 			<img
 				src={bars}
 				alt=""
-				className="pointer-events-none absolute z-[4]"
+				className="pointer-events-none absolute z-[5]"
 				style={{ left: `calc(50% + ${s.barsLeft}px)`, top: s.barsTop, width: s.barsW, height: s.barsH }}
 			/>
 			<button

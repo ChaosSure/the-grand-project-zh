@@ -4,7 +4,9 @@ import { BookmarkTour } from "@/components/map/BookmarkTour";
 import type { Bookmarks } from "@/domain/bookmarks/Bookmarks";
 import { TOUR_SECS } from "@/logic/TourLook";
 import { useAppStore } from "@/store/AppStore";
+import { fakeMap } from "@/test/FakeMap";
 import { nodeInfo } from "@/test/Fixtures";
+import { geo, renderOnMap } from "@/test/RenderOnMap";
 import { renderWithApp, resetStore } from "@/test/RenderWithApp";
 
 const mark = (id: number, name: string, x: number) => ({
@@ -134,6 +136,22 @@ describe("BookmarkTour", () => {
 		// typing in it doesn't step the tour
 		fireEvent.keyDown(box, { key: "ArrowRight" });
 		expect(useAppStore.getState().tour?.at).toBe(0);
+	});
+
+	it("the drum turns with the camera's pan, the stop snapping into the frame when it ends (user)", async () => {
+		const fm = fakeMap();
+		fm.map.jumpTo({ center: geo.toLngLat(10, 0) }); // the camera at the first stop
+		const { user } = renderOnMap(<BookmarkTour />, app, fm);
+		act(() => useAppStore.setState({ map: fm.map as never }));
+		start();
+		await screen.findByRole("toolbar", { name: "Bookmark tour" });
+		const second = () => document.querySelector<HTMLElement>('[data-k][title="second"]');
+		expect(second()?.dataset.k).toBe("1.00"); // beside the middle
+		await user.click(screen.getByRole("button", { name: "Next" })); // (the arrows turn it the same way)
+		act(() => fm.map.jumpTo({ center: geo.toLngLat(15, 0) })); // the camera halfway there
+		expect(second()?.dataset.k).toBe("0.55"); // the drum keeping pace (0.9 of the way: the rest snaps in)
+		act(() => fm.map.jumpTo({ center: geo.toLngLat(20, 0) })); // there: the pan over
+		await waitFor(() => expect(second()?.dataset.k).toBe("0.00")); // snapped into the frame
 	});
 
 	it("a group with no bookmark left: the tour ends", async () => {

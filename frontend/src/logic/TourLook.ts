@@ -12,6 +12,14 @@ export const TOUR_SECS_MIN = 1;
 export const TOUR_SECS_MAX = 60;
 /** A notch per stop round the clock while there are this many stops or fewer (above, they would run together). */
 export const TOUR_NOTCHES_MAX = 24;
+/** The drum keeps pace with the camera's pan to the next stop over this part of its turn; the rest snaps the stop into
+ * the frame's notches when the pan ends (user: "snapping the indent when that map has finished its pan"), over TOUR_SNAP_MS. */
+export const TOUR_SNAP_AT = 0.9;
+export const TOUR_SNAP_MS = 160;
+/** ms: how long the drum waits for a pan to follow; with none (the camera there already, or stopped on its way), it
+ * turns by itself over TOUR_TURN_MS. */
+export const TOUR_PAN_WAIT_MS = 600;
+export const TOUR_TURN_MS = 450;
 
 /**
  * The header end's outer curve, traced row by row on the 4k picture (art px of its 103 x 118 left end, from where it
@@ -96,28 +104,85 @@ export function tourSides(n: number): [number, number] {
 	return [Math.min(3, Math.floor(rest / 2)), Math.min(3, Math.ceil(rest / 2))];
 }
 
-/** A stop beside the selected one on the drum: `k` stops away (− left), its middle's offset from the drum's middle,
- * its size, how far it shows and its turn away (the turning drum: user's pick). */
-export type DrumStop = { k: number; x: number; size: number; opacity: number; turn: number };
+/** A look on the drum: its middle's offset from the drum's middle, its size, how far it shows and its turn away. */
+export type DrumLook = { x: number; size: number; opacity: number; turn: number };
+/** A stop's look on the drum, `k` places from the middle (− left). */
+export type DrumStop = DrumLook & { k: number };
 
-/** The side stops for `n` stops, nearest first on each side, turned and fading the further they are. */
-export function tourDrum(n: number, h: number = TOUR_H): DrumStop[] {
+/** The drum's places right of the middle, the middle first: the selected stop's (under the frame), the three side
+ * ones (smaller, turned away and fading the further out: the turning drum, user's pick), and one past them where a
+ * stop fades in or out as the drum turns. */
+function drumPlaces(h: number): DrumLook[] {
 	const { a, frame, pic } = tourSelector(h);
-	const looks = [
+	const out: DrumLook[] = [{ x: 0, size: pic, opacity: 1, turn: 0 }];
+	let x = frame / 2 + 8 * a;
+	for (const [f, turn, opacity] of [
 		[0.74, 22, 0.85],
 		[0.56, 42, 0.55],
 		[0.42, 58, 0.32],
-	];
+		[0.32, 68, 0],
+	]) {
+		const size = pic * f;
+		out.push({ x: x + size / 2, size, opacity, turn: -turn });
+		x += size + 7 * a;
+	}
+	return out;
+}
+
+/** The look `k` places from the middle (− left); fractional while the drum turns, between its two places' looks
+ * (user: the pictures turn smoothly from one place to the next, not snap). */
+export function drumLook(k: number, h: number = TOUR_H): DrumLook {
+	const places = drumPlaces(h);
+	const d = Math.min(Math.abs(k), places.length - 1);
+	const [lo, hi, t] = [places[Math.floor(d)], places[Math.ceil(d)], d - Math.floor(d)];
+	const mix = (p: keyof DrumLook) => lo[p] + (hi[p] - lo[p]) * t;
+	const side = k < 0 ? -1 : 1;
+	return { x: side * mix("x"), size: mix("size"), opacity: mix("opacity"), turn: side * mix("turn") };
+}
+
+/** The side stops at rest for `n` stops (none twice), nearest first on each side. */
+export function tourDrum(n: number, h: number = TOUR_H): DrumStop[] {
 	const [left, right] = tourSides(n);
 	const out: DrumStop[] = [];
-	let x = frame / 2 + 8 * a;
-	looks.forEach(([f, turn, opacity], i) => {
-		const size = pic * f;
-		if (i < left) out.push({ k: -(i + 1), x: -(x + size / 2), size, opacity, turn });
-		if (i < right) out.push({ k: i + 1, x: x + size / 2, size, opacity, turn: -turn });
-		x += size + 7 * a;
-	});
+	for (let k = 1; k <= 3; k++) {
+		if (k <= left) out.push({ k: -k, ...drumLook(-k, h) });
+		if (k <= right) out.push({ k, ...drumLook(k, h) });
+	}
 	return out;
+}
+
+/**
+ * The stops on the drum with it at `pos` (the shown stop's index, fractional while it turns, not wrapped round): each
+ * with its place `j` along the drum (unwrapped, so a steady key while the drum turns), its stop `i` and `k` places
+ * from the middle; a stop past the group's own sides (tourSides) fades out over the place beyond them.
+ */
+export function drumStops(pos: number, n: number, h: number = TOUR_H): (DrumStop & { j: number; i: number })[] {
+	if (!n) return [];
+	const [left, right] = tourSides(n);
+	const out: (DrumStop & { j: number; i: number })[] = [];
+	for (let j = Math.floor(pos) - left - 1; j <= Math.ceil(pos) + right + 1; j++) {
+		const k = j - pos;
+		const room = k < 0 ? left + 1 + k : right + 1 - k; // 1 (or more) within the sides, 0 one place past them
+		if (room <= 1e-9) continue;
+		const look = drumLook(k, h);
+		out.push({ ...look, opacity: look.opacity * Math.min(1, room), k, j, i: ((j % n) + n) % n });
+	}
+	return out;
+}
+
+/** The way round the drum from `from` (fractional, not wrapped round) to stop `to` of `n`: the shorter one. */
+export function drumDelta(from: number, to: number, n: number): number {
+	if (!n) return 0;
+	const d = (((to - from) % n) + n) % n;
+	return d > n / 2 ? d - n : d;
+}
+
+/** How far the camera has come from `start` towards `end` (atlas units, so even across the map), 0..1; with nowhere
+ * to go, 1. */
+export function panProgress(start: [number, number], at: [number, number], end: [number, number]): number {
+	const total = Math.hypot(end[0] - start[0], end[1] - start[1]);
+	if (total < 1e-6) return 1;
+	return Math.min(1, Math.max(0, 1 - Math.hypot(end[0] - at[0], end[1] - at[1]) / total));
 }
 
 /** A box in px: left / top from the header's left and top, or right from its right. */
