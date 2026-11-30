@@ -5,12 +5,14 @@ import {
 	curveBottom,
 	drumDelta,
 	drumLook,
+	drumSelected,
 	drumStops,
 	panProgress,
 	TOUR_H,
 	TOUR_NOTCHES_MAX,
 	TOUR_SECS_MAX,
 	TOUR_SECS_MIN,
+	TOUR_SEL_FADE,
 	tourArrows,
 	tourClip,
 	tourDrum,
@@ -98,6 +100,13 @@ describe("TourLook", () => {
 		expect(turning[turning.length - 1].opacity).toBeLessThan(0.1);
 		expect(drumStops(0, 1).map((d) => d.k)).toEqual([0]); // one stop: just it
 		expect(drumStops(0.5, 3).every((d) => d.opacity >= 0)).toBe(true);
+	});
+
+	it("a stop's frame turns into the selected one only in the middle (user: with the snap)", () => {
+		expect(drumSelected(0)).toBe(1);
+		expect(drumSelected(TOUR_SEL_FADE / 2)).toBeCloseTo(0.5, 6);
+		expect(drumSelected(-TOUR_SEL_FADE)).toBe(0);
+		expect(drumSelected(0.5)).toBe(0);
 	});
 
 	it("the drum turns the shorter way round", () => {

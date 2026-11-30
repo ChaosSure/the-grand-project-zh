@@ -19,10 +19,13 @@ import {
 	clockDeg,
 	clockNotches,
 	drumDelta,
+	drumSelected,
 	drumStops,
 	panProgress,
 	TOUR_H,
 	TOUR_PAN_WAIT_MS,
+	TOUR_SEL_FRAME,
+	TOUR_SIDE_FRAME,
 	TOUR_SNAP_AT,
 	TOUR_SNAP_MS,
 	TOUR_TURN_MS,
@@ -384,9 +387,10 @@ function useDrumPos(at: number, n: number, stop: Bookmark | undefined): number {
 	return pos;
 }
 
-/** The keystone header (trimmed along its own curve), the gold arrows and the drum of stops: the shown one under the
- * mirrored frame between the selection bars (on the rims' thin lines, the chevrons in the frame's notches), the others
- * turning away and fading, each clickable; the drum turns with the camera (useDrumPos). */
+/** The keystone header (trimmed along its own curve), the gold arrows and the drum of stops, each in its frame: the
+ * shown one in the selected frame (the mirrored one, its notches under the selection bars' chevrons; the bars stay in
+ * the middle, on the rims' thin lines), the others in the plain frame turning away and fading, each clickable; the
+ * drum turns with the camera (useDrumPos). */
 function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: (i: number) => void }) {
 	const n = stops.length;
 	const pos = useDrumPos(at, n, stops[at]);
@@ -406,7 +410,7 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 				<img src={arrowBack} alt="" />
 			</button>
 			{drumStops(pos, n).map((d) => {
-				const shown = Math.abs(d.k) < 0.5; // (under the frame: its own frame fades, and it isn't one to go to)
+				const shown = Math.abs(d.k) < 0.5; // (in the middle: not one to go to)
 				return (
 					<button
 						key={d.j}
@@ -429,29 +433,33 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 						}}
 					>
 						<StopPicture stop={stops[d.i]} />
-						<img
-							src={sideFrame}
-							alt=""
-							// (max-w-none: the base style caps a picture at its box's width, which squeezed the frame
-							// round the picture to 100% and let the picture show at its right: self review)
-							className="pointer-events-none absolute max-w-none"
-							style={{
-								inset: "-9%",
-								width: "118%",
-								height: "118%",
-								// (gone while it is under the selected frame: its edge showed inside it as a gold line)
-								opacity: Math.min(1, Math.max(0, (Math.abs(d.k) - 0.75) / 0.25)),
-							}}
-						/>
+						{/* its frame moves with it: the plain one, and in the middle the selected one with its notches and
+						    gold (user: the frame and picture move, the indent and colour coming once it is in the middle) */}
+						{(
+							[
+								[sideFrame, "side", TOUR_SIDE_FRAME, 1 - drumSelected(d.k)],
+								[selFrame, "selected", TOUR_SEL_FRAME, drumSelected(d.k)],
+							] as const
+						).map(([src, kind, scale, opacity]) => (
+							<img
+								key={kind}
+								src={src}
+								alt=""
+								data-frame={kind}
+								// (max-w-none: the base style caps a picture at its box's width, which squeezed the
+								// frame round the picture to 100% and let the picture show at its right: self review)
+								className="pointer-events-none absolute max-w-none"
+								style={{
+									inset: `${(-(scale - 1) / 2) * 100}%`,
+									width: `${scale * 100}%`,
+									height: `${scale * 100}%`,
+									opacity,
+								}}
+							/>
+						))}
 					</button>
 				);
 			})}
-			<img
-				src={selFrame}
-				alt=""
-				className="pointer-events-none absolute z-[4]"
-				style={{ left: `calc(50% - ${s.frame / 2}px)`, top: s.frameTop, width: s.frame, height: s.frame }}
-			/>
 			<img
 				src={bars}
 				alt=""

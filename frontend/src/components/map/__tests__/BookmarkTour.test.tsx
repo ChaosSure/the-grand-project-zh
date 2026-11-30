@@ -147,11 +147,20 @@ describe("BookmarkTour", () => {
 		await screen.findByRole("toolbar", { name: "Bookmark tour" });
 		const second = () => document.querySelector<HTMLElement>('[data-k][title="second"]');
 		expect(second()?.dataset.k).toBe("1.00"); // beside the middle
+		// each stop in its own frame: the plain one beside the middle, the selected one (notches, gold) in it
+		const frame = (el: Element | null | undefined, kind: string) =>
+			(el?.querySelector(`[data-frame="${kind}"]`) as HTMLElement | null)?.style.opacity;
+		const first = () => document.querySelector<HTMLElement>('[data-k][title="first"]');
+		expect([frame(first(), "selected"), frame(first(), "side")]).toEqual(["1", "0"]);
+		expect([frame(second(), "selected"), frame(second(), "side")]).toEqual(["0", "1"]);
 		await user.click(screen.getByRole("button", { name: "Next" })); // (the arrows turn it the same way)
 		act(() => fm.map.jumpTo({ center: geo.toLngLat(15, 0) })); // the camera halfway there
 		expect(second()?.dataset.k).toBe("0.55"); // the drum keeping pace (0.9 of the way: the rest snaps in)
 		act(() => fm.map.jumpTo({ center: geo.toLngLat(20, 0) })); // there: the pan over
-		await waitFor(() => expect(second()?.dataset.k).toBe("0.00")); // snapped into the frame
+		// snapped into the middle, the frame that came with it now the selected one
+		await waitFor(() => expect(frame(second(), "selected")).toBe("1"));
+		expect(second()?.dataset.k).toBe("0.00");
+		expect(frame(first(), "side")).toBe("1"); // and the one that left: plain again
 	});
 
 	it("a group with no bookmark left: the tour ends", async () => {

@@ -12,10 +12,17 @@ export const TOUR_SECS_MIN = 1;
 export const TOUR_SECS_MAX = 60;
 /** A notch per stop round the clock while there are this many stops or fewer (above, they would run together). */
 export const TOUR_NOTCHES_MAX = 24;
+/** The frames round a stop's picture, as a part of its size: the selected one (141 px round its 123 px opening) and
+ * the plain one (the side stops' frame, as the mock-ups had it). */
+export const TOUR_SEL_FRAME = 141 / 123;
+export const TOUR_SIDE_FRAME = 1.18;
 /** The drum keeps pace with the camera's pan to the next stop over this part of its turn; the rest snaps the stop into
  * the frame's notches when the pan ends (user: "snapping the indent when that map has finished its pan"), over TOUR_SNAP_MS. */
 export const TOUR_SNAP_AT = 0.9;
 export const TOUR_SNAP_MS = 160;
+/** Places from the middle within which a stop's frame turns into the selected one: the part the snap turns, so the
+ * notches and gold come in only with it (user; 0.12 let some in while the camera was still easing in: self review). */
+export const TOUR_SEL_FADE = 1 - TOUR_SNAP_AT;
 /** ms: how long the drum waits for a pan to follow; with none (the camera there already, or stopped on its way), it
  * turns by itself over TOUR_TURN_MS. */
 export const TOUR_PAN_WAIT_MS = 600;
@@ -168,6 +175,13 @@ export function drumStops(pos: number, n: number, h: number = TOUR_H): (DrumStop
 		out.push({ ...look, opacity: look.opacity * Math.min(1, room), k, j, i: ((j % n) + n) % n });
 	}
 	return out;
+}
+
+/** How much a stop `k` places from the middle has the selected frame (its notches and gold) instead of the plain one:
+ * all of it in the middle, none from TOUR_SEL_FADE out (user: the indent and colour come once it is in the middle, so
+ * with the snap into it). */
+export function drumSelected(k: number): number {
+	return Math.max(0, 1 - Math.abs(k) / TOUR_SEL_FADE);
 }
 
 /** The way round the drum from `from` (fractional, not wrapped round) to stop `to` of `n`: the shorter one. */
