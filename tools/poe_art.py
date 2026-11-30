@@ -1,6 +1,7 @@
 """The page's pictures made from Path of Exile 2's own interface art (frontend/src/assets/poe, © Grinding Gear Games).
 
-    python -m tools.poe_art --ui "<the game's UI folder>" [--out frontend/src/assets/poe] [tabs bar frame grain close]
+    python -m tools.poe_art --ui "<the game's UI folder>" [--out frontend/src/assets/poe] [tabs bar frame grain close
+        tooltip]
     python -m tools.poe_art --trim <picture.png> [...] [--out ...]
 
 The game's pictures carry empty space at their right and bottom; every one used is cut to its art first (--trim
@@ -18,6 +19,10 @@ does that for single pictures, the plain copies). These are made from several:
   its rim's twelve spikes, right, top and left (user: less spiky). Where the others were, the top half takes the red
   out to the rim (user: the rim's dark edge bled inwards there) and the bottom half the red fading into the rim's
   dark inner edge, as the button's own shading has it (user: the bottom shouldn't change).
+- tooltip: the map's tooltip and selected box (user's design, from the game's item tooltips): the item headers by
+  rarity (two-line normal, magic, rare, unique; the runic one for a map with an Expedition; the one-line white one),
+  their separators, the abyss symbol, and the map rings (hovered, selected, Find's results): copied as they are, cut to
+  their art, each from its 4k copy where that is bigger.
 """
 
 from __future__ import annotations
@@ -235,11 +240,45 @@ def three_spikes(im: Image.Image) -> Image.Image:
     return Image.fromarray(np.clip(small, 0, 255).astype(np.uint8), "RGBA")
 
 
+TOOLTIP_ART = [  # (folder under the UI folder, picture names)
+    ("ingame", [f"{h}{p}" for h in ("itemsheaderdoublenormal", "itemsheaderdoublemagic", "itemsheaderrare",
+                                    "itemsheaderunique", "runicitemsheaderrare", "itemsheaderwhite")
+                for p in ("left", "middle", "right")]),
+    ("ingame", [f"itemsseparator{r}" for r in ("white", "magic", "rare", "unique")] + ["veileditemsymbol"]),
+    ("ingame", ["atlasfavouredmapglow"]),
+    ("ingame/gemcuttingnew", ["gembgroundglow", "gembgroundglowsearch"]),
+]  # fmt: skip
+
+
+def bigger_copy(folder: Path, name: str) -> Path:
+    """A game picture, or its copy in the 4k folder beside it when that one is bigger (some 4k copies are the same
+    size, a few smaller)."""
+    plain, big = folder / f"{name}.png", folder / "4k" / f"{name}.png"
+    if not big.exists():
+        return plain
+    if not plain.exists():
+        return big
+    return big if Image.open(big).size[0] > Image.open(plain).size[0] else plain
+
+
+def make_tooltip(ui: Path, out: Path) -> None:
+    for folder, names in TOOLTIP_ART:
+        for name in names:
+            trimmed(Image.open(bigger_copy(ui / folder, name))).save(out / f"{name}.png")
+
+
 def make_close(ui: Path, out: Path) -> None:
     three_spikes(Image.open(ui / "common" / "4k" / "buttonclosenormal.png")).save(out / "buttonclosethree.png")
 
 
-MAKERS = {"tabs": make_tabs, "bar": make_bar, "frame": make_frame, "grain": make_grain, "close": make_close}
+MAKERS = {
+    "tabs": make_tabs,
+    "bar": make_bar,
+    "frame": make_frame,
+    "grain": make_grain,
+    "close": make_close,
+    "tooltip": make_tooltip,
+}
 
 
 def main() -> int:
@@ -258,7 +297,7 @@ def main() -> int:
     if a.trim and not a.what:
         return 0
     if a.ui is None:
-        ap.error("--ui is needed to make tabs, bar, frame, grain or close")
+        ap.error(f"--ui is needed to make {', '.join(MAKERS)}")
     for name in a.what or MAKERS:
         MAKERS[name](a.ui, a.out)
         print("made", name)

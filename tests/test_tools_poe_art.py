@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from tools.poe_art import _shifted, line_up, stash_tab, three_spikes, trimmed
+from tools.poe_art import _shifted, bigger_copy, line_up, stash_tab, three_spikes, trimmed
 
 
 def piece(width: int, strip: tuple[int, int]) -> np.ndarray:
@@ -85,3 +85,14 @@ def test_the_close_button_keeps_three_spikes_right_top_and_left():
     for d in (210, 240, 270, 300):
         assert at(d)[2] > 60 and at(d).sum() > 100, d  # gone, bottom half: no dark spike, the red fading outwards
         assert at(d)[2] < 200, d
+
+
+def test_a_picture_s_4k_copy_is_taken_only_when_bigger(tmp_path):
+    (tmp_path / "4k").mkdir()
+    for name, plain, big in (("a", 64, 80), ("b", 96, 80), ("c", 32, None)):
+        Image.new("RGBA", (plain, plain)).save(tmp_path / f"{name}.png")
+        if big:
+            Image.new("RGBA", (big, big)).save(tmp_path / "4k" / f"{name}.png")
+    assert bigger_copy(tmp_path, "a") == tmp_path / "4k" / "a.png"
+    assert bigger_copy(tmp_path, "b") == tmp_path / "b.png"  # (its 4k copy is smaller)
+    assert bigger_copy(tmp_path, "c") == tmp_path / "c.png"
