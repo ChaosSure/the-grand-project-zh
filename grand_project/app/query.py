@@ -166,6 +166,14 @@ class QueryMixin:
             ]
             if by_you and n.get("origin") == "by you":
                 lines.pop()  # (not "confirmed by several screenshots": none found it)
+            # the selected box's details (user's design): how many screenshots show it, the version of the last
+            # whole-atlas re-check, its state (from later versions); why it is a map: "reason", below
+            out["seen"] = None if n.get("origin") == "by you" else [n.get("seen", 0), n.get("could", 0)]
+            out["detected"] = (getattr(self.atlas, "last_check", None) or {}).get("version")
+            if n.get("state"):
+                out["state"] = n["state"]
+            if i in D.get("potential", {}):
+                out["biome"] = D["potential"][i][0]
             out["removed"] = n["status"] == "removed"
             out["added"] = n.get("origin") == "by you"
             if n.get("abyss"):
@@ -188,6 +196,7 @@ class QueryMixin:
                     if k == marks[0]
                     else [f"{self.landmark_name(k)} here"]
                 )
+            out["reason"] = lines[2:]  # (after "found in ..." and its paths: why it is a map, its landmark's lines)
             if marks:
                 out["landmark"] = marks[0]
                 # what's needed to change that landmark from its map: a click on a landmark selects its map, whose
@@ -708,16 +717,30 @@ class QueryMixin:
         """Return the map graph the page finds routes on: the maps shown and the paths between them.
 
         Returns:
-            {"nodes": [{"id", "x", "y", "icons", "status"}], "edges": [{"a", "b", "line"?}]}.
+            {"nodes": [{"id", "x", "y", "icons", "status", "count" (its icons, each one), "landmark"? {"kind",
+            "name"}}], "edges": [{"a", "b", "line"?}]}. (count and landmark: the map's tooltip, its rarity and kind.)
         """
         fl = self._flags()
         N = self.V["nodes"]
         ok = [self.node_shown(n, fl) for n in N]
-        nodes = [
-            {"id": i, "x": n["x"], "y": n["y"], "icons": sorted(set(n.get("icons") or [])), "status": n["status"]}
-            for i, n in enumerate(N)
-            if ok[i]
-        ]
+        marks: dict[int, int] = {}
+        for k, v in sorted(self.D.get("landmark_node", {}).items(), reverse=True):  # (the first one of a map kept)
+            marks[v] = k
+        nodes = []
+        for i, n in enumerate(N):
+            if not ok[i]:
+                continue
+            node = {
+                "id": i,
+                "x": n["x"],
+                "y": n["y"],
+                "icons": sorted(set(n.get("icons") or [])),
+                "status": n["status"],
+            }
+            node["count"] = len(n.get("icons") or [])
+            if i in marks:
+                node["landmark"] = {"kind": self.V["landmarks"][marks[i]]["kind"], "name": self.landmark_name(marks[i])}
+            nodes.append(node)
         edges = []
         for p in self.V["paths"]:
             if self.path_shown(p, ok, fl):

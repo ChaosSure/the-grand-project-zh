@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { Geo } from "@/logic/Geo";
-import { iconMinZoom, iconPx, iconRooms, iconSize, nodeRadius, ringRadius, worldSize, zoomAt } from "@/logic/map/Sizes";
+import {
+	iconMinZoom,
+	iconPx,
+	iconRooms,
+	iconSize,
+	nodeRadius,
+	RING_MIN_PX,
+	RING_PX,
+	RING_UNITS,
+	ringIconSize,
+	ringRadius,
+	worldSize,
+	zoomAt,
+} from "@/logic/map/Sizes";
 import { mapInfo as info } from "@/test/Fixtures";
 
 const geo = new Geo(info);
@@ -53,5 +66,12 @@ describe("Sizes", () => {
 		const size = iconSize(geo, info, 1, { MapBossSpecial: 1.27 }) as unknown[];
 		expect(size[3]).toBe(plain[3]); // (the zoom stays the outermost step)
 		expect(size[4]).toEqual(["*", plain[4], ["match", ["get", "name"], "MapBossSpecial", 1.27, 1]]);
+	});
+
+	it("a map ring's picture: RING_UNITS across as the ground grows, never under RING_MIN_PX (user: 34 px)", () => {
+		const size = ringIconSize(geo) as unknown[];
+		const z0 = size[3] as number;
+		expect(size[4]).toBeCloseTo(RING_MIN_PX / RING_PX);
+		expect(geo.pxPerUnit(z0) * RING_UNITS).toBeCloseTo(RING_MIN_PX); // (from where it is RING_MIN_PX across)
 	});
 });

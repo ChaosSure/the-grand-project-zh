@@ -38,6 +38,7 @@ function everyLayer(): string[] {
 		route.here,
 		hoverLayers(geo).lines,
 		hoverLayers(geo).maps,
+		hoverLayers(geo).ring,
 		boxPickedLayer(geo),
 		recentLayer(meta, true),
 		bookmarkLayer(geo, meta, true),

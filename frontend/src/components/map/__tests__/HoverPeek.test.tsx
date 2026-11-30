@@ -36,7 +36,10 @@ describe("HoverPeek", () => {
 		await new Promise((r) => setTimeout(r, 50)); // (the graph comes)
 		over(fm, 2);
 		const tip = await screen.findByRole("tooltip");
-		expect(tip).toHaveTextContent("Map #2 · 2 paths");
+		// the game's item tooltip look (user's design): the header by its rarity and kind, its paths, its icons
+		expect(tip).toHaveTextContent("Map #2");
+		expect(tip).toHaveTextContent("Paths: 2");
+		expect(tip.querySelector(".poe-hdr-magic")).not.toBeNull(); // (two Breach icons: magic)
 		await waitFor(() => expect(tip).toHaveTextContent("Breach"));
 		expect(tip.style.left).toBe("114px");
 		const lit = features(fm, "hover-peek");
@@ -48,8 +51,9 @@ describe("HoverPeek", () => {
 			[3, false],
 		]);
 		over(fm, 1);
-		await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent("Map #1 · 1 path")); // (not "1 paths")
-		expect(screen.getByRole("tooltip")).not.toHaveTextContent("1 paths");
+		await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent("Map #1"));
+		expect(screen.getByRole("tooltip")).toHaveTextContent("Paths: 1");
+		expect(screen.getByRole("tooltip").querySelector(".poe-hdr-normal")).not.toBeNull(); // (no icons: normal)
 	});
 
 	it("off a map, the mouse out, a map mode on or a button held: nothing", async () => {

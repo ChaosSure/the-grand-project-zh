@@ -10,6 +10,10 @@ export interface GraphNode {
 	y: number;
 	icons: string[];
 	status: string;
+	/** How many icons it has, each one (icons: each type once): its rarity in the tooltip. */
+	count?: number;
+	/** The landmark it carries: its kind in the tooltip. */
+	landmark?: { kind: string; name: string };
 }
 
 export interface GraphEdge {

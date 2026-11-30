@@ -38,6 +38,26 @@ export function ringRadius(geo: Geo, extra: number): ExpressionSpecification {
 	return ["interpolate", ["exponential", 2], ["zoom"], zoomAt(geo, 0.25), 4 + extra, zoomAt(geo, 1.6), 16 + extra];
 }
 
+/** The map rings' pictures: drawn RING_UNITS atlas units across (user: 34 px, the size picked on the game's own
+ * screenshots, 1080p px = atlas units), never under RING_MIN_PX on the screen; MapSprites adds them RING_PX across. */
+export const RING_UNITS = 34;
+export const RING_MIN_PX = 14;
+export const RING_PX = 64;
+
+/** A ring picture's icon-size: RING_UNITS across, as the ground grows, from RING_MIN_PX. */
+export function ringIconSize(geo: Geo): ExpressionSpecification {
+	const z0 = zoomAt(geo, RING_MIN_PX / RING_UNITS);
+	return [
+		"interpolate",
+		["exponential", 2],
+		["zoom"],
+		z0,
+		RING_MIN_PX / RING_PX,
+		z0 + 12,
+		(RING_MIN_PX * 4096) / RING_PX,
+	];
+}
+
 /** The zoom from which icons are drawn: from where one is sprite.min_px across. */
 export const iconMinZoom = (geo: Geo, info: MapInfo): number =>
 	Math.min(info.maxzoom - 0.5, geo.zoomFor(info.sprite.min_px / info.sprite.units));

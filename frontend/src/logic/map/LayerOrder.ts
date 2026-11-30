@@ -30,7 +30,8 @@ export const LAYER_ORDER = [
 	"highlight",
 	"hits-edge",
 	"hits",
-	"hover-maps", // hover peek: the hovered map and its neighbours ringed
+	"hover-maps", // hover peek: the hovered map's neighbours ringed
+	"hover-ring", // hover peek: the hovered map's glow
 	"box-picked", // the maps a shift-drag box picked
 	"route-nodes",
 	"route-here", // the map you are on, on a route tracked

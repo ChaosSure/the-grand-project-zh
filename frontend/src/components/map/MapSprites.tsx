@@ -1,11 +1,15 @@
 import type { MapStyleImageMissingEvent } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import nodePicture from "@/assets/map_node_icon.webp";
+import ringSelected from "@/assets/poe/atlasfavouredmapglow.png";
+import ringHover from "@/assets/poe/gembgroundglow.png";
+import ringSearch from "@/assets/poe/gembgroundglowsearch.png";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useSettings } from "@/hooks/app/UseSettings";
 import { mapAlive, useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { OWN_IMAGES, squareImage } from "@/logic/map/Pictures";
+import { RING_PX } from "@/logic/map/Sizes";
 import { symbolImage } from "@/logic/Symbols";
 
 /**
@@ -32,6 +36,20 @@ export function MapSprites() {
 				if (mapAlive(map) && !map.hasImage("node-picture")) map.addImage("node-picture", img.data);
 			})
 			.catch(() => undefined); // the "map icons" style then draws nothing
+		// the map rings: the game's glows (hovered, selected, Find's results), each added RING_PX across whatever its
+		// own size (its pixel ratio), so one icon-size draws them alike (Sizes.ringIconSize)
+		for (const [name, url] of [
+			["ring-hover", ringHover],
+			["ring-selected", ringSelected],
+			["ring-search", ringSearch],
+		] as const)
+			void map
+				.loadImage(url)
+				.then((img) => {
+					if (mapAlive(map) && !map.hasImage(name))
+						map.addImage(name, img.data, { pixelRatio: img.data.width / RING_PX });
+				})
+				.catch(() => undefined); // (no ring drawn)
 	}, [map]);
 
 	// the pictures in the current style replace the blank (or older) ones, several at once: another style or art loads

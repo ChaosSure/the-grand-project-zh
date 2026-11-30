@@ -1,8 +1,6 @@
 import type { MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Source } from "react-map-gl/maplibre";
-import { IconPicture } from "@/components/common/IconPicture";
-import { useTypes } from "@/hooks/find/UseTypes";
 import { useRouteGraph } from "@/hooks/map/UseGraph";
 import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
@@ -10,17 +8,18 @@ import { collection, EMPTY, line, point } from "@/logic/map/Features";
 import { hoverLayers } from "@/logic/map/OverlayLayers";
 import { useAppStore } from "@/store/AppStore";
 import { MapLayer } from "./layers/MapLayer";
+import { IconLines, MapHeader, mapLook, Separator, useIconLabels } from "./MapTooltip";
 
 /** The layers a map node is drawn in (the style picked shows one of them). */
 const MAP_LAYERS = ["maps", "maps-square", "maps-icon"];
 /** Screen px between the mouse and the tip. */
 const OFF = 14;
+/** Near the map's right or bottom edge (this many px of it), the tip goes to the mouse's other side. */
+const FLIP_X = 320;
+const FLIP_Y = 260;
 /** The 3D view (no flat map layer to ask): how many screen px from the mouse a map's spot can be and still be the
  * one hovered. */
 const REACH = 18;
-
-/** "1 path", "3 paths". */
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** The map whose spot on the screen is nearest a point, within `reach` px (`spots`: [id, x, y]); null: none. */
 export function nearestSpot(spots: [number, number, number][], x: number, y: number, reach: number): number | null {
@@ -34,16 +33,17 @@ export function nearestSpot(spots: [number, number, number][], x: number, y: num
 }
 
 /**
- * Hover peek (MapLibre's "Create a hover effect" and "Display a popup on hover"): the map under the mouse, its paths
- * and the maps they go to light up in teal, and a small tip by the mouse names it with its icons, to read the atlas
- * without clicking every map. With no map mode on and no button held. Flat, the map drawn under the mouse; in 3D
+ * Hover peek (MapLibre's "Create a hover effect" and "Display a popup on hover"): the map under the mouse glows, its
+ * paths and the maps they go to light up in teal, and a tip by the mouse in the game's item tooltip look (user's
+ * design: the header by the map's rarity and kind, its paths, its icons) names it, to read the atlas without clicking
+ * every map. With no map mode on and no button held. Flat, the map drawn under the mouse; in 3D
  * (user: it didn't work there), the map whose spot is nearest the mouse on the screen, within REACH px.
  */
 export function HoverPeek() {
 	const map = useMapLibre();
 	const { geo } = useMapView();
 	const graph = useRouteGraph(true);
-	const types = useTypes();
+	const labels = useIconLabels();
 	const [hover, setHover] = useState<{ id: number; x: number; y: number } | null>(null);
 
 	const graphRef = useRef(graph);
@@ -105,39 +105,43 @@ export function HoverPeek() {
 		]);
 	}, [id, graph, geo]);
 	const specs = useMemo(() => hoverLayers(geo), [geo]);
-	const labelOf = useMemo(
-		() =>
-			new Map((types.data?.sections.find((s) => s.title === "Map icons")?.rows ?? []).map((r) => [r.icon, r.label])),
-		[types.data],
-	);
-	const icons = id !== null && graph ? [...new Set(graph.iconsOf(id))] : [];
+	const icons = id !== null && graph ? graph.iconsOf(id) : [];
+	const look = id !== null && graph ? mapLook(icons, graph.countOf(id), graph.landmarkOf(id)) : null;
+	// near the map's right or bottom edge, on the mouse's other side (it ran off the map)
+	const box = map.getContainer();
+	const flipX = !!hover && box.clientWidth > 0 && hover.x > box.clientWidth - FLIP_X;
+	const flipY = !!hover && box.clientHeight > 0 && hover.y > box.clientHeight - FLIP_Y;
 
 	return (
 		<>
 			<Source id="hover-peek" type="geojson" data={lit}>
 				<MapLayer spec={specs.lines} />
 				<MapLayer spec={specs.maps} />
+				<MapLayer spec={specs.ring} />
 			</Source>
-			{hover && (
+			{hover && look && (
 				<div
 					role="tooltip"
-					className="pointer-events-none absolute z-30 flex max-w-64 flex-col gap-1 rounded-md border bg-card/95 px-2 py-1 text-xs shadow"
-					style={{ left: hover.x + OFF, top: hover.y + OFF }}
+					className="pointer-events-none absolute z-30 w-max drop-shadow-[0_2px_8px_rgb(0_0_0/0.7)]"
+					style={{
+						left: flipX ? undefined : hover.x + OFF,
+						right: flipX ? box.clientWidth - hover.x + OFF : undefined,
+						top: flipY ? undefined : hover.y + OFF,
+						bottom: flipY ? box.clientHeight - hover.y + OFF : undefined,
+					}}
 				>
-					<span className="font-semibold">
-						Map #{hover.id}
-						{graph ? ` · ${plural(graph.neighbours(hover.id).length, "path")}` : ""}
-					</span>
-					{icons.length > 0 && (
-						<span className="flex flex-wrap gap-1">
-							{icons.map((ic) => (
-								<span key={ic} className="flex items-center gap-1">
-									<IconPicture name={ic} size={14} />
-									{labelOf.get(ic) ?? ic}
-								</span>
-							))}
-						</span>
-					)}
+					<MapHeader look={look} title={`Map #${hover.id}`} />
+					<div className="poe-tip-body">
+						<div className="poe-prop">
+							Paths: <b>{graph ? graph.neighbours(hover.id).length : 0}</b>
+						</div>
+						{icons.length > 0 && (
+							<>
+								<Separator rarity={look.rarity} />
+								<IconLines icons={icons} labels={labels} />
+							</>
+						)}
+					</div>
 				</div>
 			)}
 		</>

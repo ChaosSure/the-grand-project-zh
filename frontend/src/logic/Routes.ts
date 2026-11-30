@@ -1,5 +1,6 @@
 import type { Graph } from "@/domain/map/Graph";
 import type { Point } from "./Geo";
+import type { MapLandmark } from "./MapRarity";
 
 /** The maps of a route shown that get a ring: every map but the first (your position's marker is there), or the first
  * alone while the route's last map is being picked (user: nothing showed until the second map). */
@@ -20,6 +21,8 @@ export class RouteGraph {
 	private readonly adj = new Map<number, number[]>();
 	private readonly pos = new Map<number, Point>();
 	private readonly icons = new Map<number, string[]>();
+	private readonly counts = new Map<number, number>();
+	private readonly marks = new Map<number, MapLandmark>();
 	private readonly lines = new Map<string, Point[]>();
 
 	constructor(graph: Graph) {
@@ -27,6 +30,8 @@ export class RouteGraph {
 			this.adj.set(n.id, []);
 			this.pos.set(n.id, [n.x, n.y]);
 			this.icons.set(n.id, n.icons);
+			this.counts.set(n.id, n.count ?? n.icons.length);
+			if (n.landmark) this.marks.set(n.id, n.landmark);
 		}
 		for (const e of graph.edges) {
 			if (e.a === e.b || !this.adj.has(e.a) || !this.adj.has(e.b)) continue;
@@ -52,6 +57,16 @@ export class RouteGraph {
 	/** Every map and where it is. */
 	positions(): [number, Point][] {
 		return [...this.pos];
+	}
+
+	/** How many icons a map has, each one (its rarity). */
+	countOf(id: number): number {
+		return this.counts.get(id) ?? 0;
+	}
+
+	/** The landmark a map carries (its kind), or undefined. */
+	landmarkOf(id: number): MapLandmark | undefined {
+		return this.marks.get(id);
 	}
 
 	iconsOf(id: number): string[] {

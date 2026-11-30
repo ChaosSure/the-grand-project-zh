@@ -532,6 +532,126 @@ button[data-state="open"] .poe-hamburger {
 	filter: brightness(1.2);
 }
 
+/* the map's tooltip and selected box (user's design, from the game's item tooltips): a two-line item header by the
+   map's rarity, its two ends and the middle stretched between them (tools.poe_art tooltip; the ends are 104 x 119), the
+   text in the game's font and the rarity's colour; under it a body in the stash frame's sides and bottom */
+.poe-hdr {
+	--hdr-h: 54px;
+	--hdr-cap: calc(var(--hdr-h) * 104 / 119);
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	height: var(--hdr-h);
+	padding: 0 calc(var(--hdr-cap) - 2px);
+	background:
+		var(--hdr-l) left center / auto 100% no-repeat,
+		var(--hdr-r) right center / auto 100% no-repeat,
+		var(--hdr-m) center / calc(100% - 2 * var(--hdr-cap) + 2px) 100% no-repeat;
+	color: var(--hdr-c);
+	font-family: "Fontin SmallCaps", "Fontin", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+	font-size: 18px;
+	font-variant: small-caps;
+	line-height: 1.12;
+	text-align: center;
+	white-space: nowrap;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
+}
+.poe-hdr .poe-hdr-sub {
+	font-size: 17px;
+}
+/* the one-line white header (the details beside the selected box, items other than maps): ends 71 x 74 */
+.poe-hdr.poe-hdr-one {
+	--hdr-h: 34px;
+	--hdr-cap: calc(var(--hdr-h) * 71 / 74);
+	--hdr-l: url("../assets/poe/itemsheaderwhiteleft.png");
+	--hdr-m: url("../assets/poe/itemsheaderwhitemiddle.png");
+	--hdr-r: url("../assets/poe/itemsheaderwhiteright.png");
+	--hdr-c: #c8c8c8;
+	font-size: 17px;
+}
+.poe-hdr-normal {
+	--hdr-l: url("../assets/poe/itemsheaderdoublenormalleft.png");
+	--hdr-m: url("../assets/poe/itemsheaderdoublenormalmiddle.png");
+	--hdr-r: url("../assets/poe/itemsheaderdoublenormalright.png");
+	--hdr-c: #c8c8c8;
+}
+.poe-hdr-magic {
+	--hdr-l: url("../assets/poe/itemsheaderdoublemagicleft.png");
+	--hdr-m: url("../assets/poe/itemsheaderdoublemagicmiddle.png");
+	--hdr-r: url("../assets/poe/itemsheaderdoublemagicright.png");
+	--hdr-c: #8888ff;
+}
+.poe-hdr-rare {
+	--hdr-l: url("../assets/poe/itemsheaderrareleft.png");
+	--hdr-m: url("../assets/poe/itemsheaderraremiddle.png");
+	--hdr-r: url("../assets/poe/itemsheaderrareright.png");
+	--hdr-c: #ffff77;
+}
+.poe-hdr-unique {
+	--hdr-l: url("../assets/poe/itemsheaderuniqueleft.png");
+	--hdr-m: url("../assets/poe/itemsheaderuniquemiddle.png");
+	--hdr-r: url("../assets/poe/itemsheaderuniqueright.png");
+	--hdr-c: #af6025;
+}
+.poe-hdr-runic {
+	--hdr-l: url("../assets/poe/runicitemsheaderrareleft.png");
+	--hdr-m: url("../assets/poe/runicitemsheaderraremiddle.png");
+	--hdr-r: url("../assets/poe/runicitemsheaderrareright.png");
+	--hdr-c: #a9d4ff;
+}
+/* the abyss symbol in a header's ends (a map with an Abyss icon: user) */
+.poe-hdr-emb {
+	position: absolute;
+	top: 50%;
+	width: 26px;
+	height: 26px;
+	transform: translateY(-50%);
+	filter: drop-shadow(0 0 3px #6dff3a);
+}
+/* the body: the stash frame on its sides and bottom (its top drawn 0 high, so its corners don't stretch down the
+   sides: the light notch under the header's ends, user) */
+.poe-tip-body {
+	border: 7px solid transparent;
+	border-top-width: 0;
+	border-image: url("../assets/poe/stashframe9.png") 16 / 0 7px 7px 7px / 0 stretch;
+	background: rgb(0 0 0 / 0.9);
+	padding: 6px 17px 9px;
+	font-family: "Fontin SmallCaps", "Fontin", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+	font-size: 16px;
+	text-align: center;
+}
+/* a property line (grey label, white value) and a map's icon line (the game's blue mod text) */
+.poe-prop {
+	color: #7f7f7f;
+	font-size: 15px;
+}
+.poe-prop b {
+	color: #ffffff;
+	font-weight: 400;
+}
+.poe-mod {
+	color: #8888ff;
+}
+/* the separator between a tooltip's parts, in the rarity's colour */
+.poe-sep {
+	height: 5px;
+	width: 82%;
+	margin: 4px auto;
+	background: url("../assets/poe/itemsseparatorwhite.png") center / 100% 100% no-repeat;
+}
+.poe-sep-magic,
+.poe-sep-runic {
+	background-image: url("../assets/poe/itemsseparatormagic.png");
+}
+.poe-sep-rare {
+	background-image: url("../assets/poe/itemsseparatorrare.png");
+}
+.poe-sep-unique {
+	background-image: url("../assets/poe/itemsseparatorunique.png");
+}
+
 /* the game's text border (its atlas altar's), round dialogs and boxes: one frame image in nine parts */
 .poe-frame {
 	border: 7px solid transparent;

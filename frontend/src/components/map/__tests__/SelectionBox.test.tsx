@@ -12,6 +12,9 @@ vi.mock("react-map-gl/maplibre", () => import("@/test/ReactMapGlMock"));
 const map = {
 	...nodeInfo,
 	heading: "Map #12",
+	seen: [2, 2] as [number, number],
+	reason: ["confirmed by several screenshots"],
+	detected: "1.31",
 	icons: [
 		{ name: "Breach", label: "Breach" },
 		{ name: "Breach", label: "Breach" },
@@ -54,16 +57,26 @@ describe("SelectionBox", () => {
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 	});
 
-	it("a map: its heading, its icons grouped, and its details folded away", async () => {
+	it("a map: the game's header by its rarity and kind, its icons, its paths, and its details beside it on ⋯", async () => {
 		const { user } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));
 		expect(await screen.findByRole("dialog", { name: "Selected: Map #12" })).toBeInTheDocument();
-		expect(screen.getByText("×2")).toBeInTheDocument(); // two Breach icons
-		expect(screen.queryByText("How it was found")).not.toBeInTheDocument();
+		const box = screen.getByRole("dialog");
+		// three icons: rare; Delirium names its kind (user's order); each type once
+		expect(box.querySelector(".poe-hdr-rare")).not.toBeNull();
+		expect(box).toHaveTextContent("Delirious Map");
+		expect(screen.getAllByText("Breach")).toHaveLength(1);
+		expect(box).toHaveTextContent("Paths: 2");
+		expect(screen.queryByRole("region", { name: "Details" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /map #13/ })).not.toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Details" }));
-		expect(screen.getByText("How it was found")).toBeInTheDocument();
-		expect(screen.getByText("found in 2 of 2 screenshot(s) that show it")).toBeInTheDocument();
-		expect(screen.getByText(/Connected to/).textContent).toBe("Connected to map #11 and map #13");
+		const details = screen.getByRole("region", { name: "Details" });
+		expect(details).toHaveTextContent("Seen: in 2 of 2 screenshots");
+		expect(details).toHaveTextContent("Detected last: v1.31");
+		expect(details).toHaveTextContent("Detection reason: confirmed by several screenshots");
+		expect(details).toHaveTextContent("Position: 440, 200");
+		expect(screen.getByRole("button", { name: /map #11/ })).toBeInTheDocument(); // (the maps it connects to)
+		expect(screen.getByRole("button", { name: /map #13/ })).toHaveTextContent("map #13 · Map");
 	});
 
 	it("Bookmark, Route here and Screenshots act on it; Delete deletes a plain map after asking (user)", async () => {
@@ -122,7 +135,7 @@ describe("SelectionBox", () => {
 		const { user, calls } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));
 		await user.click(await screen.findByRole("button", { name: "Details" }));
-		await user.click(screen.getByRole("button", { name: "map #13" }));
+		await user.click(screen.getByRole("button", { name: /map #13/ }));
 		await waitFor(() =>
 			expect(calls.some((c) => c.path === "/api/info" && (c.params as { id: number }).id === 13)).toBe(true),
 		);

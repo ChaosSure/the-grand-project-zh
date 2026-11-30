@@ -4,7 +4,7 @@ import type { Background, UiSettings } from "@/domain/app/UiSettings";
 import type { MapInfo } from "@/domain/map/MapInfo";
 import { cityColours, landmarkColours, styleColour } from "@/logic/Colours";
 import type { Geo } from "@/logic/Geo";
-import { iconMinZoom, iconRooms, iconSize, nodeRadius, ringRadius, worldSize, zoomAt } from "./Sizes";
+import { iconMinZoom, iconRooms, iconSize, nodeRadius, ringIconSize, worldSize, zoomAt } from "./Sizes";
 
 /** Everything that decides how the atlas's own layers look besides their tiles. */
 export interface Look {
@@ -19,9 +19,6 @@ export interface Look {
 /** The source the app's vector tiles are in. */
 export const ATLAS = "atlas";
 
-/** Size of Find's ring past the selection ring's (ring(10) plus its stroke), so it lies outside it. */
-export const FIND_RING = 15;
-
 export const NONE: FilterSpecification = ["==", ["get", "id"], -1];
 
 /** A "Show on the map" toggle: on unless switched off (settings without their layers yet: all on). */
@@ -31,30 +28,39 @@ export const visibility = (on: boolean) => (on ? ("visible" as const) : ("none" 
 
 type Spec<T extends LayerSpecification["type"]> = Extract<LayerSpecification, { type: T }>;
 
+/** A map ring: one of the game's glows (RING pictures, MapSprites) lying on the ground over a map, sized with it. */
+export function ringSymbol(
+	id: string,
+	image: "ring-hover" | "ring-selected" | "ring-search",
+	from: { source: string; "source-layer"?: string; filter?: FilterSpecification },
+	geo: Geo,
+): Spec<"symbol"> {
+	return {
+		id,
+		type: "symbol",
+		...from,
+		layout: {
+			"icon-image": image,
+			"icon-size": ringIconSize(geo),
+			"icon-allow-overlap": true,
+			"icon-ignore-placement": true,
+			"icon-pitch-alignment": "map",
+			"icon-rotation-alignment": "map",
+		},
+	};
+}
+
 /**
- * Find's ring as two circle layers: `<id>-edge`, a wide black stroke, then `<id>`, a narrower white one on the same
- * circle, which leaves a black edge on both sides of the white ring. Outside the yellow selection ring, so a result
- * and the selection never look alike (user's mock-up: the two were both yellow in 3D).
+ * Find's ring: the game's search glow (gembgroundglowsearch), drawn twice over itself (user: once was a bit faint), as
+ * `<id>-edge` and `<id>`. Silver, apart from the selected map's gold glow.
  */
 export function findRing(
 	id: "highlight" | "hits",
 	from: { source: string; "source-layer"?: string; filter?: FilterSpecification },
 	geo: Geo,
-	meta: Meta,
-): [Spec<"circle">, Spec<"circle">] {
-	const radius = ringRadius(geo, FIND_RING);
-	const ring = (layer: string, colour: string, width: number): Spec<"circle"> => ({
-		id: layer,
-		type: "circle",
-		...from,
-		paint: {
-			"circle-radius": radius,
-			"circle-color": "rgba(0,0,0,0)",
-			"circle-stroke-color": colour,
-			"circle-stroke-width": width,
-		},
-	});
-	return [ring(`${id}-edge`, "#000000", 6), ring(id, meta.colours.hit, 2.5)];
+	_meta?: Meta,
+): [Spec<"symbol">, Spec<"symbol">] {
+	return [ringSymbol(`${id}-edge`, "ring-search", from, geo), ringSymbol(id, "ring-search", from, geo)];
 }
 
 /** The ground drawn from the tiles' shapes (Background: shapes) and the city and stronghold biomes. */

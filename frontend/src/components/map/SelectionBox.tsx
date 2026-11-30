@@ -1,15 +1,6 @@
-import {
-	BookmarkIcon,
-	ChevronDownIcon,
-	ChevronRightIcon,
-	ImagesIcon,
-	RouteIcon,
-	Trash2Icon,
-	XIcon,
-} from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BookmarkIcon, EllipsisIcon, ImagesIcon, MapPinIcon, RouteIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconPicture } from "@/components/common/IconPicture";
-import { iconGroups } from "@/components/find/ResultRows";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -23,8 +14,9 @@ import { useInfo } from "@/hooks/find/UseInfo";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
+import { kindLine } from "@/logic/MapRarity";
 import { useAppStore } from "@/store/AppStore";
-import { cn } from "@/utils/Cn";
+import { IconLines, MapHeader, mapLook, OneLineHeader, Separator } from "./MapTooltip";
 
 /** Screen px between the selected spot and the box's pointer. */
 const GAP = 18;
@@ -61,24 +53,30 @@ export function deleteMapText(info: ItemInfo): string {
 		: `${what} (Kept in the atlas: Layers > Removed shows it; right-click its spot, Add here > Map, to bring it back.)`;
 }
 
-/** "map #222, map #232 and map #333". */
-function listOf(items: ReactNode[]): ReactNode {
-	return items.map((it, k) => (
-		// (the maps are distinct, so their places in the list are too)
-		// biome-ignore lint/suspicious/noArrayIndexKey: a sentence's parts, in order
-		<Fragment key={k}>
-			{k > 0 && (k === items.length - 1 ? " and " : ", ")}
-			{it}
-		</Fragment>
-	));
+/** A map's icon that names its kind (the header's second line), else its first: shown by a connected map. */
+function kindIcon(icons: string[]): string | undefined {
+	const kind = kindLine(icons);
+	const of: Record<string, string[]> = {
+		"Deadly Boss": ["MapBossSpecial"],
+		"Grand Expedition": ["Expedition"],
+		"Abyssal Map": ["Abyss", "AbyssOverrun", "AbyssalDepths"],
+		Hideout: ["Hideout", "HideoutRed"],
+		"Corrupted Map": ["Corruption", "CorruptionNexus", "CorruptionNexusNoGrowth"],
+		"Cleansed Map": ["Sanctification", "SanctificationBoss"],
+		"Irradiated Map": ["Irradiated"],
+		"Delirious Map": ["Delirium"],
+	};
+	return icons.find((i) => of[kind]?.includes(i)) ?? icons[0];
 }
 
 /**
- * The selection, in a box over the map pointing at it (the user's mockup, in the page's look): what it is, its
- * icons, Bookmark / Delete / Route / Screenshots, and its details folded away ("Details": how it was found, the maps
- * it connects to, which light up on the map with it). It follows the map as it moves, above the spot, or below it
- * near the top; off the view, it hides until the spot is back. Outside the map's own element, so the map never takes
- * its clicks, drags or wheel. Goes with the selection (Esc, another atlas).
+ * The selection, in a box over the map pointing at it, in the game's item tooltip look (user's design): a map's header
+ * by its rarity and kind with the close button in its corner, its icons, its paths, Details (⋯) and Delete at the
+ * body's top right, and Bookmark / Screenshots / Route here / I'm here. ⋯ lists the maps it connects to (they light up
+ * on the map with it) and opens its details beside it: seen, detected last, status, why it is a map, where it is. It
+ * follows the map as it moves, above the spot, or below it near the top; off the view, it hides until the spot is
+ * back. Outside the map's own element, so the map never takes its clicks, drags or wheel. Goes with the selection
+ * (Esc, another atlas).
  */
 export function SelectionBox() {
 	const selected = useAppStore((s) => s.selected);
@@ -149,32 +147,90 @@ function Box({ info }: { info: ItemInfo }) {
 		};
 	}, [map, geo, info.x, info.y]);
 
+	const select = useAppStore((s) => s.select);
+	const names = (info.icons ?? []).map((i) => i.name);
+	const lm = info.on_landmark;
+	const look =
+		info.kind === "node" ? mapLook(names, names.length, lm && { kind: lm.landmark_kind, name: lm.title }) : null;
+	// the game's red round close button, inside the header's top right corner (user: place a)
+	const close = (
+		<button
+			type="button"
+			aria-label="Close"
+			title="Close (Esc)"
+			onClick={() => select(null)}
+			className="poe-close absolute"
+			style={{ width: 19, height: 19, right: 8, top: look ? 5 : 2 }}
+		/>
+	);
 	return (
 		<div
 			ref={box}
 			role="dialog"
 			aria-label={`Selected: ${info.heading ?? info.title}`}
 			style={{ visibility: "hidden" }}
-			className="poe-panel absolute top-0 left-0 z-10 w-80 max-w-[calc(100%-1rem)] p-3 text-sm text-popover-foreground shadow-float"
+			className="absolute top-0 left-0 z-10 flex max-w-[calc(100%-1rem)] items-start text-popover-foreground drop-shadow-[0_2px_10px_rgb(0_0_0/0.7)]"
 		>
-			<div ref={inner} className="overflow-y-auto overscroll-contain">
-				<Contents info={info} details={details} setDetails={setDetails} />
+			<div className="relative w-max max-w-[24rem] min-w-64">
+				{look ? (
+					<MapHeader look={look} title={`Map #${info.id}`}>
+						{close}
+					</MapHeader>
+				) : (
+					<OneLineHeader>
+						<span className="max-w-72 truncate pr-4">{info.heading ?? info.title}</span>
+						{close}
+					</OneLineHeader>
+				)}
+				<div ref={inner} className="poe-tip-body overflow-y-auto overscroll-contain">
+					<Contents info={info} look={look} details={details} setDetails={setDetails} />
+				</div>
+				<span ref={tip} aria-hidden="true" className="absolute size-3 border-r border-b border-[#8a6d38] bg-black" />
 			</div>
-			<span
-				ref={tip}
-				aria-hidden="true"
-				className="absolute size-3 border-r border-b border-[#8a6d38] bg-[var(--panel-colour)]"
-			/>
+			{/* beside the box, its top level with ⋯ (user) */}
+			{details && <Details info={info} top={look ? 54 : 34} />}
 		</div>
+	);
+}
+
+/** The details beside the box (user's list): seen, detected last, status, why it is a map (wrapping), position; for
+ * anything else what is known about it. */
+function Details({ info, top }: { info: ItemInfo; top: number }) {
+	const row = (k: string, v: string) => (
+		<div key={k} className="poe-prop max-w-60 text-left whitespace-normal">
+			{k}: <b>{v}</b>
+		</div>
+	);
+	const node = info.kind === "node";
+	return (
+		<section aria-label="Details" className="-ml-0.5 w-max" style={{ marginTop: top }}>
+			<OneLineHeader>Details</OneLineHeader>
+			<div className="poe-tip-body flex flex-col gap-0.5 text-left">
+				{node ? (
+					<>
+						{row("Seen", info.seen ? `in ${info.seen[0]} of ${info.seen[1]} screenshots` : "added by you")}
+						{row("Detected last", info.detected ? `v${info.detected}` : "not re-checked yet")}
+						{info.state && row("Status", info.state)}
+						{!!info.reason?.length && row("Detection reason", info.reason.map((l) => l.trim()).join("; "))}
+					</>
+				) : (
+					info.lines.filter((l) => !l.startsWith("position ")).map((l) => row("About", l.trim()))
+				)}
+				{row("Position", `${Math.round(info.x)}, ${Math.round(info.y)}`)}
+				<p className="mt-1 max-w-60 text-xs text-muted-foreground">Right-click on the map for more.</p>
+			</div>
+		</section>
 	);
 }
 
 function Contents({
 	info,
+	look,
 	details,
 	setDetails,
 }: {
 	info: ItemInfo;
+	look: ReturnType<typeof mapLook> | null;
 	details: boolean;
 	setDetails: (open: boolean) => void;
 }) {
@@ -190,7 +246,7 @@ function Contents({
 	const node = info.kind === "node" ? info.id : (info.node ?? null);
 	// the bookmark this is, or the one on this map ("★ Bookmarked" made a second one: user)
 	const mark = bookmarkOf(info);
-	const groups = iconGroups(info.icons ?? []);
+	const labels = new Map((info.icons ?? []).map((i) => [i.name, i.label]));
 	// after a deletion: the selection is cleared only if it is still the deleted item (another one may have been
 	// selected while it was deleted: CodeRabbit)
 	const clearIf = (gone: { kind: string; id: number }) => {
@@ -275,63 +331,32 @@ function Contents({
 							.catch(showError),
 				}),
 		});
+	// small and square at the body's top right, ⋯ first (user)
 	const deleteButton = (
 		<Button
-			size="xs"
-			variant="outline"
+			size="icon-sm"
+			variant="destructive"
+			aria-label="Delete"
 			disabled={!deletes.length}
 			title={deletes.length ? deletes.map((d) => d.label).join(" / ") : "Nothing here to delete"}
 			onClick={deletes.length === 1 ? deletes[0].run : undefined}
 		>
-			<Trash2Icon className="text-red-400" aria-hidden />
-			Delete
+			<Trash2Icon className="text-red-300" aria-hidden />
 		</Button>
 	);
+	const rarity = look?.rarity ?? "normal";
 
 	return (
-		<div className="flex flex-col gap-2">
-			<div className="flex items-start gap-2">
-				<div className="min-w-0 flex-1">
-					<div className="font-semibold break-words text-gold">{info.heading ?? info.title}</div>
-					{info.kind === "icon" && node !== null && (
-						<button
-							type="button"
-							className="text-xs text-muted-foreground hover:text-gold"
-							onClick={() => goToMap(node)}
-						>
-							on map #{node}
-						</button>
-					)}
-				</div>
-				<button
-					type="button"
-					aria-label="Close"
-					title="Close (Esc)"
-					onClick={() => select(null)}
-					className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-				>
-					<XIcon className="size-4" />
-				</button>
-			</div>
-			{groups.length > 0 && (
-				<div className="flex flex-wrap items-center gap-1.5" title="Map icons">
-					{groups.map((g) => (
-						<span key={g.name} className="flex items-center gap-0.5" title={g.label}>
-							<IconPicture name={g.name} size={20} />
-							{g.count > 1 && <span className="text-xs text-muted-foreground">×{g.count}</span>}
-						</span>
-					))}
-				</div>
-			)}
-			<div className="grid grid-cols-2 gap-1.5">
+		<div className="relative flex flex-col items-center px-8">
+			<div className="absolute top-0 right-[-10px] flex flex-col gap-1">
 				<Button
-					size="xs"
-					variant="outline"
-					disabled={info.kind === "path"}
-					onClick={() => editBookmark(mark ?? newBookmark(info, [info.x, info.y]))}
+					size="icon-sm"
+					aria-label="Details"
+					aria-expanded={details}
+					title={details ? "Hide the details" : "Details: the maps it connects to, how it was found"}
+					onClick={() => setDetails(!details)}
 				>
-					<BookmarkIcon className="text-green-400" aria-hidden />
-					{mark ? "Edit bookmark" : "Bookmark"}
+					<EllipsisIcon aria-hidden />
 				</Button>
 				{deletes.length > 1 ? (
 					<DropdownMenu>
@@ -347,9 +372,68 @@ function Contents({
 				) : (
 					deleteButton
 				)}
+			</div>
+			{info.kind === "icon" && node !== null && (
+				<button type="button" className="poe-prop hover:text-gold" onClick={() => goToMap(node)}>
+					on map #{node}
+				</button>
+			)}
+			{!!info.icons?.length && (
+				<>
+					<IconLines icons={info.icons.map((i) => i.name)} labels={labels} />
+					<Separator rarity={rarity} />
+				</>
+			)}
+			{info.kind === "node" && (
+				<>
+					<div className="poe-prop">
+						Paths: <b>{info.connected?.length ?? 0}</b>
+					</div>
+					{/* ⋯ open: the maps its paths lead to, each with its kind (user) */}
+					{details &&
+						(info.connected ?? []).map((id) => {
+							const icons = routes.graph?.iconsOf(id) ?? [];
+							const top = kindIcon(icons);
+							return (
+								<button
+									key={id}
+									type="button"
+									className="flex items-center gap-1.5 text-sm text-[#c8c8c8] hover:text-gold"
+									onClick={() => goToMap(id)}
+								>
+									{top && <IconPicture name={top} size={17} />}
+									map #{id} <span className="text-[#7f7f7f]">· {kindLine(icons, routes.graph?.landmarkOf(id))}</span>
+								</button>
+							);
+						})}
+				</>
+			)}
+			{info.biome && (
+				<div className="poe-prop">
+					Biome: <b>{info.biome}</b>
+				</div>
+			)}
+			{info.seen && (
+				<div className="poe-prop">
+					Screenshots: <b>{info.seen[0]}</b>
+				</div>
+			)}
+			{/* two equal columns: the gap between them is the box's middle (user) */}
+			<div className="mt-2 -mx-6 grid w-[calc(100%+3rem)] grid-cols-2 gap-1.5">
 				<Button
 					size="xs"
-					variant="outline"
+					disabled={info.kind === "path"}
+					onClick={() => editBookmark(mark ?? newBookmark(info, [info.x, info.y]))}
+				>
+					<BookmarkIcon className="text-green-400" aria-hidden />
+					{mark ? "Edit bookmark" : "Bookmark"}
+				</Button>
+				<Button size="xs" onClick={() => showSources([info.x, info.y])}>
+					<ImagesIcon className="text-blue-400" aria-hidden />
+					Screenshots
+				</Button>
+				<Button
+					size="xs"
 					disabled={node === null}
 					title={node === null ? undefined : `The fewest maps from where you are to map #${node}`}
 					onClick={() => node !== null && routes.routeTo(node)}
@@ -357,69 +441,19 @@ function Contents({
 					<RouteIcon className="text-sky-300" aria-hidden />
 					Route here
 				</Button>
-				<Button size="xs" variant="outline" onClick={() => showSources([info.x, info.y])}>
-					<ImagesIcon className="text-blue-400" aria-hidden />
-					Screenshots
-				</Button>
+				{/* on your own position it takes it back (an "I'm here" by mistake stayed: user) */}
+				{node !== null && routes.player?.node === node ? (
+					<Button size="xs" onClick={routes.clearPlayer}>
+						<MapPinIcon className="text-gold" aria-hidden />
+						I'm not here
+					</Button>
+				) : (
+					<Button size="xs" disabled={node === null} onClick={() => node !== null && routes.setPlayer(node)}>
+						<MapPinIcon className="text-gold" aria-hidden />
+						I'm here
+					</Button>
+				)}
 			</div>
-			<button
-				type="button"
-				aria-expanded={details}
-				onClick={() => setDetails(!details)}
-				className="flex items-center gap-1 self-start rounded px-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-			>
-				{details ? <ChevronDownIcon className="size-3.5" /> : <ChevronRightIcon className="size-3.5" />}
-				Details
-			</button>
-			{details && (
-				<div className="flex flex-col gap-2 border-t pt-2 text-xs">
-					{info.lines.length > 0 && (
-						<div className="flex flex-col gap-0.5">
-							<span className="font-semibold text-muted-foreground">
-								{info.kind === "node" ? "How it was found" : "About it"}
-							</span>
-							{info.lines.map((l) => (
-								<span key={l} className={cn(l.startsWith("  ") && "pl-3")}>
-									{l.trim()}
-								</span>
-							))}
-						</div>
-					)}
-					{info.kind === "node" && (
-						<p>
-							{info.connected?.length ? (
-								<>
-									Connected to{" "}
-									{listOf(
-										info.connected.map((id) => (
-											<button key={id} type="button" className="text-gold hover:underline" onClick={() => goToMap(id)}>
-												map #{id}
-											</button>
-										)),
-									)}
-								</>
-							) : (
-								<span className="text-muted-foreground">No paths to other maps.</span>
-							)}
-						</p>
-					)}
-					{node !== null && (
-						<div className="flex gap-1.5">
-							{/* on your own position it takes it back (an "I'm here" by mistake stayed: user) */}
-							{routes.player?.node === node ? (
-								<Button size="xs" variant="ghost" onClick={routes.clearPlayer}>
-									I'm not here
-								</Button>
-							) : (
-								<Button size="xs" variant="ghost" onClick={() => routes.setPlayer(node)}>
-									I'm here
-								</Button>
-							)}
-						</div>
-					)}
-					<p className="text-muted-foreground">Right-click on the map for more (change a landmark, city type…).</p>
-				</div>
-			)}
 		</div>
 	);
 }

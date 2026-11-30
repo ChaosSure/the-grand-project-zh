@@ -120,13 +120,19 @@ def test_details_of_a_map(opened):
     s, _path, _pts = opened
     d = s.info("node", 1)
     assert isinstance(d, dict) and d
+    # (the selected box's details: screenshots that show it, why it is a map, the last re-check's version)
+    assert d["seen"] is None or len(d["seen"]) == 2
+    assert d["reason"] and d["lines"][2 : 2 + len(d["reason"])] == d["reason"]  # (its position line follows)
+    assert "detected" in d
 
 
 def test_route_graph_holds_shown_maps_and_their_paths(opened):
     s, _path, _pts = opened
     g = s.graph()
     ids = {n["id"] for n in g["nodes"]}
-    assert ids and all({"x", "y", "icons", "status"} <= n.keys() for n in g["nodes"])
+    assert ids and all({"x", "y", "icons", "status", "count"} <= n.keys() for n in g["nodes"])
+    assert all(n["count"] >= len(n["icons"]) for n in g["nodes"])  # (each icon, not each type)
+    assert all(set(n["landmark"]) == {"kind", "name"} for n in g["nodes"] if "landmark" in n)
     assert all(e["a"] in ids and e["b"] in ids for e in g["edges"])
     assert any("line" in e for e in g["edges"])  # a bent path keeps its line
 

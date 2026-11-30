@@ -1,8 +1,8 @@
 import type { FilterSpecification, LayerSpecification } from "maplibre-gl";
 import type { Meta } from "@/domain/app/Meta";
 import type { Geo } from "@/logic/Geo";
-import { findRing, visibility } from "./AtlasLayers";
-import { ringRadius, worldSize, zoomAt } from "./Sizes";
+import { findRing, ringSymbol, visibility } from "./AtlasLayers";
+import { ringRadius, worldSize } from "./Sizes";
 
 /**
  * The layers of what the page draws over the tiles, each over a GeoJSON source of the same name (the source a layer
@@ -16,8 +16,10 @@ const hollow = (colour: string, width: number) => ({
 	"circle-stroke-width": width,
 });
 
-/** The selection: a ring on a map node or an icon, or a whole path lit up (as the old window). */
+/** The selection: the game's favoured-map glow on a map node or an icon (user's pick), or a whole path lit up (as the
+ * old window). */
 export function selectionLayers(geo: Geo, meta: Meta, ringOn: boolean): Spec[] {
+	const ring = ringSymbol("selected", "ring-selected", { source: "selected" }, geo);
 	return [
 		{
 			id: "selected-path",
@@ -26,17 +28,7 @@ export function selectionLayers(geo: Geo, meta: Meta, ringOn: boolean): Spec[] {
 			layout: { "line-cap": "round", "line-join": "round" },
 			paint: { "line-color": meta.colours.select, "line-width": 4, "line-opacity": 0.95 },
 		},
-		{
-			id: "selected",
-			type: "circle",
-			source: "selected",
-			layout: { visibility: visibility(ringOn) },
-			paint: {
-				"circle-radius": ringRadius(geo, 10),
-				...hollow(meta.colours.select, 3),
-				"circle-color": "rgba(255,255,255,0.10)",
-			},
-		},
+		{ ...ring, layout: { ...ring.layout, visibility: visibility(ringOn) } } as Spec,
 	];
 }
 
@@ -89,8 +81,9 @@ export function routeLayers(geo: Geo, on: boolean): { line: Spec[]; nodes: Spec;
 	};
 }
 
-/** Hover peek (HoverPeek): the map under the mouse, its paths and the maps they go to, lit in teal. */
-export function hoverLayers(geo: Geo): { lines: Spec; maps: Spec } {
+/** Hover peek (HoverPeek): the map under the mouse in the game's glow (user's pick: gembgroundglow), its paths and
+ * the maps they go to lit in teal. */
+export function hoverLayers(geo: Geo): { lines: Spec; maps: Spec; ring: Spec } {
 	return {
 		lines: {
 			id: "hover-lines",
@@ -104,21 +97,15 @@ export function hoverLayers(geo: Geo): { lines: Spec; maps: Spec } {
 			id: "hover-maps",
 			type: "circle",
 			source: "hover-peek",
-			filter: ["==", ["geometry-type"], "Point"],
-			paint: {
-				// (zoom on the outside: MapLibre takes it nowhere else) the hovered map's ring wider than its neighbours'
-				"circle-radius": [
-					"interpolate",
-					["exponential", 2],
-					["zoom"],
-					zoomAt(geo, 0.25),
-					["case", ["get", "here"], 8, 5],
-					zoomAt(geo, 1.6),
-					["case", ["get", "here"], 20, 17],
-				],
-				...hollow("#5dcaa5", 2.5),
-			},
+			filter: ["all", ["==", ["geometry-type"], "Point"], ["!", ["get", "here"]]],
+			paint: { "circle-radius": ringRadius(geo, 5), ...hollow("#5dcaa5", 2.5) },
 		},
+		ring: ringSymbol(
+			"hover-ring",
+			"ring-hover",
+			{ source: "hover-peek", filter: ["all", ["==", ["geometry-type"], "Point"], ["get", "here"]] },
+			geo,
+		),
 	};
 }
 
