@@ -258,6 +258,7 @@ class QueryMixin:
             p = V["paths"][i]
             a, b = V["nodes"][p["a"]], V["nodes"][p["b"]]
             out["title"] = f"Path: map #{p['a']} - map #{p['b']}"
+            out["ends"] = [p["a"], p["b"]]  # (its box names both maps: user)
             # the whole path, for the selection to light it up end to end as the old window did (user)
             out["line"] = p.get("line") or [[a["x"], a["y"]], [b["x"], b["y"]]]
             lines += [
@@ -465,8 +466,14 @@ class QueryMixin:
         for k, p in enumerate(self.V["paths"]):
             if not self.path_shown(p, node_ok, fl):
                 continue
-            L = np.array(p.get("line") or [[N[p["a"]]["x"], N[p["a"]]["y"]], [N[p["b"]]["x"], N[p["b"]]["y"]]], float)
-            L[0], L[-1] = (N[p["a"]]["x"], N[p["a"]]["y"]), (N[p["b"]]["x"], N[p["b"]]["y"])
+            # the line the map draws (its stored line as it is), joined to its maps where its ends stop short: the
+            # ends were moved onto the maps, so a line ending away from its map (a trace stopping at the map's rim) was
+            # looked for along another line, and its long first leg couldn't be clicked (user: map #257 - #11923)
+            ends = np.array([[N[p["a"]]["x"], N[p["a"]]["y"]], [N[p["b"]]["x"], N[p["b"]]["y"]]], float)
+            L = np.array(p.get("line") or ends, float)
+            if np.hypot(*(L[0] - ends[1])) < np.hypot(*(L[0] - ends[0])):  # (stored from b to a)
+                ends = ends[::-1]
+            L = np.vstack([ends[:1], L, ends[1:]])
             lo, hi = L.min(axis=0) - bd, L.max(axis=0) + bd
             if not (lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1]):
                 continue
@@ -757,7 +764,7 @@ class QueryMixin:
 
         Returns:
             {"nodes": [{"id", "x", "y", "icons", "status", "count" (its icons, each one), "landmark"? {"kind",
-            "name"}}], "edges": [{"a", "b", "line"?}]}. (count and landmark: the map's tooltip, its rarity and kind.)
+            "name"}}], "edges": [{"a", "b", "id" (the path's), "line"?}]}. (count and landmark: the map's tooltip, its rarity and kind.)
         """
         fl = self._flags()
         N = self.V["nodes"]
@@ -781,9 +788,9 @@ class QueryMixin:
                 node["landmark"] = {"kind": self.V["landmarks"][marks[i]]["kind"], "name": self.landmark_name(marks[i])}
             nodes.append(node)
         edges = []
-        for p in self.V["paths"]:
+        for k, p in enumerate(self.V["paths"]):
             if self.path_shown(p, ok, fl):
-                e = {"a": p["a"], "b": p["b"]}
+                e = {"a": p["a"], "b": p["b"], "id": k}  # (id: the hover tip finds a path drawn under the mouse)
                 if len(p.get("line") or []) > 2:
                     e["line"] = p["line"]
                 edges.append(e)

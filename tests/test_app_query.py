@@ -116,6 +116,20 @@ def test_type_list_and_list_of_one_type(opened):
     assert s.list_type("No such type") == []
 
 
+def test_a_path_is_picked_along_the_line_drawn_even_where_it_stops_short_of_its_map(opened):
+    # (its ends were moved onto its maps, so a long first leg ending away from its map was looked for along another
+    # line: user, map #257 - #11923 on the crawl atlas couldn't be clicked)
+    s, _path, _pts = opened
+    k, p = next((k, p) for k, p in enumerate(s.V["paths"]) if p["a"] != p["b"])
+    a, b = s.V["nodes"][p["a"]], s.V["nodes"][p["b"]]
+    # a bent line: from beside map a (30 units off) straight out sideways, then to map b
+    off = (a["x"] - 30, a["y"])
+    bend = (off[0], (a["y"] + b["y"]) / 2 + 200)
+    p["line"] = [list(off), list(bend), [b["x"], b["y"]]]
+    mid = (off[0], off[1] + (bend[1] - off[1]) * 0.6)  # on its first leg, as drawn
+    assert s._pick_path(mid[0], mid[1], 2.0, s._flags()) == ("path", k)
+
+
 def test_a_bookmark_on_a_map_is_that_map(opened):
     # (its pin and the map were two selections on one spot: user)
     s, _path, pts = opened
@@ -146,6 +160,7 @@ def test_route_graph_holds_shown_maps_and_their_paths(opened):
     assert all(n["count"] >= len(n["icons"]) for n in g["nodes"])  # (each icon, not each type)
     assert all(set(n["landmark"]) == {"kind", "name"} for n in g["nodes"] if "landmark" in n)
     assert all(e["a"] in ids and e["b"] in ids for e in g["edges"])
+    assert all(s.V["paths"][e["id"]]["a"] == e["a"] for e in g["edges"])  # (the path's own id)
     assert any("line" in e for e in g["edges"])  # a bent path keeps its line
 
 
