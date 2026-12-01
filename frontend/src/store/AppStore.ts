@@ -108,6 +108,14 @@ export function useEditsRefused(): string | null {
 	return useAppStore(editsRefused);
 }
 
+/** The props of a control that starts an edit while editsRefused says no (none while edits can run): it stays where
+ * the mouse and the keyboard reach it, greyed out (aria-disabled: `disabled` took it out of reach of both, so its tip
+ * with the reason never showed: CodeRabbit), its tip is the reason, and using it says the reason as a brief note, as a
+ * refused map mode does (user's rule: one way). Spread after the control's own title and onClick. */
+export function refusedControl(why: string | null): { "aria-disabled"?: true; title?: string; onClick?: () => void } {
+	return why ? { "aria-disabled": true, title: why, onClick: () => useAppStore.getState().showError(why, true) } : {};
+}
+
 /** How the camera flies to a spot (flyTo). */
 export type FlyOptions = { clearTop?: number; tag?: string };
 

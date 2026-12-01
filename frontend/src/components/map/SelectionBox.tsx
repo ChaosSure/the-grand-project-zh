@@ -30,7 +30,7 @@ import { useMapView } from "@/hooks/map/UseMapView";
 import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import { infoLook, type MapLook } from "@/logic/MapRarity";
-import { useAppStore, useEditsRefused } from "@/store/AppStore";
+import { refusedControl, useAppStore, useEditsRefused } from "@/store/AppStore";
 import { BookmarkMark } from "./BookmarkMark";
 import { MapEditItems } from "./MapMenu";
 import {
@@ -310,7 +310,8 @@ function Contents({
 	// the timelapse in view: no edit (it only shows the atlas, user); hiding or showing a bookmark only changes its look
 	const refused = useEditsRefused();
 	const viewOnly = refused !== null;
-	const noEdit = refused ? { disabled: true, title: refused } : {};
+	// (a refused edit stays reachable, says why: refusedControl, spread after a button's own onClick)
+	const noEdit = refusedControl(refused);
 	// another map named here: the map goes there and it is selected
 	const goToMap = useGoToMap();
 	const node = info.kind === "node" ? info.id : (info.node ?? null);
@@ -393,9 +394,10 @@ function Contents({
 		<button
 			type="button"
 			aria-label="Delete"
-			disabled={!deletes.length}
-			title={refused ?? (deletes.length ? deletes.map((d) => d.label).join(" / ") : "Nothing here to delete")}
+			disabled={!deletes.length && !refused}
+			title={deletes.length ? deletes.map((d) => d.label).join(" / ") : "Nothing here to delete"}
 			onClick={deletes.length === 1 ? deletes[0].run : undefined}
+			{...noEdit}
 			className={`${SQUARE} poe-btn-red`}
 		>
 			<Trash2Icon className="size-4 text-red-300" aria-hidden />
@@ -512,7 +514,7 @@ function Contents({
 							Go to map
 						</Button>
 					) : (
-						<Button size="xs" {...noEdit} onClick={() => editBookmark(newBookmark(info, [info.x, info.y]))}>
+						<Button size="xs" onClick={() => editBookmark(newBookmark(info, [info.x, info.y]))} {...noEdit}>
 							<BookmarkIcon className="text-green-400" aria-hidden />
 							Bookmark
 						</Button>
@@ -544,7 +546,7 @@ function Contents({
 				</div>
 				<Separator rarity="normal" />
 				<div className="mt-1 grid grid-cols-2 gap-1.5">
-					<Button size="xs" {...noEdit} onClick={() => editBookmark(mark)}>
+					<Button size="xs" onClick={() => editBookmark(mark)} {...noEdit}>
 						<BookmarkIcon className="text-green-400" aria-hidden />
 						Edit bookmark
 					</Button>
@@ -610,7 +612,7 @@ function Contents({
 			</div>
 			{/* two equal columns: the gap between them is the box's middle (user) */}
 			<div className="mt-2 grid grid-cols-2 gap-1.5">
-				<Button size="xs" {...noEdit} onClick={() => editBookmark(mark ?? newBookmark(info, [info.x, info.y]))}>
+				<Button size="xs" onClick={() => editBookmark(mark ?? newBookmark(info, [info.x, info.y]))} {...noEdit}>
 					<BookmarkIcon className="text-green-400" aria-hidden />
 					{mark ? "Edit bookmark" : "Bookmark"}
 				</Button>
@@ -642,7 +644,6 @@ function Contents({
 						<Button
 							size="xs"
 							variant="destructive"
-							{...noEdit}
 							onClick={() =>
 								bookmarks.remove([mark.id as number], {
 									title: "Delete bookmark",
@@ -650,6 +651,7 @@ function Contents({
 									yes: "Delete",
 								})
 							}
+							{...noEdit}
 						>
 							<BookmarkXIcon aria-hidden />
 							Delete bookmark

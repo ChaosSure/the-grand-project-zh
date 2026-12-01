@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useAtlasActions } from "@/hooks/atlas/UseAtlasActions";
-import { type MapMode, useAppStore, useEditsRefused } from "@/store/AppStore";
+import { type MapMode, refusedControl, useAppStore, useEditsRefused } from "@/store/AppStore";
 
 type Tool = { kind: MapMode["kind"]; label: string; title: string; Icon: LucideIcon; start: () => void };
 
@@ -23,8 +23,8 @@ export function MapTools() {
 	const state = useAppState().data;
 	const mode = useAppStore((s) => s.mode);
 	const setMode = useAppStore((s) => s.setMode);
-	// the timelapse in view: the page's one check (it read the replay itself), its words in each tool's tip (the tools
-	// were only greyed out, with no reason: app check)
+	// the timelapse in view: the page's one check (it read the replay itself); a refused tool says why, in its tip and
+	// when used (refusedControl: it was only greyed out, with no reason: app check)
 	const refused = useEditsRefused();
 	const actions = useAtlasActions();
 	const open = !!state?.atlas;
@@ -88,11 +88,12 @@ export function MapTools() {
 						key={t.kind}
 						type="button"
 						aria-label={t.label}
-						title={t.kind !== "normal" && refused ? refused : t.title}
+						title={t.title}
 						aria-pressed={on}
 						data-on={on || undefined}
-						disabled={t.kind !== "normal" && (!open || refused !== null)}
+						disabled={t.kind !== "normal" && !open}
 						onClick={on && t.kind !== "normal" ? end : t.start}
+						{...(t.kind !== "normal" ? refusedControl(refused) : {})}
 						className="poe-tab"
 					>
 						<t.Icon className="size-4" aria-hidden />

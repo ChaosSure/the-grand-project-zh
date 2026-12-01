@@ -1,7 +1,7 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boxPlace, deleteMapText, detailsPlace, SelectionBox } from "@/components/map/SelectionBox";
-import { useAppStore } from "@/store/AppStore";
+import { TIMELAPSE_OPEN, useAppStore } from "@/store/AppStore";
 import { fakeMap } from "@/test/FakeMap";
 import { nodeInfo } from "@/test/Fixtures";
 import { geo, renderOnMap } from "@/test/RenderOnMap";
@@ -276,11 +276,18 @@ describe("SelectionBox", () => {
 			useAppStore.getState().select(marked);
 		});
 		await screen.findByRole("dialog");
-		expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
 		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull(); // (the gear: what it is, debug marks)
-		expect(screen.getByRole("button", { name: /Edit bookmark/ })).toBeDisabled();
-		expect(screen.getByRole("button", { name: /Delete bookmark/ })).toBeDisabled();
-		expect(screen.getByRole("button", { name: /Hide bookmark/ })).toBeEnabled(); // (only its look)
+		// greyed out, still reached by mouse and keyboard: the reason in the tip, and as a note when used (its tip never
+		// showed on a disabled button; CodeRabbit)
+		for (const name of ["Delete", /Edit bookmark/, /Delete bookmark/]) {
+			const b = screen.getByRole("button", { name });
+			expect(b).toHaveAttribute("aria-disabled", "true");
+			expect(b).toHaveAttribute("title", TIMELAPSE_OPEN);
+			expect(b).not.toHaveAttribute("disabled");
+		}
+		fireEvent.click(screen.getByRole("button", { name: /Edit bookmark/ }));
+		expect(useAppStore.getState()).toMatchObject({ bookmarkEdit: null, error: TIMELAPSE_OPEN, errorBrief: true });
+		expect(screen.getByRole("button", { name: /Hide bookmark/ })).not.toHaveAttribute("aria-disabled"); // (its look)
 		expect(screen.getByRole("button", { name: /Screenshots/ })).toBeEnabled();
 		act(() => useAppStore.setState({ replay: null }));
 	});
