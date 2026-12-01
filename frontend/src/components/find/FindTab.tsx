@@ -1,9 +1,11 @@
 import { XIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { GameIcon } from "@/components/common/GameIcon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { useAppClient } from "@/hooks/app/UseAppClient";
+import { findLine, logOnPage } from "@/hooks/app/UsePageLog";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useListType } from "@/hooks/find/UseListType";
 import { useSearch } from "@/hooks/find/UseSearch";
@@ -27,6 +29,19 @@ export function FindTab() {
 	const list = useListType(listed?.label ?? null);
 	const settings = useSettings();
 	const update = useUpdateSettings();
+	// the search as its box got the focus: said in the Log tab once the box loses it, if changed (user: once unfocused,
+	// not while typing); the x says it was cleared
+	const app = useAppClient();
+	const focusedWith = useRef<string | null>(null);
+	const unfocused = () => {
+		const was = focusedWith.current;
+		focusedWith.current = null;
+		if (was !== null && was.trim() !== text.trim()) logOnPage(app, [findLine(text)]);
+	};
+	const clearHere = () => {
+		if (text.trim() || query.trim()) logOnPage(app, [findLine("")]);
+		clear();
+	};
 
 	// typing settles for a moment before searching
 	useEffect(() => {
@@ -82,6 +97,10 @@ export function FindTab() {
 					placeholder="Find: a name, an icon, #12, or x, y"
 					value={text}
 					onChange={(e) => setText(e.target.value)}
+					onFocus={() => {
+						focusedWith.current = text;
+					}}
+					onBlur={unfocused}
 					onKeyDown={(e) => e.key === "Escape" && clear()}
 					className="poe-search pr-7 pl-6"
 				/>
@@ -89,7 +108,7 @@ export function FindTab() {
 					type="button"
 					aria-label="Clear the search"
 					title="Clear the search and the rings on the map (Esc)"
-					onClick={clear}
+					onClick={clearHere}
 					className="absolute top-1.5 right-3 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 				>
 					<XIcon className="size-4" />

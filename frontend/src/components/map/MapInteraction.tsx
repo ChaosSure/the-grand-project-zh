@@ -6,7 +6,7 @@ import { sameAtlas } from "@/api/Http";
 import type { ItemInfo } from "@/domain/map/ItemInfo";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
-import { logOnPage } from "@/hooks/app/UsePageLog";
+import { findLine, logOnPage } from "@/hooks/app/UsePageLog";
 import { usePlayer, useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { useAdjustRoute } from "@/hooks/map/UseAdjustRoute";
@@ -355,6 +355,7 @@ export function MapInteraction() {
 			// rings (as the search box's x) and box select's picks; before, the selection went first, Find on a second
 			const s = useAppStore.getState();
 			s.select(null);
+			if (s.findText.trim() || s.query.trim()) logOnPage(app, [findLine("")]); // (Find's own line: the store's says none)
 			s.clearFind();
 			s.setBoxPicked([]);
 			return true;

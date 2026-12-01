@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Meta, ReplaySettings } from "@/domain/app/Meta";
 import { useAppClient } from "@/hooks/app/UseAppClient";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useGeo } from "@/hooks/map/UseGeo";
 import { useCloseTimelapse } from "@/hooks/replay/UseCloseTimelapse";
 import { useFrames } from "@/hooks/replay/UseFrames";
@@ -383,7 +384,14 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 					<XIcon />
 				</Button>
 			</div>
-			<Timeline plan={plan} pos={pos} sessions={meta.colours.sessions} onSeek={seek} />
+			<Timeline
+				plan={plan}
+				pos={pos}
+				sessions={meta.colours.sessions}
+				onSeek={seek}
+				// (held and let go in the Log tab, not how it moved: user)
+				onHold={(held) => logOnPage(app, [held ? "Timelapse timeline clicked" : "Timelapse timeline let go"])}
+			/>
 			<div className="flex flex-wrap items-center gap-3">
 				{sel("order", "type", meta.replay.types)}
 				{sel("reveal", "reveal", meta.replay.reveals, st.type === "by time")}

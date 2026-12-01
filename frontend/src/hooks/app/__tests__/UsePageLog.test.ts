@@ -1,6 +1,6 @@
 import { waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { logOnPage, pageChanges } from "@/hooks/app/UsePageLog";
+import { findLine, logOnPage, pageChanges } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
 import { nodeInfo } from "@/test/Fixtures";
 
@@ -76,6 +76,11 @@ describe("pageChanges", () => {
 		const playing = { ...replay, playing: true };
 		expect(pageChanges({ ...st, replay: playing }, { ...st, replay })).toEqual(["Timelapse playing"]);
 		expect(pageChanges({ ...st, replay }, { ...st, replay: playing })).toEqual(["Timelapse paused"]);
+	});
+
+	it("Find's line: the search, or that it was cleared (one wording wherever it is said)", () => {
+		expect(findLine("  vaal ")).toBe('Find: searched "vaal"');
+		expect(findLine(" ")).toBe("Find: search cleared");
 	});
 
 	it("every line the page sends goes out after the ones before it, in one queue (one way for all)", async () => {

@@ -88,6 +88,13 @@ function routeChanges(r: AppStoreState["route"], was: AppStoreState["route"]): s
 	return [`Tracking ${what}: map #${r.path[0]} to map #${r.path[r.path.length - 1]}, ${r.message}`];
 }
 
+/** Find's line for a search: the search, once its box loses the focus (user: not while typing), or that it was
+ * cleared (its x, Esc, the map's Esc). One wording wherever it is said. */
+export function findLine(search: string): string {
+	const q = search.trim();
+	return q ? `Find: searched "${q}"` : "Find: search cleared";
+}
+
 // one request after another for every line the page sends: sent side by side, two could be logged the wrong way round
 let queue: Promise<unknown> = Promise.resolve();
 
