@@ -470,31 +470,42 @@ def test_a_waiting_screenshot_taken_logs_in_the_atlas_it_was_taken_from(session,
 
 def test_save_and_its_log_line_are_one_step_no_switch_between(session, two, monkeypatch):
     """Save, then its line, with nothing holding off a switch between them: an atlas opened meanwhile got the line
-    (CodeRabbit). One locked step now: a switch asked for during the save waits for its line."""
+    (CodeRabbit). One locked step now: a switch asked for during the save waits at the session lock, and the line is
+    written while the save still holds it (checked there, not by waiting a moment: CodeRabbit)."""
     a, b = two
     session.open_atlas(a)
     gen_a = session.generation
-    said: list = []
-    log = session.events.log
-    monkeypatch.setattr(
-        session.events, "log", lambda text, scope=None: (said.append((text, session.generation)), log(text, scope))
-    )
-    switching = threading.Thread(target=session.open_atlas, args=(b,))
+    at_lock = threading.Event()
+    take = session._lock.acquire
+
+    def acquire(*args, **kwargs):
+        if threading.current_thread().name == "switch":
+            at_lock.set()  # (the switch asks for the lock the save holds)
+        return take(*args, **kwargs)
+
+    monkeypatch.setattr(session._lock, "acquire", acquire)
+    switching = threading.Thread(target=session.open_atlas, args=(b,), name="switch", daemon=True)
     write = session.atlas.save
 
     def save(path):  # (another atlas asked for while it saves; opening B saves A again: once)
         write(path)
         if switching.ident is None:
             switching.start()
-            time.sleep(0.2)
+            assert at_lock.wait(5)  # (it waits at the lock now)
 
     monkeypatch.setattr(session.atlas, "save", save)
-    status = session.events.set_status
-    monkeypatch.setattr(session.events, "set_status", lambda text: (time.sleep(0.3), status(text)))
+    said: list = []
+    log = session.events.log
+
+    def logged(text, scope=None):  # (which atlas is open, and whether the save still holds the lock, as it is said)
+        said.append((text, session.generation, session._lock._is_owned()))
+        log(text, scope)
+
+    monkeypatch.setattr(session.events, "log", logged)
     session.save(said=True)
     switching.join(10)
-    assert session.generation != gen_a  # (B opened after it)
-    assert ("atlas saved", gen_a) in said
+    assert session.generation != gen_a  # (B opened once the save and its line were done)
+    assert ("atlas saved", gen_a, True) in said
 
 
 def test_a_change_made_for_a_is_refused_once_b_is_open(app):
