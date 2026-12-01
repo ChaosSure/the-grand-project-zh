@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { setAtlasGen } from "@/api/Http";
+import { StaleError } from "@/api/Http";
 import { useCloseTimelapse } from "@/hooks/replay/UseCloseTimelapse";
 import { useAppStore } from "@/store/AppStore";
 import { renderWithApp } from "@/test/RenderWithApp";
@@ -28,7 +28,6 @@ const open = () => useAppStore.setState({ replay: { plan: {} as never, pos: 0, p
 describe("useCloseTimelapse", () => {
 	afterEach(() => {
 		closed = undefined;
-		setAtlasGen(null);
 	});
 
 	it("tells the app, then closes the page's timelapse", async () => {
@@ -53,17 +52,15 @@ describe("useCloseTimelapse", () => {
 		expect(useAppStore.getState().replay).not.toBeNull();
 	});
 
-	it("another atlas came in while it closed: a timelapse open now is that atlas's and stays", async () => {
-		setAtlasGen(1);
+	it("another atlas came in while it closed (stale): a timelapse open now is that atlas's and stays (user)", async () => {
 		const { user } = renderWithApp(<Close />, {
-			"POST /api/replay/close": () => {
-				setAtlasGen(2); // (another atlas opened, and its timelapse with it)
-				return { ok: true };
-			},
+			// (the app refused the close made for the atlas before, or answered it after the page learned of another)
+			"POST /api/replay/close": () => new StaleError(),
 		});
 		open();
 		await user.click(screen.getByRole("button", { name: "close" }));
 		await waitFor(() => expect(closed).toBe(false));
 		expect(useAppStore.getState().replay).not.toBeNull();
+		expect(useAppStore.getState().error).toBeNull(); // (not an error: the page draws the new atlas)
 	});
 });

@@ -244,8 +244,14 @@ class ReplayMixin:
                         f"{st['reveal']}) over {len(self.atlas.frames)} screenshots")  # fmt: skip
         return self.replay_payload()
 
+    @atlas_edit(in_view=True)
     def replay_close(self) -> None:
-        """Close the replay (the map shows everything again: the tab goes back to the plain tiles)."""
+        """Close the replay (the map shows everything again: the tab goes back to the plain tiles).
+
+        Like every change, it belongs to the atlas it was made for (user): a close the page made for an atlas no longer
+        open is refused (StaleAtlas), checked under the lock with the close itself. The switch closed that atlas's
+        timelapse already; one open now is the new atlas's (it was closed by a late close for the atlas before).
+        """
         if getattr(self, "_replay_on", False):
             self._replay_on = False
             self._plan = None

@@ -8,6 +8,7 @@ import pytest
 
 from grand_project import cities
 from grand_project.app.constants import TIMELAPSE_VIEW_ONLY
+from grand_project.app.events import StaleAtlas
 from grand_project.app.session import AtlasSession
 from tests.test_app_session import timed_atlas
 
@@ -130,5 +131,28 @@ def test_a_job_queued_while_it_opens_waits_for_it_to_close(quiet_locks, tmp_path
         assert ran == []  # (held: the timelapse in view)
         s.replay_close()
         assert wait_until(lambda: ran == ["recheck_all"])
+    finally:
+        s.shutdown()
+
+
+def test_a_close_made_for_the_atlas_before_leaves_the_new_ones_open(quiet_locks, tmp_path):
+    """A close is its atlas's, as every change (user): made for A, it is refused once B is open, in the same locked
+    step as the close; B's own timelapse stays open."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    s = AtlasSession(settings={}, worker=False)
+    try:
+        s.open_atlas(timed_atlas(tmp_path / "a"))
+        s.replay_open()
+        gen_a = s.generation
+        s.open_atlas(timed_atlas(tmp_path / "b"))
+        assert not s.timelapse_open()  # (the switch closed A's)
+        s.replay_open()
+        with s._lock.expect(gen_a), pytest.raises(StaleAtlas):
+            s.replay_close()
+        assert s.timelapse_open()
+        with s._lock.expect(s.generation):
+            s.replay_close()
+        assert not s.timelapse_open()
     finally:
         s.shutdown()

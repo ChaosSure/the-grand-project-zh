@@ -70,7 +70,6 @@ GEN_FREE = (
     "/api/settings",
     "/api/quit",
     "/api/questions/",
-    "/api/replay/close",
     "/api/update",
 )
 

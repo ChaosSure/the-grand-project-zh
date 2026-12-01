@@ -435,6 +435,8 @@ def test_a_change_made_for_a_is_refused_once_b_is_open(app):
     assert st == 409 and json.loads(body)["stale"] is True
     st, _h, _body = call(srv, "/api/atlas/save", "POST", {}, {"X-Atlas-Gen": g_a})
     assert st == 409
+    # closing the timelapse too: it is the open atlas's (user: a late close for A closed B's)
+    assert call(srv, "/api/replay/close", "POST", {}, {"X-Atlas-Gen": g_a})[0] == 409
     srv.session.save()
     assert file_of(b)["bookmarks"] == before  # nothing of A's landed in B
     g_b = str(srv.session.generation)
@@ -458,7 +460,10 @@ def test_the_times_seen_picture_is_kept_per_atlas(app, tmp_path):
 
 def test_the_server_knows_which_calls_belong_to_no_atlas():
     assert all(p.startswith("/api/") for p in S.GEN_FREE)
-    assert not any("/api/atlas/save".startswith(p) or "/api/atlas/close".startswith(p) for p in S.GEN_FREE)
+    assert not any(
+        any(route.startswith(p) for route in ("/api/atlas/save", "/api/atlas/close", "/api/replay/close"))
+        for p in S.GEN_FREE
+    )
 
 
 def test_a_refused_switch_leaves_auto_add_on(session, two, monkeypatch):
