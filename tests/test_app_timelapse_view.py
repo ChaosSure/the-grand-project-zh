@@ -173,3 +173,13 @@ def test_it_doesnt_open_while_a_fix_seams_waits_to_start(quiet_locks, tmp_path):
         assert not s.timelapse_open() and s.seams_waiting()
     finally:
         s.shutdown()
+
+
+def test_a_page_loaded_while_it_is_open_is_told_so(viewing):
+    """A page reloaded with the timelapse open showed none while the app refused every edit (app check): the app says
+    what is open, for the page to bring it back (user); nothing once it is closed."""
+    s, _kept = viewing
+    p = s.replay_now()
+    assert p is not None and p["n_steps"] > 0 and p["n_steps"] == s.replay_payload()["n_steps"]
+    s.replay_close()
+    assert s.replay_now() is None

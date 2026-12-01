@@ -22,7 +22,12 @@ export function resetStore() {
 /** Renders a part of the page with a fake app behind it (routes: "METHOD /api/path" -> answer). The state and the
  * meta are there from the start, as after the page loaded. */
 export function renderWithApp(ui: ReactNode, routes: Record<string, unknown> = {}) {
-	const { http, calls } = fakeHttp({ "GET /api/state": state, "GET /api/meta": meta, ...routes });
+	const { http, calls } = fakeHttp({
+		"GET /api/state": state,
+		"GET /api/meta": meta,
+		"GET /api/replay": null, // (a page asks once whether a timelapse is open: useTimelapseBack)
+		...routes,
+	});
 	const client = createAppClient(http);
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY }, mutations: { retry: false } },

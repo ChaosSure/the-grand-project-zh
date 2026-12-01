@@ -262,6 +262,19 @@ class ReplayMixin:
             self._vector_steps = None
             self._scene3d_steps = None
 
+    def replay_now(self) -> dict | None:
+        """The open timelapse's plan (replay_payload), None when none is open: a page loaded while it is open (reloaded,
+        or crashed, with it open) brings it back (user). Opening another atlas closes it, so one open is the open
+        atlas's. Read without the session lock (a request that only reads: a job may hold it for long), the plan once.
+
+        Returns:
+            replay_payload() while it is open, else None.
+        """
+        if not getattr(self, "_replay_on", False):
+            return None
+        p = self.replay_payload()
+        return p if "n_steps" in p else None  # (closed between the two looks: no plan)
+
     @atlas_edit(in_view=True)
     def set_replay_settings(self, changes: dict) -> dict:
         """Change replay settings; the plan is worked out again when it depends on them.
