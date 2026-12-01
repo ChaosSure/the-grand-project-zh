@@ -68,15 +68,18 @@ describe("SelectionBox", () => {
 		expect(screen.getAllByText("Breach")).toHaveLength(1);
 		expect(box).toHaveTextContent("Paths: 2");
 		expect(screen.queryByRole("region", { name: "Details" })).not.toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: /map #13/ })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /#13/ })).not.toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Details" }));
 		const details = screen.getByRole("region", { name: "Details" });
 		expect(details).toHaveTextContent("Seen: in 2 of 2 screenshots");
 		expect(details).toHaveTextContent("Detected last: v1.31");
 		expect(details).toHaveTextContent("Detection reason: confirmed by several screenshots");
 		expect(details).toHaveTextContent("Position: 440, 200");
-		expect(screen.getByRole("button", { name: /map #11/ })).toBeInTheDocument(); // (the maps it connects to)
-		expect(screen.getByRole("button", { name: /map #13/ })).toHaveTextContent("map #13 · Map");
+		expect(screen.getByRole("button", { name: /#11/ })).toBeInTheDocument(); // (the maps it connects to)
+		// its number alone: "map" was said twice (user)
+		expect(screen.getByRole("button", { name: /#13/ })).toHaveTextContent(/^#13 · Map$/);
+		// room kept for the longest kind read whole, so opening the list didn't widen the box
+		expect(box.querySelector("[aria-hidden='true'].invisible")).toHaveTextContent("#00000 · Irradiated Map");
 	});
 
 	it("Bookmark, Route here and Screenshots act on it; Delete deletes a plain map after asking (user)", async () => {
@@ -135,7 +138,7 @@ describe("SelectionBox", () => {
 		const { user, calls } = renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));
 		await user.click(await screen.findByRole("button", { name: "Details" }));
-		await user.click(screen.getByRole("button", { name: /map #13/ }));
+		await user.click(screen.getByRole("button", { name: /#13/ }));
 		await waitFor(() =>
 			expect(calls.some((c) => c.path === "/api/info" && (c.params as { id: number }).id === 13)).toBe(true),
 		);

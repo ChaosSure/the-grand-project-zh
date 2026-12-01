@@ -33,7 +33,16 @@ import { infoLook, type MapLook } from "@/logic/MapRarity";
 import { useAppStore } from "@/store/AppStore";
 import { BookmarkMark } from "./BookmarkMark";
 import { MapEditItems } from "./MapMenu";
-import { IconLines, MapHeader, OneLineHeader, PathEnd, PathMark, PathsCount, Separator } from "./MapTooltip";
+import {
+	IconLines,
+	MapHeader,
+	MapRowRoom,
+	OneLineHeader,
+	PathEnd,
+	PathMark,
+	PathsCount,
+	Separator,
+} from "./MapTooltip";
 
 /** Screen px between the selected spot and the box's pointer. */
 const GAP = 18;
@@ -543,6 +552,8 @@ function Contents({
 						</>
 					)}
 					{info.kind === "node" && <PathsCount n={info.connected?.length ?? 0} />}
+					{/* (the box made wide enough for the list below beforehand: opening it doesn't widen the box) */}
+					{info.kind === "node" && <MapRowRoom />}
 					{info.kind === "node" && details && (
 						// ⋯ open: the maps its paths lead to, each with its kind (user); as wide as the box already is, so
 						// it doesn't move (app check: a longer line widened it and moved it over its spot)
@@ -551,6 +562,7 @@ function Contents({
 								<PathEnd
 									key={id}
 									id={id}
+									short
 									icons={routes.graph?.iconsOf(id) ?? []}
 									landmark={routes.graph?.landmarkOf(id)}
 									onClick={() => goToMap(id)}
