@@ -230,4 +230,27 @@ describe("HoverPeek", () => {
 		await act(async () => answer(3)); // (map 2's pillar: the old spot's answer)
 		expect(screen.getByRole("tooltip")).toHaveTextContent("Map #1");
 	});
+
+	it("a 3D spot waiting behind another pick keeps the count of the move that asked: a later flat tip stays (CodeRabbit)", async () => {
+		const { fm } = setup();
+		const answers: ((code: number) => void)[] = [];
+		fm.map.addLayer({
+			id: "models-3d-gl",
+			type: "custom",
+			pickAt: () => new Promise<number>((r) => answers.push(r)),
+		} as never);
+		await new Promise((r) => setTimeout(r, 50));
+		act(() => fm.map.jumpTo({ pitch: 50 }));
+		const move3d = (x: number) =>
+			act(() => fm.fire("mousemove", { point: { x, y: 50 }, originalEvent: { buttons: 0 } }));
+		move3d(100); // (asked)
+		move3d(110); // (waits behind it)
+		act(() => fm.map.jumpTo({ pitch: 0 })); // (flat again)
+		over(fm, 1);
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Map #1");
+		await act(async () => answers[0](3)); // (the first spot's answer: older than the flat move)
+		await waitFor(() => expect(answers).toHaveLength(2)); // (the waiting spot asked in its turn)
+		await act(async () => answers[1](4)); // (map 3: also from before the flat move)
+		expect(screen.getByRole("tooltip")).toHaveTextContent("Map #1");
+	});
 });

@@ -93,23 +93,23 @@ export function HoverPeek() {
 		}
 		return null;
 	};
-	// 3D: asked of the view's picture one at a time, the newest spot next. Every move and every leave is counted: an
-	// answer shows only if nothing happened after its pick began (one answering after the view went flat replaced the
-	// newer flat tip: CodeRabbit; the newest spot, the mouse off the map)
-	const queued = useRef<{ x: number; y: number } | null>(null);
+	// 3D: asked of the view's picture one at a time, the newest spot next. Every move and every leave is counted, and a
+	// spot keeps the count of the move that asked for it: its answer shows only if nothing happened after that move (one
+	// answering after the view went flat replaced the newer flat tip; a spot waiting behind another pick took the count
+	// of a later move: CodeRabbit)
+	const queued = useRef<{ x: number; y: number; move: number } | null>(null);
 	const asking = useRef(false);
 	const moves = useRef(0);
 	const pick3d = (x: number, y: number) => {
-		queued.current = { x, y };
+		queued.current = { x, y, move: moves.current };
 		if (asking.current) return;
 		asking.current = true;
 		void (async () => {
 			try {
 				for (let at = queued.current; at; at = queued.current) {
 					queued.current = null;
-					const asked = moves.current;
 					const hit = await pickDrawn3d(map, at.x, at.y);
-					if (asked === moves.current) show(hit, at.x, at.y);
+					if (at.move === moves.current) show(hit, at.x, at.y);
 				}
 			} finally {
 				asking.current = false;
