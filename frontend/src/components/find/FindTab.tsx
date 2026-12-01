@@ -38,8 +38,10 @@ export function FindTab() {
 		focusedWith.current = null;
 		if (was !== null && was.trim() !== text.trim()) logOnPage(app, [findLine(text)]);
 	};
+	// the x, or Esc in the box: cleared, said at once (Esc said nothing: CodeRabbit), and the box's blur says nothing more
 	const clearHere = () => {
 		if (text.trim() || query.trim()) logOnPage(app, [findLine("")]);
+		if (focusedWith.current !== null) focusedWith.current = "";
 		clear();
 	};
 
@@ -101,7 +103,7 @@ export function FindTab() {
 						focusedWith.current = text;
 					}}
 					onBlur={unfocused}
-					onKeyDown={(e) => e.key === "Escape" && clear()}
+					onKeyDown={(e) => e.key === "Escape" && clearHere()}
 					className="poe-search pr-7 pl-6"
 				/>
 				<button
