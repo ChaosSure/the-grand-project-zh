@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { createAppClient } from "@/api/AppClient";
 import { AppQueryKeys } from "@/api/AppQueryKeys";
+import { resetTimelapseOrder } from "@/hooks/replay/TimelapseOrder";
 import { AppClientProvider } from "@/providers/AppClientProvider";
 import { releaseHolds, useAppStore } from "@/store/AppStore";
 import { fakeHttp } from "./FakeHttp";
@@ -14,6 +15,7 @@ const initial = useAppStore.getState();
 /** Puts the page store back as it starts (after each test). */
 export function resetStore() {
 	releaseHolds(); // (held settings are kept outside the store: CodeRabbit)
+	resetTimelapseOrder(); // (so is what waits in the timelapse's order)
 	useAppStore.setState(initial, true);
 }
 

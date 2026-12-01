@@ -22,6 +22,7 @@ import {
 	drumSelected,
 	drumStops,
 	type FrameBox,
+	isTourTag,
 	TOUR_H,
 	TOUR_SEAM_VARS,
 	TOUR_SECS_MAX,
@@ -140,6 +141,7 @@ export function BookmarkTour() {
 		window.addEventListener("keydown", key);
 		return () => window.removeEventListener("keydown", key);
 	}, [on]);
+	useFlightEndsWithTour(on);
 
 	const flights = useTourFlights(stops);
 	if (!tour || !stop) return null;
@@ -164,6 +166,30 @@ export function BookmarkTour() {
 			<TourHeader key={`${tour.group} ${n}`} stops={stops} at={at} onGo={goTo} />
 		</div>
 	);
+}
+
+/** The tour over (closed, Esc, the timelapse opened, its group emptied, another atlas): its flight still on its way
+ * stops where it is, the camera no longer the tour's (it flew on under the timelapse just opened: CodeRabbit). Its own
+ * flight only (tagged): a drag or another flight that took over ended it already (MapLibre ends it, moveend). */
+function useFlightEndsWithTour(on: boolean): void {
+	const map = useAppStore((s) => s.map);
+	useEffect(() => {
+		if (!on || !map) return;
+		let flying = false;
+		const start = (e: unknown) => {
+			if (isTourTag(flyTag(e))) flying = true;
+		};
+		const end = (e: unknown) => {
+			if (isTourTag(flyTag(e))) flying = false;
+		};
+		map.on("movestart", start);
+		map.on("moveend", end);
+		return () => {
+			map.off("movestart", start);
+			map.off("moveend", end);
+			if (flying && mapAlive(map)) map.stop();
+		};
+	}, [on, map]);
 }
 
 /** Whether the camera's flight to stop `id` (tagged tourTag) is over: there, or stopped on its way (a drag, another

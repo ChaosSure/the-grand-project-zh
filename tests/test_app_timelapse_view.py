@@ -156,3 +156,20 @@ def test_a_close_made_for_the_atlas_before_leaves_the_new_ones_open(quiet_locks,
         assert not s.timelapse_open()
     finally:
         s.shutdown()
+
+
+def test_it_doesnt_open_while_a_fix_seams_waits_to_start(quiet_locks, tmp_path):
+    """A Fix seams queued to run after adding could start just as the timelapse opened: refused then, it was dropped
+    (CodeRabbit). The timelapse waits for one queued as for one running."""
+    s = AtlasSession(settings={}, worker=False)
+    try:
+        s.open_atlas(timed_atlas(tmp_path))
+        s._jobs.put(([], "recheck_all", s.generation))  # (adding runs)
+        assert s.fix_seams(after_adding=True) == "queued"
+        s._jobs.get()
+        s._jobs.task_done()  # (adding done, the queued Fix seams not started yet)
+        with pytest.raises(ValueError, match="wait until Fix seams is done"):
+            s.replay_open()
+        assert not s.timelapse_open() and s.seams_waiting()
+    finally:
+        s.shutdown()

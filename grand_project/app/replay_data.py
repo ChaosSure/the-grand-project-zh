@@ -234,7 +234,9 @@ class ReplayMixin:
         with self._admit:
             if self.working():
                 raise ValueError("wait until the screenshots being added are done")
-            if self.seams_running():
+            # (queued too: one waiting for adding started just as the timelapse opened, was refused and dropped,
+            # CodeRabbit; it waits for one queued as for one running)
+            if self.seams_running() or self.seams_waiting():
                 raise ValueError("wait until Fix seams is done")
             self._replay_on = True
         self._replan()
