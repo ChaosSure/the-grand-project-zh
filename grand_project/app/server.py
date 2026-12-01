@@ -566,10 +566,7 @@ class Handler(BaseHTTPRequestHandler):
     @route("POST", "/api/atlas/save")
     def post_save(self, q) -> None:
         """Save the atlas."""
-        self.S.save()
-        self.S.events.set_status(f"saved {self.S.path}" if self.S.path else "nothing to save")
-        if self.S.path:  # (Save in the atlas menu: its Log tab line, user's rule; the saves the app makes itself, none)
-            self.S.events.log("atlas saved")
+        self.S.save(said=True)  # (said in the Log tab, the save and its line one step: the saves the app makes, none)
         self._json({"ok": True})
 
     @route("POST", "/api/atlas/close")

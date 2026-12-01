@@ -443,6 +443,60 @@ def test_the_timelapse_answer_is_refused_when_another_atlas_opens_while_it_is_re
     assert st == 409 and json.loads(body)["stale"] is True
 
 
+def test_a_waiting_screenshot_taken_logs_in_the_atlas_it_was_taken_from(session, two, monkeypatch):
+    """Its line was written once the lock was let go, with the scope of whatever atlas was open by then: an atlas opened
+    right after got it (CodeRabbit). It keeps the scope it was taken in."""
+    from types import SimpleNamespace
+
+    a, b = two
+    session.open_atlas(a)
+    scope_a = session.opened.scope
+    session._pending_watch.append(SimpleNamespace(path=str(a.parent / "shot.png"), sha="sha-1"))
+    publish = session.events.publish
+
+    def switched(kind, data):  # (another atlas opened right after the lock was let go)
+        publish(kind, data)
+        if kind == "lists":
+            session.open_atlas(b)
+
+    monkeypatch.setattr(session.events, "publish", switched)
+    said: list = []
+    log = session.events.log
+    monkeypatch.setattr(session.events, "log", lambda text, scope=None: (said.append((text, scope)), log(text, scope)))
+    session.take_waiting(0)
+    assert session.opened.scope != scope_a  # (B open now)
+    assert ("took waiting screenshot shot.png to place by hand", scope_a) in said
+
+
+def test_save_and_its_log_line_are_one_step_no_switch_between(session, two, monkeypatch):
+    """Save, then its line, with nothing holding off a switch between them: an atlas opened meanwhile got the line
+    (CodeRabbit). One locked step now: a switch asked for during the save waits for its line."""
+    a, b = two
+    session.open_atlas(a)
+    gen_a = session.generation
+    said: list = []
+    log = session.events.log
+    monkeypatch.setattr(
+        session.events, "log", lambda text, scope=None: (said.append((text, session.generation)), log(text, scope))
+    )
+    switching = threading.Thread(target=session.open_atlas, args=(b,))
+    write = session.atlas.save
+
+    def save(path):  # (another atlas asked for while it saves; opening B saves A again: once)
+        write(path)
+        if switching.ident is None:
+            switching.start()
+            time.sleep(0.2)
+
+    monkeypatch.setattr(session.atlas, "save", save)
+    status = session.events.set_status
+    monkeypatch.setattr(session.events, "set_status", lambda text: (time.sleep(0.3), status(text)))
+    session.save(said=True)
+    switching.join(10)
+    assert session.generation != gen_a  # (B opened after it)
+    assert ("atlas saved", gen_a) in said
+
+
 def test_a_change_made_for_a_is_refused_once_b_is_open(app):
     srv, a, b = app
     g_a = str(srv.session.generation)

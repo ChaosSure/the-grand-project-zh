@@ -411,11 +411,23 @@ class AtlasSession(
         """
         return (job.gen if isinstance(job, Opened) else job) == self.opened.gen
 
-    def save(self) -> None:
-        """Save the open atlas (if any)."""
-        if self.atlas is not None and self.path is not None:
-            with self._lock:
-                self.atlas.save(self.path)
+    def save(self, said: bool = False) -> None:
+        """Save the open atlas (if any).
+
+        Args:
+            said: Say it in the status bar and the Log tab (Save in the atlas menu), in the same locked step as the
+                save: an atlas opened between them got the line (CodeRabbit). Under the session lock, not the switch
+                lock: a save waits for a job, and quick actions (the page's log lines) mustn't wait with it.
+        """
+        with self._lock:
+            if self.atlas is None or self.path is None:
+                if said:
+                    self.events.set_status("nothing to save")
+                return
+            self.atlas.save(self.path)
+            if said:
+                self.events.set_status(f"saved {self.path}")
+                self.events.log("atlas saved")
 
     def close(self) -> None:
         """Close the open atlas: stop auto-add and Fix seams, save, and clear everything that belonged to it.

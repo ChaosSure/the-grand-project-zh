@@ -1,5 +1,6 @@
 import { waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { setAtlasGen } from "@/api/Http";
 import { findLine, logOnPage, pageChanges } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
 import { nodeInfo } from "@/test/Fixtures";
@@ -98,5 +99,25 @@ describe("pageChanges", () => {
 		await waitFor(() => expect(sent).toEqual([["first"]])); // (the second waits for the first)
 		release();
 		await waitFor(() => expect(sent).toEqual([["first"], ["second"]]));
+	});
+
+	it("a line still waiting when another atlas opens is dropped, never written into its log (CodeRabbit)", async () => {
+		setAtlasGen(1);
+		const sent: string[][] = [];
+		let release: () => void = () => {};
+		const app = {
+			log: vi.fn((lines: string[]) => {
+				sent.push(lines);
+				return lines[0] === "held" ? new Promise<void>((r) => (release = r)) : Promise.resolve();
+			}),
+		};
+		logOnPage(app as never, ["held"]);
+		logOnPage(app as never, ["said in atlas 1"]);
+		await waitFor(() => expect(sent).toEqual([["held"]]));
+		setAtlasGen(2); // (another atlas opened while it waited)
+		logOnPage(app as never, ["said in atlas 2"]);
+		release();
+		await waitFor(() => expect(sent).toEqual([["held"], ["said in atlas 2"]]));
+		setAtlasGen(null);
 	});
 });

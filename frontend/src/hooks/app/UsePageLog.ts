@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { AppClient } from "@/api/AppClient";
+import { sameAtlas } from "@/api/Http";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import type { MapMode, Tour } from "@/store/AppStore";
 import { type AppStoreState, useAppStore } from "@/store/AppStore";
@@ -103,7 +104,11 @@ let queue: Promise<unknown> = Promise.resolve();
  * a panel shown), in one order (user's rule: every change made through an input has its line). */
 export function logOnPage(app: AppClient, lines: string[]): void {
 	if (!lines.length) return;
-	queue = queue.then(() => app.log(lines)).catch(() => {});
+	// sent only while the atlas it was said in is still open, checked in the same step as the send (the request then
+	// carries that atlas, and the app refuses it once another is open); dropped otherwise, never written into the next
+	// atlas's log (it waited in the queue and went out with the atlas of then: CodeRabbit)
+	const same = sameAtlas();
+	queue = queue.then(() => (same() ? app.log(lines) : undefined)).catch(() => {});
 }
 
 /** Tell the app what you do on the page, for the Log tab and the log file (user: "every user made change should be
