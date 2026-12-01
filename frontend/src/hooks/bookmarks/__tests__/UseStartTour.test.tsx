@@ -18,9 +18,22 @@ describe("useStartTour", () => {
 		const { user, calls } = renderWithApp(<Start />, { "POST /api/replay/close": { ok: true } });
 		useAppStore.setState({ replay: { plan: {} as never, pos: 0, playing: false, recording: false } });
 		await user.click(screen.getByRole("button", { name: "tour" }));
+		await waitFor(() => expect(useAppStore.getState().tour).toMatchObject({ group: "Boss", playing: false }));
 		expect(useAppStore.getState().replay).toBeNull();
-		expect(useAppStore.getState().tour).toMatchObject({ group: "Boss", playing: false });
-		await waitFor(() => expect(calls.some((c) => c.path === "/api/replay/close")).toBe(true));
+		expect(calls.some((c) => c.path === "/api/replay/close")).toBe(true);
+	});
+
+	it("the timelapse not closed (the app's error): no tour", async () => {
+		const { user } = renderWithApp(<Start />, {
+			"POST /api/replay/close": () => {
+				throw new Error("the app is busy");
+			},
+		});
+		useAppStore.setState({ replay: { plan: {} as never, pos: 0, playing: false, recording: false } });
+		await user.click(screen.getByRole("button", { name: "tour" }));
+		await waitFor(() => expect(useAppStore.getState().error).toMatch(/busy/));
+		expect(useAppStore.getState().tour).toBeNull();
+		expect(useAppStore.getState().replay).not.toBeNull();
 	});
 
 	it("with no timelapse open, the app isn't asked to close one", async () => {

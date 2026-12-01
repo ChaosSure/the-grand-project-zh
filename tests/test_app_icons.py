@@ -247,3 +247,14 @@ def test_the_ring_cache_keeps_only_the_current_art_versions_rings():
     assert ("an older version", "special") not in icons._FRAMES
     assert (icons.icon_art_version(), "special") in icons._FRAMES
     icons._FRAMES.clear()
+
+
+def test_a_ring_let_go_between_looking_and_reading_is_measured_again(monkeypatch):
+    """Another request letting a ring go between a look and a read raised KeyError (CodeRabbit): one read."""
+
+    class GoneOnRead(dict):
+        def __contains__(self, key) -> bool:  # (it looks there, then it is gone)
+            return True
+
+    monkeypatch.setattr(icons, "_FRAMES", GoneOnRead())
+    assert icons._frame("special") is not None

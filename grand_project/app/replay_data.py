@@ -229,11 +229,14 @@ class ReplayMixin:
         """
         if not self.atlas or not self.atlas.frames:
             raise ValueError("no screenshots to replay")
-        if self.working():
-            raise ValueError("wait until the screenshots being added are done")
-        if self.seams_running():
-            raise ValueError("wait until Fix seams is done")
-        self._replay_on = True
+        # the check and the claim in one step, no job admitted between them (one queued then started and changed the
+        # atlas in view: CodeRabbit); a job queued after it waits in the worker until it is closed
+        with self._admit:
+            if self.working():
+                raise ValueError("wait until the screenshots being added are done")
+            if self.seams_running():
+                raise ValueError("wait until Fix seams is done")
+            self._replay_on = True
         self._replan()
         p = self._plan
         st = self.replay_settings()

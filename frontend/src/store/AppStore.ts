@@ -133,8 +133,9 @@ export interface AppStoreState {
 	/** The bookmarks there are now: a saved route deleted ends what was going on with it (tracking it, lit up,
 	 * adjusting it). */
 	bookmarksAre: (ids: Set<number>) => void;
-	/** Select what a click loads, unless something else was selected (or clicked) meanwhile (CodeRabbit). */
-	selectLoaded: (load: Promise<ItemInfo>) => Promise<void>;
+	/** Select what a click loads, unless something else was selected (or clicked) meanwhile (CodeRabbit). Resolves true
+	 * when this load was selected (go to map flies only then: useGoToMap). */
+	selectLoaded: (load: Promise<ItemInfo>) => Promise<boolean>;
 	results: ResultRow[];
 	resultsTitle: string;
 	setResults: (rows: ResultRow[], title: string) => void;
@@ -295,7 +296,9 @@ export const useAppStore = create<AppStoreState>()((set) => ({
 	selectLoaded: async (load) => {
 		const mine = ++selectSeq;
 		const info = await load;
-		if (mine === selectSeq) set({ selected: info, routeLit: null });
+		if (mine !== selectSeq) return false;
+		set({ selected: info, routeLit: null });
+		return true;
 	},
 	routeLit: null,
 	bookmarksAre: (ids) =>

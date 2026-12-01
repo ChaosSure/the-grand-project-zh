@@ -105,3 +105,30 @@ def test_work_queued_while_it_is_in_view_runs_once_it_is_closed(quiet_locks, tmp
         assert wait_until(lambda: ran == ["recheck_all"] and not s.working())
     finally:
         s.shutdown()
+
+
+def test_a_job_queued_while_it_opens_waits_for_it_to_close(quiet_locks, tmp_path, monkeypatch):
+    """A job admitted between the timelapse's check and its flag started and changed the atlas in view (CodeRabbit):
+    the admission waits for the flag, and the job then for the timelapse to close."""
+    import threading
+
+    s = AtlasSession(settings={}, worker=True)
+    try:
+        s.open_atlas(timed_atlas(tmp_path))
+        ran = []
+        monkeypatch.setattr(s, "run_job", lambda paths, mode: ran.append(mode))
+
+        def working() -> bool:  # (no work yet; a job queued right after the check)
+            t = threading.Thread(target=s._queue_job, args=([], "recheck_all"))
+            t.start()
+            t.join(0.3)
+            return False
+
+        monkeypatch.setattr(s, "working", working)
+        s.replay_open()
+        time.sleep(0.6)
+        assert ran == []  # (held: the timelapse in view)
+        s.replay_close()
+        assert wait_until(lambda: ran == ["recheck_all"])
+    finally:
+        s.shutdown()

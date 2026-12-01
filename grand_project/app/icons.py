@@ -218,6 +218,7 @@ def _cut_to_art(im: Image.Image) -> Image.Image:
 
 
 _FRAMES: dict[tuple[str, str], tuple | None] = {}  # (art version, ring name) -> _frame's ring, or None
+_MISSING = object()  # (not in _FRAMES: None there is a ring that isn't there)
 
 
 def _frame(kind: str = "") -> tuple | None:
@@ -228,8 +229,9 @@ def _frame(kind: str = "") -> tuple | None:
     measures it too, where it took a ring not there yet and drew the plain one, kept a year (self review).
     """
     key = (icon_art_version(), kind)
-    if key in _FRAMES:
-        return _FRAMES[key]
+    hit = _FRAMES.get(key, _MISSING)  # (one look: another request may let it go between two, CodeRabbit)
+    if hit is not _MISSING:
+        return hit
     ring = None
     with contextlib.suppress(OSError, ValueError):
         im = Image.open(rc_paths.ref("atlas_icon_content") / f"atlasiconframe{kind}.webp").convert("RGBA")

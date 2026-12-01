@@ -279,7 +279,7 @@ export function BookmarksTab() {
 							</button>
 							{/* its tour: the camera from one bookmark to the next (BookmarkTour) */}
 							{g.items.some((b) => !b.route) && (
-								<RowAction label={`Tour ${g.name}`} onClick={() => startTour(g.name)}>
+								<RowAction label={`Tour ${g.name}`} onClick={() => void startTour(g.name)}>
 									<PlayIcon className="size-4" />
 								</RowAction>
 							)}
