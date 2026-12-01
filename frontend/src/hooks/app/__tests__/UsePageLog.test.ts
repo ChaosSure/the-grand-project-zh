@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { pageChanges } from "@/hooks/app/UsePageLog";
+import { waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { logOnPage, pageChanges } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
 import { nodeInfo } from "@/test/Fixtures";
 
@@ -71,5 +72,26 @@ describe("pageChanges", () => {
 		expect(pageChanges({ ...st, replay }, { ...st, replay: null })).toEqual(["Timelapse opened"]);
 		expect(pageChanges({ ...st, replay: { ...replay, pos: 3 } }, { ...st, replay })).toEqual([]); // (playing)
 		expect(pageChanges({ ...st, replay: null }, { ...st, replay })).toEqual(["Timelapse closed"]);
+		// played and paused: inputs too (user's rule); seeking is a drag, not logged
+		const playing = { ...replay, playing: true };
+		expect(pageChanges({ ...st, replay: playing }, { ...st, replay })).toEqual(["Timelapse playing"]);
+		expect(pageChanges({ ...st, replay }, { ...st, replay: playing })).toEqual(["Timelapse paused"]);
+	});
+
+	it("every line the page sends goes out after the ones before it, in one queue (one way for all)", async () => {
+		const sent: string[][] = [];
+		let release: () => void = () => {};
+		const app = {
+			log: vi.fn((lines: string[]) => {
+				sent.push(lines);
+				return lines[0] === "first" ? new Promise<void>((r) => (release = r)) : Promise.resolve();
+			}),
+		};
+		logOnPage(app as never, ["first"]);
+		logOnPage(app as never, []); // (nothing to say: nothing sent)
+		logOnPage(app as never, ["second"]);
+		await waitFor(() => expect(sent).toEqual([["first"]])); // (the second waits for the first)
+		release();
+		await waitFor(() => expect(sent).toEqual([["first"], ["second"]]));
 	});
 });

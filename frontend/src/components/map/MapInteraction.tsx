@@ -6,6 +6,7 @@ import { sameAtlas } from "@/api/Http";
 import type { ItemInfo } from "@/domain/map/ItemInfo";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { usePlayer, useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { useAdjustRoute } from "@/hooks/map/UseAdjustRoute";
@@ -445,7 +446,7 @@ export function MapInteraction() {
 		const l = lasso;
 		setLasso(null);
 		setMode({ kind: "normal" });
-		if (l && biome === null) app.log(["Biome select: cancelled, nothing changed"]).catch(() => {});
+		if (l && biome === null) logOnPage(app, ["Biome select: cancelled, nothing changed"]);
 		if (!l || biome === null) return;
 		try {
 			await app.setBiome(l.polygon, biome);

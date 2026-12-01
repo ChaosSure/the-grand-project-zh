@@ -461,6 +461,7 @@ def test_a_change_made_for_a_is_refused_once_b_is_open(app):
     st, _h, _body = call(srv, "/api/bookmarks", "POST", {"x": 50, "y": 50, "name": "for B"}, {"X-Atlas-Gen": g_b})
     assert st == 200
     assert call(srv, "/api/atlas/save", "POST", {})[0] == 200  # (no header: an older page or a script)
+    assert srv.session.events.log_lines[-1].endswith("atlas saved")  # (Save, in the Log tab: user's rule)
     # not about one atlas: settings and answering a question go through with an old generation
     assert call(srv, "/api/settings", "PATCH", {"ui": {"labels": True}}, {"X-Atlas-Gen": g_a})[0] == 200
 

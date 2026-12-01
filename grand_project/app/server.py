@@ -484,6 +484,7 @@ class Handler(BaseHTTPRequestHandler):
     @route("POST", "/api/quit")
     def post_quit(self, q) -> None:
         """Save everything and stop the app."""
+        self.S.events.log("quit the app")  # (in the log file: the Log tab goes with the app)
         self._json({"ok": True})
         threading.Thread(target=self.server.quit, daemon=True).start()  # type: ignore[attr-defined]
 
@@ -567,6 +568,8 @@ class Handler(BaseHTTPRequestHandler):
         """Save the atlas."""
         self.S.save()
         self.S.events.set_status(f"saved {self.S.path}" if self.S.path else "nothing to save")
+        if self.S.path:  # (Save in the atlas menu: its Log tab line, user's rule; the saves the app makes itself, none)
+            self.S.events.log("atlas saved")
         self._json({"ok": True})
 
     @route("POST", "/api/atlas/close")

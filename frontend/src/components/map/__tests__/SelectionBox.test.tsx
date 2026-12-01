@@ -91,6 +91,27 @@ describe("SelectionBox", () => {
 		expect(box.querySelector("[aria-hidden='true'].invisible")).toHaveTextContent("#00000 · Irradiated Map");
 	});
 
+	it("Details and Screenshots, clicked, each write a Log tab line (user's rule: every change made through an input)", async () => {
+		const { user, calls } = renderOnMap(
+			<SelectionBox />,
+			on({ "GET /api/info": map, "POST /api/log": { ok: true } }),
+			fm,
+		);
+		act(() => useAppStore.getState().select(map));
+		await screen.findByRole("dialog");
+		await user.click(screen.getByRole("button", { name: "Details" }));
+		await user.click(screen.getByRole("button", { name: "Details" }));
+		await user.click(screen.getByRole("button", { name: "Screenshots" }));
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		await waitFor(() =>
+			expect(said()).toEqual([
+				`Details of ${map.title} shown`,
+				`Details of ${map.title} hidden`,
+				`Screenshots of ${map.title} shown`,
+			]),
+		);
+	});
+
 	it("Bookmark, Route here and Screenshots act on it; Delete deletes a plain map after asking (user)", async () => {
 		const { user, calls } = renderOnMap(
 			<SelectionBox />,

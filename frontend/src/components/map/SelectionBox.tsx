@@ -23,6 +23,7 @@ import type { ItemInfo } from "@/domain/map/ItemInfo";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useMeta } from "@/hooks/app/UseMeta";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useBookmarkActions } from "@/hooks/bookmarks/UseBookmarkActions";
 import { useInfo } from "@/hooks/find/UseInfo";
 import { useGoToMap } from "@/hooks/map/UseGoToMap";
@@ -413,7 +414,11 @@ function Contents({
 			aria-label="Details"
 			aria-expanded={details}
 			title={details ? "Hide the details" : "Details: the maps it connects to, how it was found"}
-			onClick={() => setDetails(!details)}
+			onClick={() => {
+				setDetails(!details);
+				// (a panel shown or hidden by a click: its Log tab line, user's rule)
+				logOnPage(app, [`Details of ${info.title} ${details ? "hidden" : "shown"}`]);
+			}}
 			className={SQUARE}
 		>
 			<EllipsisIcon className="size-4" aria-hidden />
@@ -448,7 +453,13 @@ function Contents({
 			deleteButton
 		);
 	const screenshots = (
-		<Button size="xs" onClick={() => showSources([info.x, info.y])}>
+		<Button
+			size="xs"
+			onClick={() => {
+				showSources([info.x, info.y]);
+				logOnPage(app, [`Screenshots of ${info.title} shown`]);
+			}}
+		>
 			<ImagesIcon className="text-blue-400" aria-hidden />
 			Screenshots
 		</Button>

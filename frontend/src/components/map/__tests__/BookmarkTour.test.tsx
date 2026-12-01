@@ -111,13 +111,16 @@ describe("BookmarkTour", () => {
 	});
 
 	it("← → step it, Esc or its x ends it", async () => {
-		const { user } = renderWithApp(<BookmarkTour />, app);
+		const { user, calls } = renderWithApp(<BookmarkTour />, { ...app, "POST /api/log": { ok: true } });
 		start();
 		const bar = await screen.findByRole("toolbar", { name: "Bookmark tour" });
 		key("ArrowRight");
 		expect(bar).toHaveTextContent("stop 2 of 3");
 		key("ArrowLeft");
 		expect(bar).toHaveTextContent("stop 1 of 3");
+		// each move you made has its Log tab line (user's rule; playing on by itself: none)
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		await waitFor(() => expect(said()).toEqual(["Bookmark tour: on to second", "Bookmark tour: on to first"]));
 		key("Escape");
 		expect(useAppStore.getState().tour).toBeNull();
 		start();

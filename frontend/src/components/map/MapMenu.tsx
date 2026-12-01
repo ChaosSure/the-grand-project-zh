@@ -13,6 +13,7 @@ import {
 import type { Meta } from "@/domain/app/Meta";
 import type { ItemInfo } from "@/domain/map/ItemInfo";
 import { useAppClient } from "@/hooks/app/UseAppClient";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useBookmarkActions } from "@/hooks/bookmarks/UseBookmarkActions";
 import { useDebugMarks } from "@/hooks/debug/UseDebugMarks";
 import { useGoToMap } from "@/hooks/map/UseGoToMap";
@@ -82,7 +83,7 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 					const item = (e.target as HTMLElement).closest("[role=menuitem]");
 					if (!item || item.hasAttribute("aria-haspopup")) return;
 					const on = hit ? hit.title : `the spot (${Math.round(at[0])}, ${Math.round(at[1])})`;
-					app.log([`Right-click menu on ${on}: ${item.textContent?.replace(/^● /, "")}`]).catch(() => {});
+					logOnPage(app, [`Right-click menu on ${on}: ${item.textContent?.replace(/^● /, "")}`]);
 				}}
 			>
 				{peek && <div className="-mx-1 -mt-1 mb-1">{peek}</div>}

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { AppClient } from "@/api/AppClient";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import type { MapMode, Tour } from "@/store/AppStore";
 import { type AppStoreState, useAppStore } from "@/store/AppStore";
@@ -52,6 +53,8 @@ export function pageChanges(s: AppStoreState, before: AppStoreState): string[] {
 	if (s.routeLit !== before.routeLit)
 		out.push(s.routeLit !== null ? "Saved route lit up" : "Saved route no longer lit");
 	if (!!s.replay !== !!before.replay) out.push(s.replay ? "Timelapse opened" : "Timelapse closed");
+	else if (s.replay && before.replay && s.replay.playing !== before.replay.playing)
+		out.push(s.replay.playing ? "Timelapse playing" : "Timelapse paused");
 	if (s.error && s.error !== before.error) out.push(`Error shown: ${s.error}`);
 	return out;
 }
@@ -85,17 +88,20 @@ function routeChanges(r: AppStoreState["route"], was: AppStoreState["route"]): s
 	return [`Tracking ${what}: map #${r.path[0]} to map #${r.path[r.path.length - 1]}, ${r.message}`];
 }
 
+// one request after another for every line the page sends: sent side by side, two could be logged the wrong way round
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Send lines to the Log tab, after those sent before (a log line never bothers you with an error). The one way the
+ * page logs: what the store says (usePageLog) and what a control does that the store doesn't hold (a menu's choice,
+ * a panel shown), in one order (user's rule: every change made through an input has its line). */
+export function logOnPage(app: AppClient, lines: string[]): void {
+	if (!lines.length) return;
+	queue = queue.then(() => app.log(lines)).catch(() => {});
+}
+
 /** Tell the app what you do on the page, for the Log tab and the log file (user: "every user made change should be
  * listed"). Sent at once, so the lines keep their order with the app's own (a biome drawn after its selection). */
 export function usePageLog() {
 	const app = useAppClient();
-	useEffect(() => {
-		// one request after another: sent side by side, two could be logged the wrong way round
-		let queue: Promise<unknown> = Promise.resolve();
-		return useAppStore.subscribe((s, before) => {
-			const lines = pageChanges(s, before);
-			if (!lines.length) return;
-			queue = queue.then(() => app.log(lines)).catch(() => {}); // (a log line never bothers you with an error)
-		});
-	}, [app]);
+	useEffect(() => useAppStore.subscribe((s, before) => logOnPage(app, pageChanges(s, before))), [app]);
 }

@@ -355,10 +355,13 @@ def test_debug_marks(session, tmp_path):
     assert (a["id"], b["id"]) == (1, 2) and (a["x"], a["y"]) == (round(pts[3][0], 1), round(pts[3][1], 1))
     session.delete_debug_mark(1)
     assert [m["id"] for m in session.debug_marks()] == [2]
+    assert session.events.log_lines[-1].endswith("debug mark D1 deleted")  # (each in the Log tab: user's rule)
     assert session.add_debug_mark("missing map", "other", "", x=5, y=5)["id"] == 3  # never reused
+    assert session.events.log_lines[-1].endswith("debug mark D3 added: missing map (other)")
     backup = session.clear_debug_marks()
     assert backup and not session.debug_marks()
     assert len(json.loads((core.atlas_files(path) / backup).read_text())) == 2
+    assert session.events.log_lines[-1].endswith(f"debug marks cleared ({backup} keeps a copy)")
 
 
 def test_saved_atlases_and_folders(session, tmp_path):
