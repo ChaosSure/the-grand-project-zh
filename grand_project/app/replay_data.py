@@ -239,7 +239,13 @@ class ReplayMixin:
             if self.seams_running() or self.seams_waiting():
                 raise ValueError("wait until Fix seams is done")
             self._replay_on = True
-        self._replan()
+        try:
+            self._replan()
+        except Exception:
+            # (claimed before its plan is worked out: one whose plan failed stayed claimed, refusing every edit with no
+            # timelapse on the page to close)
+            self._replay_drop()
+            raise
         p = self._plan
         st = self.replay_settings()
         self.events.log(f"timelapse: {p.n_steps} steps ({st['type']}, {st['per_step']} per step, reveal by "
@@ -255,25 +261,36 @@ class ReplayMixin:
         timelapse already; one open now is the new atlas's (it was closed by a late close for the atlas before).
         """
         if getattr(self, "_replay_on", False):
-            self._replay_on = False
-            self._plan = None
-            self._replay_steps = None
-            self._source_sync("replay")
-            self._vector_steps = None
-            self._scene3d_steps = None
+            self._replay_drop()
+
+    def _replay_drop(self) -> None:
+        """Let the timelapse go (closed, or its plan failed as it opened): edits run again, the map's tiles go back to
+        the plain ones. Called under the session lock."""
+        self._replay_on = False
+        self._plan = None
+        self._replay_steps = None
+        self._source_sync("replay")
+        self._vector_steps = None
+        self._scene3d_steps = None
 
     def replay_now(self) -> dict | None:
-        """The open timelapse's plan (replay_payload), None when none is open: a page loaded while it is open (reloaded,
-        or crashed, with it open) brings it back (user). Opening another atlas closes it, so one open is the open
-        atlas's. Read without the session lock (a request that only reads: a job may hold it for long), the plan once.
+        """The open timelapse's plan, None when none is open: a page loaded while one is open (reloaded, or crashed,
+        with it open) brings it back (user). Opening another atlas closes it, so one open is the open atlas's (the
+        server checks the answer's atlas as it does the state's: get_replay).
+
+        The session lock is taken only while one is open: no job holds it then (jobs wait for the timelapse to close),
+        so the read waits only for an open, a close or a settings change under way and never reads half of one (a page
+        loaded while it opened was told none was open, the app then in timelapse mode with none on the page; one loaded
+        while it closed got an error: CodeRabbit). With none open it isn't taken (a job may hold it for long); an open
+        claims the timelapse first thing under it.
 
         Returns:
-            replay_payload() while it is open, else None.
+            replay_payload() while a timelapse is open, else None.
         """
-        if not getattr(self, "_replay_on", False):
+        if not self.timelapse_open():
             return None
-        p = self.replay_payload()
-        return p if "n_steps" in p else None  # (closed between the two looks: no plan)
+        with self._lock:
+            return self.replay_payload() if self.timelapse_open() else None
 
     @atlas_edit(in_view=True)
     def set_replay_settings(self, changes: dict) -> dict:

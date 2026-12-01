@@ -1064,7 +1064,12 @@ class Handler(BaseHTTPRequestHandler):
     @route("GET", "/api/replay")
     def get_replay(self, q) -> None:
         """The open timelapse's plan, null when none is open (a page loaded meanwhile brings it back)."""
-        self._json(self.S.replay_now())
+        gen = self.S.generation
+        plan = self.S.replay_now()
+        if self.S.generation != gen:  # another atlas opened while it was read: refused, never a mix (CodeRabbit)
+            raise StaleAtlas()
+        self._resp_gen = gen
+        self._json(plan)
 
     @route("PATCH", "/api/replay")
     def patch_replay(self, q) -> None:

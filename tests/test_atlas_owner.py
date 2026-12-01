@@ -425,6 +425,24 @@ def test_every_answer_says_which_atlas_it_is_for(app):
     assert call(srv, "/api/types")[1]["X-Atlas-Gen"] == str(srv.session.generation)
 
 
+def test_the_timelapse_answer_is_refused_when_another_atlas_opens_while_it_is_read(app, monkeypatch):
+    """Checked as the state's answer is: an atlas opened while it was read paired the old one's timelapse with the new
+    one's stamp (CodeRabbit); refused instead (the page asks again)."""
+    srv, _a, b = app
+    read = srv.session.replay_now
+
+    def switched():  # (another atlas opened while it was read)
+        plan = read()
+        srv.session.open_atlas(b)
+        return plan
+
+    st, h, body = call(srv, "/api/replay")
+    assert st == 200 and h["X-Atlas-Gen"] == str(srv.session.generation) and json.loads(body) is None
+    monkeypatch.setattr(srv.session, "replay_now", switched)
+    st, _h, body = call(srv, "/api/replay")
+    assert st == 409 and json.loads(body)["stale"] is True
+
+
 def test_a_change_made_for_a_is_refused_once_b_is_open(app):
     srv, a, b = app
     g_a = str(srv.session.generation)

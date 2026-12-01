@@ -2,6 +2,7 @@
 is refused then, unless it only changes how things look; work queued meanwhile waits and runs once it is closed; it
 doesn't open while work runs (app.atlaslock.atlas_edit, app.replay_data, app.adding's worker)."""
 
+import threading
 import time
 
 import pytest
@@ -111,8 +112,6 @@ def test_work_queued_while_it_is_in_view_runs_once_it_is_closed(quiet_locks, tmp
 def test_a_job_queued_while_it_opens_waits_for_it_to_close(quiet_locks, tmp_path, monkeypatch):
     """A job admitted between the timelapse's check and its flag started and changed the atlas in view (CodeRabbit):
     the admission waits for the flag, and the job then for the timelapse to close."""
-    import threading
-
     s = AtlasSession(settings={}, worker=True)
     try:
         s.open_atlas(timed_atlas(tmp_path))
@@ -183,3 +182,69 @@ def test_a_page_loaded_while_it_is_open_is_told_so(viewing):
     assert p is not None and p["n_steps"] > 0 and p["n_steps"] == s.replay_payload()["n_steps"]
     s.replay_close()
     assert s.replay_now() is None
+
+
+def read_aside(s: AtlasSession) -> tuple[threading.Thread, list]:
+    """A page's read of what is open (replay_now), on its own thread as a request is; its answer lands in the list."""
+    got: list = []
+    t = threading.Thread(target=lambda: got.append(s.replay_now()), daemon=True)
+    t.start()
+    return t, got
+
+
+def test_a_page_loaded_while_it_closes_waits_for_the_close(viewing):
+    """A page loaded while the timelapse closed could read half of it and get an error (CodeRabbit): read under the
+    session lock while one is open, it waits for the close and is told none is open."""
+    s, _kept = viewing
+    with s._lock:  # (a close under way)
+        t, got = read_aside(s)
+        t.join(0.3)
+        assert t.is_alive()  # (waits for it)
+        s.replay_close()
+    t.join(5)
+    assert got == [None]
+
+
+def test_a_page_loaded_while_it_opens_waits_for_its_plan(quiet_locks, tmp_path, monkeypatch):
+    """The open claims the timelapse before working out its plan: a page loaded meanwhile was told none was open, and
+    the app then stayed in timelapse mode with none on the page (CodeRabbit). It waits for the plan."""
+    s = AtlasSession(settings={}, worker=False)
+    try:
+        s.open_atlas(timed_atlas(tmp_path))
+        gate, plan = threading.Event(), s._replan
+
+        def slow(*args, **kwargs):  # (the plan takes a while)
+            gate.wait(5)
+            plan(*args, **kwargs)
+
+        monkeypatch.setattr(s, "_replan", slow)
+        opened: list = []
+        threading.Thread(target=lambda: opened.append(s.replay_open()), daemon=True).start()
+        assert wait_until(s.timelapse_open)  # (claimed, its plan being worked out)
+        t, got = read_aside(s)
+        t.join(0.3)
+        assert t.is_alive()  # (waits for the plan)
+        gate.set()
+        t.join(5)
+        assert wait_until(lambda: opened)
+        assert got[0]["n_steps"] == opened[0]["n_steps"] > 0
+    finally:
+        s.shutdown()
+
+
+def test_an_open_whose_plan_fails_lets_the_timelapse_go(quiet_locks, tmp_path, monkeypatch):
+    """One whose plan failed stayed claimed, refusing every edit with no timelapse on the page to close."""
+    s = AtlasSession(settings={}, worker=False)
+    try:
+        s.open_atlas(timed_atlas(tmp_path))
+
+        def broken(*args, **kwargs):
+            raise RuntimeError("no plan")
+
+        monkeypatch.setattr(s, "_replan", broken)
+        with pytest.raises(RuntimeError):
+            s.replay_open()
+        assert not s.timelapse_open() and s.edit_refused() is None
+        assert s.replay_now() is None
+    finally:
+        s.shutdown()

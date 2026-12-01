@@ -1,4 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { AppQueryKeys } from "@/api/AppQueryKeys";
+import { sameAtlas } from "@/api/Http";
+import { KEEP_ASKING } from "@/api/ReactQuery";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { inTimelapseOrder } from "@/hooks/replay/TimelapseOrder";
@@ -11,20 +15,31 @@ import { useAppStore } from "@/store/AppStore";
  * per page, first in the timelapse's order; not over one opened meanwhile. */
 export function useTimelapseBack(): void {
 	const app = useAppClient();
+	const queryClient = useQueryClient();
 	const loaded = !!useAppState().data;
 	const asked = useRef(false);
 	useEffect(() => {
 		if (!loaded || asked.current) return;
 		asked.current = true;
 		void inTimelapseOrder(async () => {
+			const same = sameAtlas();
 			const { setReplay, showError } = useAppStore.getState();
 			try {
-				const plan = await app.getReplay();
-				if (plan && !useAppStore.getState().replay)
+				// through the query client, asked again as the state is: one failed read left the app in timelapse mode
+				// with none on the page until the next reload (CodeRabbit). Read here, in the timelapse's order, not by
+				// a query of its own: after whatever the page asked of the timelapse before it
+				const plan = await queryClient.fetchQuery({
+					queryKey: AppQueryKeys.replay,
+					queryFn: () => app.getReplay(),
+					staleTime: 0, // (the app's answer now, never a kept one)
+					...KEEP_ASKING,
+				});
+				// still the atlas it was asked for: one opened meanwhile closed that timelapse (CodeRabbit)
+				if (plan && same() && !useAppStore.getState().replay)
 					setReplay({ plan, pos: plan.n_steps, playing: false, recording: false });
 			} catch (e) {
-				showError(e);
+				if (same()) showError(e);
 			}
 		}, undefined);
-	}, [loaded, app]);
+	}, [loaded, app, queryClient]);
 }
