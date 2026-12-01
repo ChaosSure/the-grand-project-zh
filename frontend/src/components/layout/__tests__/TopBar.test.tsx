@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setAtlasGen } from "@/api/Http";
 import { TopBar } from "@/components/layout/TopBar";
 import { TimelapseTab } from "@/components/replay/TimelapseTab";
-import { useAppStore } from "@/store/AppStore";
+import { TIMELAPSE_OPEN, useAppStore } from "@/store/AppStore";
 import { atlases, state } from "@/test/Fixtures";
 import { renderWithApp, resetStore } from "@/test/RenderWithApp";
 
@@ -69,8 +69,13 @@ describe("TopBar", () => {
 		act(() => useAppStore.getState().setReplay({} as never));
 		expect(useAppStore.getState().mode).toEqual({ kind: "normal" });
 		expect(screen.getByRole("button", { name: "Route" })).toBeDisabled();
+		// and says why, in the app's words, as every refused edit does (it was only greyed out: app check)
+		expect(screen.getByRole("button", { name: "Route" })).toHaveAttribute("title", TIMELAPSE_OPEN);
+		expect(screen.getByRole("button", { name: "Select" })).toBeEnabled();
 		act(() => useAppStore.getState().setMode({ kind: "route", from: null }));
 		expect(useAppStore.getState().mode).toEqual({ kind: "normal" });
+		act(() => useAppStore.getState().setReplay(null));
+		expect(screen.getByRole("button", { name: "Route" })).toHaveAttribute("title", expect.stringMatching(/^Route/));
 	});
 
 	it("quitting asks first", async () => {
