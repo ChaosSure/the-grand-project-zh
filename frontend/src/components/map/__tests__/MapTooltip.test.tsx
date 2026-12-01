@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { MapHeader, mapLook, OneLineHeader, Separator } from "@/components/map/MapTooltip";
+import { MapHeader, OneLineHeader, Separator } from "@/components/map/MapTooltip";
+import { mapLook } from "@/logic/MapRarity";
 
 describe("MapTooltip", () => {
 	it("a map's look from its icons and landmark (user's rules)", () => {

@@ -90,7 +90,7 @@ describe("BoxSelect", () => {
 					name: "Boss",
 					hidden: false,
 					items: [
-						{ id: 5, name: "a", note: "", x: 1, y: 1, created: "", hidden: false, shown: true },
+						{ id: 5, name: "a", note: "", x: 1, y: 1, created: "", hidden: false, shown: true, map: 1 },
 						{ id: 6, name: "b", note: "", x: 900, y: 900, created: "", hidden: false, shown: true },
 					],
 				},

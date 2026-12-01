@@ -13,7 +13,6 @@ export interface Meta {
 		city: Record<string, string>;
 		bookmark: string;
 		select: string;
-		hit: string;
 		removed: string;
 		recent: string;
 		background: string;

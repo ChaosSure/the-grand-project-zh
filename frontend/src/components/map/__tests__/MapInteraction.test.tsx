@@ -200,23 +200,23 @@ describe("MapInteraction", () => {
 		expect([s.selected, s.results, s.query, s.boxPicked]).toEqual([null, [], "", []]);
 	});
 
-	it("Esc in a text box or a dialog (Bookmark all's) keeps the selected maps", async () => {
+	it("Esc in a text box, or one used already (a dialog or its list closing on it), keeps the selected maps", async () => {
 		setup();
 		act(() => useAppStore.setState({ boxPicked: [12], results: [{ x: 1, y: 1 }] as never }));
-		const dialog = document.createElement("div");
-		dialog.setAttribute("role", "dialog");
-		const button = document.createElement("button");
-		dialog.append(button);
 		const box = document.createElement("input");
-		document.body.append(box, dialog);
-		for (const t of [box, button])
-			act(() => {
-				t.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-			});
+		document.body.append(box);
+		act(() => {
+			box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		});
+		// (marked used, as Radix's layers mark the Esc they close on)
+		const used = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+		used.preventDefault();
+		act(() => {
+			document.body.dispatchEvent(used);
+		});
 		expect(useAppStore.getState().boxPicked).toEqual([12]);
 		expect(useAppStore.getState().results).toHaveLength(1);
 		box.remove();
-		dialog.remove();
 	});
 
 	it("Esc closing Bookmark all's dialog keeps the map selected and Find's list (user: it let them go)", async () => {
@@ -252,8 +252,7 @@ describe("MapInteraction", () => {
 		setup();
 		act(() => useAppStore.setState({ selected: nodeInfo as never }));
 		const box = document.createElement("div");
-		box.setAttribute("role", "dialog");
-		box.setAttribute("data-map-box", "");
+		box.setAttribute("role", "dialog"); // (the selected box: no mark of its own needed)
 		const button = document.createElement("button");
 		box.append(button);
 		document.body.append(box);

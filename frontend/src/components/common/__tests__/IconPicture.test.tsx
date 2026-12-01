@@ -6,7 +6,7 @@ import { renderWithApp } from "@/test/RenderWithApp";
 
 const withRooms = {
 	...state,
-	map: { ...mapInfo, sprite: { ...mapInfo.sprite, art: "5-a", rooms: { MapBossSpecial: 1.25 } } },
+	map: { ...mapInfo, sprite: { ...mapInfo.sprite, art: "5-a", rooms: { "game art": { MapBossSpecial: 1.25 } } } },
 };
 
 describe("IconPicture", () => {

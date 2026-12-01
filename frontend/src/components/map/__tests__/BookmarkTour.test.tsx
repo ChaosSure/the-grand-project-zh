@@ -1,8 +1,9 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AppQueryKeys } from "@/api/AppQueryKeys";
 import { BookmarkTour } from "@/components/map/BookmarkTour";
 import type { Bookmarks } from "@/domain/bookmarks/Bookmarks";
-import { TOUR_SECS, TOUR_SNAP_AT } from "@/logic/TourLook";
+import { TOUR_SECS, TOUR_SNAP_AT, tourTag } from "@/logic/TourLook";
 import { useAppStore } from "@/store/AppStore";
 import { fakeMap } from "@/test/FakeMap";
 import { nodeInfo } from "@/test/Fixtures";
@@ -34,7 +35,7 @@ const list: Bookmarks = {
 	],
 };
 const app = { "GET /api/bookmarks": list, "GET /api/info": { ...nodeInfo, kind: "bookmark" } };
-const start = () => act(() => useAppStore.getState().setTour({ group: "Boss", at: 0 }));
+const start = () => act(() => useAppStore.getState().startTour("Boss"));
 const key = (k: string) =>
 	act(() => {
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: k }));
@@ -58,28 +59,30 @@ describe("BookmarkTour", () => {
 		expect(bar).toHaveTextContent("first");
 		expect(bar).toHaveTextContent("Boss · stop 1 of 3");
 		expect(screen.getByRole("img", { name: "stop 1 of 3" })).toHaveTextContent("1/3"); // the count clock
-		expect(useAppStore.getState().fly).toMatchObject({ x: 10, y: 0 });
+		// (its flight tagged: the drum and Play follow it alone)
+		expect(useAppStore.getState().fly).toMatchObject({ x: 10, y: 0, tag: tourTag(1) });
 		await waitFor(() => expect(calls.find((c) => c.path === "/api/info")?.params).toEqual({ kind: "bookmark", id: 1 }));
 		await user.click(screen.getByRole("button", { name: "Next" }));
 		expect(bar).toHaveTextContent("Boss · stop 2 of 3");
-		expect(useAppStore.getState().fly).toMatchObject({ x: 20 });
+		expect(useAppStore.getState().fly).toMatchObject({ x: 20, tag: tourTag(2) });
 		await user.click(screen.getByRole("button", { name: "Back" }));
 		await user.click(screen.getByRole("button", { name: "Back" }));
 		expect(bar).toHaveTextContent("Boss · stop 3 of 3"); // (round to the end)
 	});
 
-	it("the drum's side stops go there when clicked; one stop has none", async () => {
+	it("the drum's side stops go there when clicked, the shown one is marked; one stop has none", async () => {
 		const { user } = renderWithApp(<BookmarkTour />, app);
 		start();
 		const bar = await screen.findByRole("toolbar", { name: "Bookmark tour" });
 		// 3 stops: one each side of the first, round the ends
+		expect(screen.getByRole("button", { name: "first", current: "step" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Go to second" })).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Go to third" }));
 		expect(bar).toHaveTextContent("Boss · stop 3 of 3");
 		act(() => useAppStore.getState().setTour(null));
 	});
 
-	it("a group of one stop: no side stops", async () => {
+	it("a group of one stop: no side stops, nothing to play", async () => {
 		renderWithApp(<BookmarkTour />, {
 			...app,
 			"GET /api/bookmarks": { groups: [{ name: "Boss", hidden: false, items: [mark(1, "only", 5)] }] },
@@ -87,6 +90,24 @@ describe("BookmarkTour", () => {
 		start();
 		await screen.findByRole("toolbar", { name: "Bookmark tour" });
 		expect(screen.queryAllByRole("button", { name: /^Go to / })).toHaveLength(0);
+		expect(screen.getByRole("button", { name: "Play" })).toBeDisabled();
+	});
+
+	it("keeps the bookmark it shows when the group's list changes; taken out, the one in its place", async () => {
+		const { user, queryClient } = renderWithApp(<BookmarkTour />, app);
+		start();
+		const bar = await screen.findByRole("toolbar", { name: "Bookmark tour" });
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		expect(bar).toHaveTextContent("second");
+		const items = list.groups[0].items;
+		const listed = (it: typeof items) =>
+			act(() => queryClient.setQueryData(AppQueryKeys.bookmarks, { groups: [{ ...list.groups[0], items: it }] }));
+		listed([mark(7, "new", 5), ...items]); // one added before it: still the second bookmark, now stop 3
+		await waitFor(() => expect(bar).toHaveTextContent("Boss · stop 3 of 4"));
+		expect(bar).toHaveTextContent("second");
+		listed(items.filter((b) => b.id !== 2)); // taken out: the one in its place
+		await waitFor(() => expect(bar).toHaveTextContent("Boss · stop 2 of 2"));
+		expect(bar).toHaveTextContent("third");
 	});
 
 	it("← → step it, Esc or its x ends it", async () => {
@@ -104,17 +125,28 @@ describe("BookmarkTour", () => {
 		expect(useAppStore.getState().tour).toBeNull();
 	});
 
-	it("Play goes on by itself the time between maps apart; Pause stops it", async () => {
+	it("Play goes on by itself the time between maps apart, one round to the last stop; Pause stops it", async () => {
 		renderWithApp(<BookmarkTour />, app);
 		start();
 		const bar = await screen.findByRole("toolbar", { name: "Bookmark tour" });
 		vi.useFakeTimers();
 		act(() => screen.getByRole("button", { name: "Play" }).click());
+		expect(useAppStore.getState().tour?.playing).toBe(true);
 		act(() => vi.advanceTimersByTime(TOUR_SECS * 1000));
 		expect(bar).toHaveTextContent("stop 2 of 3");
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 1000)); // (and on: each stop its own wait)
+		expect(bar).toHaveTextContent("stop 3 of 3");
+		// there at the last stop (no map: at once): it stops (user: one round)
+		act(() => vi.advanceTimersByTime(0));
+		expect(useAppStore.getState().tour?.playing).toBe(false);
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 3000));
+		expect(bar).toHaveTextContent("stop 3 of 3");
+		// Play there: the round again, from the first stop; Pause stops it
+		act(() => screen.getByRole("button", { name: "Play" }).click());
+		expect(bar).toHaveTextContent("stop 1 of 3");
 		act(() => screen.getByRole("button", { name: "Pause" }).click());
 		act(() => vi.advanceTimersByTime(TOUR_SECS * 3000));
-		expect(bar).toHaveTextContent("stop 2 of 3");
+		expect(bar).toHaveTextContent("stop 1 of 3");
 	});
 
 	it("the time between maps is typed (kept within range); the whole tour's follows", async () => {
@@ -154,28 +186,36 @@ describe("BookmarkTour", () => {
 		act(() => useAppStore.setState({ map: fm.map as never }));
 		start();
 		await screen.findByRole("toolbar", { name: "Bookmark tour" });
-		return { ...view, fm };
+		// the tour's flight to bookmark `id` at x: the camera there, its event tagged as MapCamera's flyTo tags it
+		const flight = (id: number, x: number, type = "move") => {
+			const [lng, lat] = geo.toLngLat(x, 0);
+			Object.assign(fm.cam, { lng, lat });
+			act(() => fm.fire(type, { flyTag: tourTag(id) }));
+		};
+		return { ...view, fm, flight };
 	};
 	const item = (name: string) => document.querySelector<HTMLElement>(`[data-k][title="${name}"]`);
 	const frame = (name: string, kind: string) =>
 		(item(name)?.querySelector(`[data-frame="${kind}"]`) as HTMLElement | null)?.style.opacity;
 
 	it("the drum turns as the stop comes to the screen's middle, snapping into the frame once there (user)", async () => {
-		const { user, fm } = await onFarMap();
+		const { user, fm, flight } = await onFarMap();
 		expect(item("second")?.dataset.k).toBe("1.00"); // beside the middle
 		// each stop in its own frame: the plain one beside the middle, the selected one (notches, gold) in it
 		expect([frame("first", "selected"), frame("first", "side")]).toEqual(["1", "0"]);
 		expect([frame("second", "selected"), frame("second", "side")]).toEqual(["0", "1"]);
 		await user.click(screen.getByRole("button", { name: "Next" })); // (the arrows turn it the same way)
-		act(() => fm.map.jumpTo({ center: geo.toLngLat(500, 0) })); // on its way
+		flight(2, 500); // on its way
 		const k1 = Number(item("second")?.dataset.k);
-		act(() => fm.map.jumpTo({ center: geo.toLngLat(950, 0) })); // nearly there
+		act(() => fm.map.jumpTo({ center: geo.toLngLat(980, 0) })); // a drag, not the flight: no turn
+		expect(Number(item("second")?.dataset.k)).toBe(k1);
+		flight(2, 950); // nearly there
 		const k2 = Number(item("second")?.dataset.k);
 		expect(k1).toBeLessThan(1);
 		expect(k2).toBeLessThan(k1); // turning on with it
 		expect(k2).toBeGreaterThan(1 - TOUR_SNAP_AT - 1e-9); // (the last of the turn is the snap's)
 		expect(frame("second", "selected")).toBe("0"); // no gold yet
-		act(() => fm.map.jumpTo({ center: geo.toLngLat(1000, 0) })); // there: the pan over
+		flight(2, 1000); // there: the pan over
 		// snapped into the middle, the frame that came with it now the selected one
 		await waitFor(() => expect(frame("second", "selected")).toBe("1"));
 		expect(item("second")?.dataset.k).toBe("0.00");
@@ -183,14 +223,44 @@ describe("BookmarkTour", () => {
 	});
 
 	it("the stop in the screen's middle with the camera still zooming in: it snaps in then (user)", async () => {
-		const { user, fm } = await onFarMap();
+		const { user, fm, flight } = await onFarMap();
 		await user.click(screen.getByRole("button", { name: "Next" }));
-		// the camera there, still moving (zooming in: no moveend yet)
-		const [lng, lat] = geo.toLngLat(1000, 0);
-		Object.assign(fm.cam, { lng, lat, zoom: 4 });
-		act(() => fm.fire("move"));
+		fm.cam.zoom = 4; // (zooming in: no moveend yet)
+		flight(2, 1000);
 		await waitFor(() => expect(frame("second", "selected")).toBe("1"));
 		expect(item("second")?.dataset.k).toBe("0.00");
+	});
+
+	it("the flight stopped on its way (a drag, another flight): the stop snaps in", async () => {
+		const { user, flight } = await onFarMap();
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		flight(2, 300);
+		flight(2, 300, "moveend");
+		await waitFor(() => expect(item("second")?.dataset.k).toBe("0.00"));
+	});
+
+	it("Play waits the time between maps from the camera's arrival", async () => {
+		const { flight } = await onFarMap();
+		const bar = screen.getByRole("toolbar", { name: "Bookmark tour" });
+		vi.useFakeTimers();
+		act(() => screen.getByRole("button", { name: "Play" }).click());
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 3000));
+		expect(bar).toHaveTextContent("stop 1 of 3"); // (the first flight not over)
+		flight(1, 0, "moveend");
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 1000 - 1));
+		expect(bar).toHaveTextContent("stop 1 of 3");
+		act(() => vi.advanceTimersByTime(1));
+		expect(bar).toHaveTextContent("stop 2 of 3");
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 3000));
+		expect(bar).toHaveTextContent("stop 2 of 3"); // (on its way there)
+		flight(2, 1000, "moveend");
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 1000));
+		expect(bar).toHaveTextContent("stop 3 of 3");
+		act(() => vi.advanceTimersByTime(TOUR_SECS * 3000));
+		expect(useAppStore.getState().tour?.playing).toBe(true); // (the last stop: still playing on the way there)
+		flight(3, 2000, "moveend");
+		act(() => vi.advanceTimersByTime(0));
+		expect(useAppStore.getState().tour?.playing).toBe(false); // there: the round over (app check: it stopped as it set off)
 	});
 
 	it("a group with no bookmark left: the tour ends", async () => {

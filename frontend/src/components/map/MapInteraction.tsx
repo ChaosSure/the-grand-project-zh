@@ -343,14 +343,12 @@ export function MapInteraction() {
 	// --- keys: Esc cancels, Enter places the ghost
 	useEffect(() => {
 		const onKey = async (e: KeyboardEvent) => {
-			// a key something else used already isn't the map's: a dialog closing on Esc, or its list (app check: after
-			// a right-click outside a dialog the focus was on the page, and the Esc that closed it cleared the map too)
+			// a key something else used already isn't the map's: a dialog (or a list in it) closing on Esc marks it so
+			// (Radix's layers; app check: after a right-click outside a dialog the focus was on the page, and the Esc that
+			// closed it cleared the map too). The selected box is the map's own: its Esc closes it
 			if (e.defaultPrevented) return;
 			const t = e.target as HTMLElement | null;
 			if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-			// (nor in a dialog: its Esc closes it, the maps picked for it stay; the selected box is the map's own, its Esc
-			// closes it: app check, after a click on one of its buttons Esc did nothing)
-			if (t?.closest?.("[role='dialog']:not([data-map-box])")) return;
 			if (e.key === "Escape" && mode.kind !== "normal") {
 				setMode({ kind: "normal" }); // (what the mode left behind goes: the effect below)
 			} else if (e.key === "Escape") {

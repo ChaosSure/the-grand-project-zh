@@ -27,12 +27,15 @@ does that for single pictures, the plain copies). These are made from several:
   (copied, cut); the count clock (the boss selector's tracker ring round the atlas tracker's stone middle, its teal
   fill and notch, in the ring's own box); the selected stop's frame (skillselected, its bottom half mirrored up so it
   has its notch top and bottom) and the side stops' (skillunselected); the selection bars turned and recoloured to
-  the header's rim; the seams between the panel's parts, from the panel frame (so after frame).
+  the header's rim; the seams between the panel's parts, from the panel frame; and tourart.json, what the page lays
+  the tour out by, measured on these pictures (tour_measures: the header's rims and traced curve, the bars' lines,
+  the frames' openings, the clock's band).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import cv2
@@ -175,7 +178,9 @@ def make_bar(ui: Path, out: Path) -> None:
     Image.fromarray(img, "RGB").save(out / "stashtabbar.png")
 
 
-def make_frame(ui: Path, out: Path) -> None:
+def stash_frame(ui: Path) -> Image.Image:
+    """The panels' frame: the stash panel's ring (stashtabwindow/stashtabbg) in nine parts, its middle spans
+    FRAME_MIDDLE."""
     im = trimmed(Image.open(ui / "ingame" / "stashtabwindow" / "stashtabbg.png"))
     w, h, r, m = im.width, im.height, FRAME_RING, FRAME_MIDDLE
     s = 2 * r + m
@@ -192,7 +197,11 @@ def make_frame(ui: Path, out: Path) -> None:
         ((w - r, my, w, my + m), (s - r, r)),
     ):
         f.paste(im.crop(box), at)
-    f.save(out / "stashframe9.png")
+    return f
+
+
+def make_frame(ui: Path, out: Path) -> None:
+    stash_frame(ui).save(out / "stashframe9.png")
 
 
 def make_grain(ui: Path, out: Path) -> None:
@@ -278,9 +287,11 @@ def make_close(ui: Path, out: Path) -> None:
 
 TOUR_ART = [  # the bookmark tour's pictures copied as they are, cut to their art, from the 4k copy where bigger
     ("ingame", [f"keystonepassiveheader{p}" for p in ("left", "middle", "right")]),
-    ("ingame", ["goldscrollarrowleft", "goldscrollarrowright"]),
     ("ingame/mobile/charactercreation", ["skillunselected"]),
 ]
+# the gold scroll arrows (user's pick B1): cut only at their right and bottom, so each keeps where the game drew its
+# arrow in its box (the page places the boxes, as the mock-ups did; cut on every side, it put the art back by hand)
+TOUR_ARROWS = ("ingame", ["goldscrollarrowleft", "goldscrollarrowright"])
 TOUR_RING_BOX = 111  # px: the boss selector's tracker ring and its fills sit in this box (top left) of their 120 px
 TOUR_RING_C = 55.0  # px: the ring's centre in that box
 TOUR_HOLE_R = 43.5  # px: the stone middle's radius, tucked just under the ring's inner edge (42.5)
@@ -297,23 +308,38 @@ TOUR_SEAM_ROWS = (30, 46)  # rows of the frame's left side (away from its corner
 TOUR_SEAM_COLS = [7, 6, 5, 4, 5, 6, 7]  # the frame side's gold line (4-5) and dark seams, made symmetric
 TOUR_ORNAMENT_DIFF = 25  # a top-left corner pixel this far from the plain top border (brightness) is its ornament
 TOUR_JOIN = 12  # px: the header ends' inner columns blended into the middle piece's edge (a seam showed: self review)
+TOUR_LINE = 40  # brightness: a rim's thin line, a bar's outer line (the dark round them is darker)
+TOUR_CURVE_MID = 70  # brightness: the traced curve's outer edge, where it rises out of the dark corner
+# where the curve is clear on the 4k left end (row, x), the trace's start: the top corner's and the bottom's (by eye)
+TOUR_CURVE_SEEDS = {"top": (8, 24.0), "bottom": (95, 12.0)}
+TOUR_CURVE_SIDE = 5.5  # px: the end's side lines start here (by eye): the trace stops where the curve runs into them
+TOUR_CURVE_EDGE = 2.0  # px: the end's straight side is cut here (its two outer columns are black: user, a line showed)
+TOUR_CURVE_STEP = 2.0  # px: the bottom's line moves at most this far a row where it is solid (more: the next line in)
+
+
+def box_trimmed(im: Image.Image) -> Image.Image:
+    """Return a picture cut at its right and bottom only, where the game's carry empty space: the art keeps its place
+    in its box."""
+    im = im.convert("RGBA")
+    ys, xs = np.where(np.asarray(im)[..., 3] > 8)
+    return im.crop((0, 0, int(xs.max()) + 1, int(ys.max()) + 1)) if len(xs) else im
 
 
 def tour_clock(ring: np.ndarray, face: np.ndarray) -> np.ndarray:
     """The tour's count clock face: the boss selector's tracker ring (progresstrackerbackground, user's pick) round the
     stone middle of the atlas tracker's face (backgroundprogresstracker), in the ring's own box so its fills (the
-    same box) sit in its channel. Both RGBA arrays as the game's pictures are (not cut)."""
+    same box) sit in its channel. Both RGBA arrays as the game's pictures are (not cut); laid over each other with
+    their colours as they are (not darkened by their cover: the soft edge came out dark, self review)."""
     ring, face = ring.astype(np.float32), face.astype(np.float32)
     k = TOUR_HOLE_R / TOUR_STONE_R
     m = np.float32([[k, 0, TOUR_RING_C - TOUR_STONE_C * k], [0, k, TOUR_RING_C - TOUR_STONE_C * k]])
     stone = cv2.warpAffine(face, m, ring.shape[1::-1], flags=cv2.INTER_AREA)
     yy, xx = np.mgrid[: ring.shape[0], : ring.shape[1]]
     stone[..., 3] *= np.clip(TOUR_HOLE_R + 0.5 - np.hypot(xx - TOUR_RING_C, yy - TOUR_RING_C), 0, 1)
-    out = np.zeros_like(ring)
-    for top in (stone, ring):  # the ring over the stone
-        a = top[..., 3:] / 255
-        out[..., :3] = top[..., :3] * a + out[..., :3] * (1 - a)
-        out[..., 3:] = 255 * (a + out[..., 3:] / 255 * (1 - a))
+    a_r, a_s = ring[..., 3:] / 255, stone[..., 3:] / 255
+    a = a_r + a_s * (1 - a_r)  # the ring over the stone
+    rgb = (ring[..., :3] * a_r + stone[..., :3] * a_s * (1 - a_r)) / np.maximum(a, 1e-6)
+    out = np.concatenate([rgb, a * 255], -1)
     return np.clip(out[:TOUR_RING_BOX, :TOUR_RING_BOX], 0, 255).round().astype(np.uint8)
 
 
@@ -327,34 +353,46 @@ def tour_frame(sel: np.ndarray) -> np.ndarray:
 
 
 def tour_bars(bars: np.ndarray) -> np.ndarray:
-    """The selection bars turned to lie top and bottom (their chevrons pointing in), recoloured most of the way from
-    their copper to the keystone header rim's pale gold (user: E4)."""
+    """The selection bars (RGBA) turned to lie top and bottom (their chevrons pointing in), recoloured most of the way
+    from their copper to the keystone header rim's pale gold (user: E4)."""
     b = cv2.rotate(bars[:, :TOUR_BARS_W].astype(np.float32), cv2.ROTATE_90_CLOCKWISE)
-    rgb = b[..., :3][..., ::-1]  # (RGB, the stops' order)
+    rgb = b[..., :3]
     lum = (0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]) / 255
     lum = np.clip(lum / np.percentile(lum[b[..., 3] > 200], 99), 0, 1)
     at = np.float32([s for s, _ in TOUR_RIM_STOPS])
     rim = np.stack([np.interp(lum, at, [c[i] for _, c in TOUR_RIM_STOPS]) for i in range(3)], -1)
-    b[..., :3] = (rgb * (1 - TOUR_RIM_MIX) + rim * TOUR_RIM_MIX)[..., ::-1]
+    b[..., :3] = rgb * (1 - TOUR_RIM_MIX) + rim * TOUR_RIM_MIX
     return np.clip(b, 0, 255).round().astype(np.uint8)
 
 
+def _grey(im: np.ndarray) -> np.ndarray:
+    """An RGBA picture's brightness, its cover not counted: OpenCV's, in whole steps as it rounds them (the seams and
+    the curve's trace were made on it and approved: on unrounded brightness the trace ended a row early)."""
+    return cv2.cvtColor(np.ascontiguousarray(im[..., :3]), cv2.COLOR_RGB2GRAY).astype(np.float32)
+
+
+def _shown(im: np.ndarray) -> np.ndarray:
+    """An RGBA picture's brightness where it shows: its brightness times its cover."""
+    return _grey(im) * (im[..., 3] / 255)
+
+
 def tour_seams(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The lines between the tour panel's parts, from the panel frame (stashframe9, its 16 px ring): the frame side's
+    """The lines between the tour panel's parts, from the panel frame (RGBA, its FRAME_RING px ring): the frame side's
     gold line and dark seams made symmetric (a strip to repeat down), and where it meets the top border the ornament of
     the frame's top-left corner merged with its mirror (user's sketch) with the rest of the corner see-through, so the
     border's own band runs up to the line (the corner's inside was a dark box: user)."""
-    line = frame[slice(*TOUR_SEAM_ROWS), :16][:, TOUR_SEAM_COLS]
-    g = cv2.cvtColor(np.ascontiguousarray(frame[..., :3]), cv2.COLOR_BGR2GRAY).astype(int)
-    plain = g[:16, 20:76].mean(1)  # the plain top border, row by row
-    corner = frame[:16, :16].copy()
-    keep = np.zeros((16, 16), bool)
+    r = FRAME_RING
+    line = frame[slice(*TOUR_SEAM_ROWS), :r][:, TOUR_SEAM_COLS]
+    g = _grey(frame)
+    plain = g[:r, r + 4 : -r - 4].mean(1)  # the plain top border, row by row
+    corner = frame[:r, :r].copy()
+    keep = np.zeros((r, r), bool)
     keep[5:, 4:7] = True  # the line's top (its gold and dark seam), brighter in the corner
     for y in range(9):
         for x in range(4, 12):
             keep[y, x] |= abs(g[y, x] - plain[y]) > TOUR_ORNAMENT_DIFF  # the curl and the break in the gold line
     corner[..., 3] = np.where(keep, corner[..., 3], 0)
-    ornament = np.hstack([corner[:, 4:16][:, ::-1], corner[:, 5:16]])  # with its mirror, merged on the gold line
+    ornament = np.hstack([corner[:, 4:r][:, ::-1], corner[:, 5:r]])  # with its mirror, merged on the gold line
     return line, ornament
 
 
@@ -369,34 +407,222 @@ def tour_join(end: np.ndarray, middle_edge: np.ndarray, inner_right: bool) -> np
     return np.clip(e, 0, 255).round().astype(np.uint8)
 
 
-def make_tour(ui: Path, out: Path) -> None:
-    for folder, names in TOUR_ART:
-        for name in names:
-            trimmed(Image.open(bigger_copy(ui / folder, name))).save(out / f"{name}.png")
-    head = {
-        p: cv2.imread(str(out / f"keystonepassiveheader{p}.png"), cv2.IMREAD_UNCHANGED)
-        for p in ("left", "middle", "right")
-    }
-    cv2.imwrite(str(out / "keystonepassiveheaderleft.png"), tour_join(head["left"], head["middle"][:, 0], True))
-    cv2.imwrite(str(out / "keystonepassiveheaderright.png"), tour_join(head["right"], head["middle"][:, -1], False))
+def _run_at(v: np.ndarray, i: int, keep) -> tuple[int, int]:
+    """The run of indices round i whose values keep() holds: (first, past the last)."""
+    a = b = i
+    while a > 0 and keep(v[a - 1]):
+        a -= 1
+    while b < len(v) - 1 and keep(v[b + 1]):
+        b += 1
+    return a, b + 1
 
+
+def _rims(middle: np.ndarray) -> tuple[int, int]:
+    """The header's inner rim lines (its middle picture, RGBA): the top edge of the top rim's innermost thin line and
+    the bottom edge of the bottom rim's, the first lines out from the dark middle; where the bars' lines lie."""
+    rows = _shown(middle).mean(1)
+    mid = len(rows) // 2
+    top = next(y for y in range(mid, -1, -1) if rows[y] >= TOUR_LINE)
+    bottom = next(y for y in range(mid, len(rows)) if rows[y] >= TOUR_LINE)
+    return _run_at(rows, top, lambda v: v >= TOUR_LINE)[0], _run_at(rows, bottom, lambda v: v >= TOUR_LINE)[1]
+
+
+def _bars_measures(bars: np.ndarray) -> dict:
+    """The turned bars' rows and column (RGBA): the top edge of the top bar's outer line and the bottom edge of the
+    bottom bar's (the first rows in from the dark outer edge as bright as a line: they lie on the header's rims), the
+    bars' inner edges and the chevron's middle column."""
+    a = bars[..., 3]
+    flat = _shown(bars)[:, 20:50].mean(1)  # (a stretch of the bars away from the chevron)
+    lines = np.nonzero(flat >= TOUR_LINE)[0]
+    solid = [y for y in range(len(flat)) if a[y, 20:50].mean() > 128]
+    top_bar = [y for y in solid if y < len(flat) // 2]
+    bottom_bar = [y for y in solid if y >= len(flat) // 2]
+    deep = np.nonzero(a[max(top_bar) + 5] > 128)[0]  # (past the top bar: only the chevron reaches there)
+    return {
+        "w": int(bars.shape[1]),
+        "h": int(bars.shape[0]),
+        "lines": [int(lines[0]), int(lines[-1]) + 1],
+        "inner": [max(top_bar) + 1, min(bottom_bar)],
+        "chevron": (int(deep.min()) + int(deep.max()) + 1) / 2,
+    }
+
+
+def _opening(frame: np.ndarray) -> dict:
+    """A frame's see-through middle (RGBA), at its middle row and column: its edges."""
+    a = frame[..., 3]
+    h, w = a.shape
+    x0, x1 = _run_at(a[h // 2], w // 2, lambda v: v <= 128)
+    y0, y1 = _run_at(a[:, w // 4], h // 2, lambda v: v <= 128)  # (a quarter in: the notches are in the middle)
+    return {"w": w, "h": h, "x": [x0, x1], "y": [y0, y1]}
+
+
+def _notch(frame: np.ndarray) -> float:
+    """The selected frame's notch's middle column, at its base: the solid run round the frame's middle column in the
+    row just above its bottom band (the notch's widest; its tip is a pixel or two, and the frame's sides are solid in
+    the same rows)."""
+    a = frame[..., 3] > 128
+    h, w = a.shape
+    y = next(y for y in range(h - 1, h // 2, -1) if not a[y].all())
+    x0, x1 = _run_at(a[y], w // 2, bool)
+    return (x0 + x1) / 2
+
+
+def _gold_lines(frame: np.ndarray) -> tuple[int, int]:
+    """The panel frame's gold line (RGBA): rows to its top line's bottom edge, and from its bottom line's top edge to
+    the frame's bottom (the lines between the panel's parts run from one to the other)."""
+    col = _shown(frame)[:, frame.shape[1] // 2]
+    r = FRAME_RING
+    top = int(np.argmax(col[: r // 2 + 1]))
+    bottom = len(col) - r + int(np.argmax(col[-r // 2 - 1 :])) + r - r // 2 - 1
+    t = _run_at(col, top, lambda v: v >= col[top] / 2)[1]
+    b = _run_at(col, bottom, lambda v: v >= col[bottom] / 2)[0]
+    return t, len(col) - b
+
+
+def _rise(g: np.ndarray, y: int, lo: int, hi: int) -> float | None:
+    """The first rise through TOUR_CURVE_MID on row y between x lo and hi, sub-pixel, or None."""
+    row = g[y]
+    for x in range(max(int(TOUR_CURVE_SIDE), lo), min(len(row), hi)):
+        if row[x - 1] < TOUR_CURVE_MID <= row[x]:
+            return x - 1 + (TOUR_CURVE_MID - row[x - 1]) / (row[x] - row[x - 1]) + 0.5
+    return None
+
+
+def _follow(g: np.ndarray, y: int, x: float, step: int, stop: int) -> list[tuple[float, float]]:
+    """The curve's outer edge row by row from (y, x) towards row `stop`; where it fades, the next curve in."""
+    pts = []
+    stop = min(max(stop, -1), len(g))  # (not past the picture's edge)
+    while (stop - y) * step > 0:
+        e = _rise(g, y, int(x) - 4, int(x) + 5)
+        if e is None:
+            e = _rise(g, y, int(x) - 2, int(x) + 9)
+        if e is None or e < TOUR_CURVE_SIDE:
+            break
+        pts.append((e, y + 0.5))
+        x, y = e, y + step
+    return pts
+
+
+def trace_curve(end: np.ndarray) -> dict:
+    """The header end's outer curve (the 4k left end, RGBA), for the page's trim: its top corner's outer edge traced
+    row by row (TOUR_CURVE_SEEDS), never further in than a row nearer the edge, carried on along its own slope up to
+    the picture's top and in to the straight side (TOUR_CURVE_EDGE); and the row the page mirrors it about for the
+    bottom corner (user: the bottom's own outer line fades, and its own trace cut into it), fitted where the bottom's
+    line is solid: the run of rows round its seed in which each lies further from the side than the one above, by at
+    most TOUR_CURVE_STEP (above it, the line runs into the side's lines; below, it fades and the trace jumps in).
+
+    Returns:
+        {"top": [[x, y], ...] from the top edge round to the side, "axis": the mirror row}.
+    """
+    g = _shown(end)
+    (ty, tx), (by, bx) = TOUR_CURVE_SEEDS["top"], TOUR_CURVE_SEEDS["bottom"]
+    top = list(reversed(_follow(g, ty, tx, -1, 0))) + _follow(g, ty + 1, tx - 1, 1, 50)
+    for i in range(1, len(top)):
+        top[i] = (min(top[i][0], top[i - 1][0]), top[i][1])
+    (x1, y1), (x0, y0) = top[0], top[3]  # (up: the slope of its first rows)
+    up = [(x1 + (x1 - x0) / (y1 - y0) * (y - y1), y) for y in np.arange(y1 - 1, -1.5, -1)]
+    (x1, y1), (x0, y0) = top[-1], top[-4]
+    side, x = [], x1  # (in to the side, half a pixel at a time, the last step to the side itself)
+    while x > TOUR_CURVE_EDGE:
+        x = max(TOUR_CURVE_EDGE, x - 0.5)
+        side.append((x, y1 + (x - x1) * (y1 - y0) / (x1 - x0)))
+    pts = list(reversed(up)) + top + side
+    above = list(reversed(_follow(g, by, bx, -1, by - 25)))
+    if not above:
+        raise ValueError("the bottom curve's seed is not on its line")
+    bottom = above + _follow(g, by + 1, bx + 1, 1, by + 25)
+    a = b = len(above) - 1  # (the seed's row)
+    while a > 0 and 0 <= bottom[a][0] - bottom[a - 1][0] <= TOUR_CURVE_STEP:
+        a -= 1
+    while b < len(bottom) - 1 and 0 <= bottom[b + 1][0] - bottom[b][0] <= TOUR_CURVE_STEP:
+        b += 1
+    at = {round(y, 1): x for x, y in bottom[a : b + 1]}
+
+    def miss(axis: float) -> float:
+        d = [abs(at[round(2 * axis - y, 1)] - x) for x, y in top if round(2 * axis - y, 1) in at]
+        return float(np.mean(d)) if d else 1e9
+
+    h = end.shape[0]
+    axis = min(np.arange(h / 2 - 3, h / 2 + 3.01, 0.5), key=miss)  # (near the end's middle row)
+    return {"top": [[round(float(x), 2), round(float(y), 2)] for x, y in pts], "axis": float(axis)}
+
+
+def tour_measures(pieces: dict[str, np.ndarray]) -> dict:
+    """What the page lays the tour out by, measured on the pictures made (RGBA arrays by name): no number of the art
+    copied into the page by hand (self review).
+
+    Returns:
+        {"header": {"end": [w, h], "rims": [top, bottom], "curve": trace_curve}, "bars": _bars_measures,
+        "frame": {"opening", "notch"}, "side": _opening, "clock": {"box", "centre", "band": [in, out], "notch": [h, w]},
+        "seam": {"slice", "line", "ornament", "top", "bottom"}, "arrows": [[w, h], [w, h]]}.
+    """
+    ring = pieces["clockring"][..., 3][int(TOUR_RING_C)]
+    solid = np.nonzero(ring > 128)[0]
+    left = solid[solid < TOUR_RING_C]
+    top, bottom = _gold_lines(pieces["stashframe9"])
+    return {
+        "header": {
+            "end": list(pieces["keystonepassiveheaderleft"].shape[1::-1]),
+            "rims": list(_rims(pieces["keystonepassiveheadermiddle"])),
+            "curve": trace_curve(pieces["keystonepassiveheaderleft"]),
+        },
+        "bars": _bars_measures(pieces["tourbars"]),
+        "frame": {"opening": _opening(pieces["tourframe"]), "notch": _notch(pieces["tourframe"])},
+        "side": _opening(pieces["skillunselected"]),
+        "clock": {
+            "box": TOUR_RING_BOX,
+            "centre": TOUR_RING_C,
+            "band": [TOUR_RING_C - float(left.max()) - 0.5, TOUR_RING_C - float(left.min()) + 0.5],
+            "notch": list(TOUR_NOTCH),
+        },
+        "seam": {
+            "slice": FRAME_RING,
+            "line": len(TOUR_SEAM_COLS),
+            "ornament": int(pieces["tourseamtop"].shape[1]),
+            "top": top,
+            "bottom": bottom,
+        },
+        "arrows": [list(pieces[n].shape[1::-1]) for n in TOUR_ARROWS[1]],
+    }
+
+
+def make_tour(ui: Path, out: Path) -> None:
     def game(*parts: str) -> np.ndarray:
-        """A game picture as it is (not cut: these line up by their own boxes), BGRA."""
-        return cv2.imread(str(ui.joinpath("ingame", *parts)), cv2.IMREAD_UNCHANGED)
+        """A game picture as it is (not cut: these line up by their own boxes), RGBA (read with PIL, so a folder
+        named in any script opens on Windows too: self review)."""
+        return np.asarray(Image.open(ui.joinpath("ingame", *parts)).convert("RGBA"))
+
+    pieces: dict[str, np.ndarray] = {}
 
     def save(im: np.ndarray, name: str) -> None:
-        cv2.imwrite(str(out / name), im)
+        Image.fromarray(np.ascontiguousarray(im), "RGBA").save(out / f"{name}.png")
+        pieces[name] = im
 
+    for folder, names in TOUR_ART:
+        for name in names:
+            pieces[name] = np.asarray(trimmed(Image.open(bigger_copy(ui / folder, name))))
+    middle = pieces["keystonepassiveheadermiddle"]
+    save(middle, "keystonepassiveheadermiddle")
+    save(tour_join(pieces["keystonepassiveheaderleft"], middle[:, 0], True), "keystonepassiveheaderleft")
+    save(tour_join(pieces["keystonepassiveheaderright"], middle[:, -1], False), "keystonepassiveheaderright")
+    save(pieces["skillunselected"], "skillunselected")
+    folder, names = TOUR_ARROWS
+    for name in names:
+        save(np.asarray(box_trimmed(Image.open(bigger_copy(ui / folder, name)))), name)
     boss = ("mapdevicewindow", "bossselector")
-    save(tour_clock(game(*boss, "progresstrackerbackground.png"), game("atlasscreen", "backgroundprogresstracker.png")),
-         "tourclockface.png")  # fmt: skip
-    save(game(*boss, "progresstrackertanglefill.png")[:TOUR_RING_BOX, :TOUR_RING_BOX], "tourclockfill.png")
-    save(game(*boss, "progresstrackernotche.png")[: TOUR_NOTCH[0], : TOUR_NOTCH[1]], "tourclocknotch.png")
-    save(tour_frame(game("mobile", "charactercreation", "skillselected.png")), "tourframe.png")
-    save(tour_bars(game("mobile", "stash", "scrollframeselectionarrows.png")), "tourbars.png")
-    line, ornament = tour_seams(cv2.imread(str(out / "stashframe9.png"), cv2.IMREAD_UNCHANGED))
-    save(line, "tourseam.png")
-    save(ornament, "tourseamtop.png")
+    ring = game(*boss, "progresstrackerbackground.png")
+    pieces["clockring"] = ring[:TOUR_RING_BOX, :TOUR_RING_BOX]
+    save(tour_clock(ring, game("atlasscreen", "backgroundprogresstracker.png")), "tourclockface")
+    save(game(*boss, "progresstrackertanglefill.png")[:TOUR_RING_BOX, :TOUR_RING_BOX], "tourclockfill")
+    save(game(*boss, "progresstrackernotche.png")[: TOUR_NOTCH[0], : TOUR_NOTCH[1]], "tourclocknotch")
+    save(tour_frame(game("mobile", "charactercreation", "skillselected.png")), "tourframe")
+    save(tour_bars(game("mobile", "stash", "scrollframeselectionarrows.png")), "tourbars")
+    pieces["stashframe9"] = np.asarray(stash_frame(ui))  # (made here: not read back from an earlier run's file)
+    line, ornament = tour_seams(pieces["stashframe9"])
+    save(line, "tourseam")
+    save(ornament, "tourseamtop")
+    measures = json.dumps(tour_measures(pieces), indent=1) + "\n"
+    (out / "tourart.json").write_text(measures, encoding="utf-8", newline="\n")  # (LF on every system, as the repo)
 
 
 MAKERS = {
@@ -406,7 +632,7 @@ MAKERS = {
     "grain": make_grain,
     "close": make_close,
     "tooltip": make_tooltip,
-    "tour": make_tour,  # (after frame: its seams are made from the panel frame)
+    "tour": make_tour,
 }
 
 

@@ -91,6 +91,15 @@ export interface ReplayUi {
 	recording: boolean;
 }
 
+/** How the camera flies to a spot (flyTo). */
+export type FlyOptions = { clearTop?: number; tag?: string };
+
+/** A bookmark group's tour: the bookmark shown (`id`; null: the one at `at`, where a tour starts), where it is in the
+ * group's list (`at`: the stop in its place is shown when it is taken out of the group, not the first again), and
+ * whether it goes on by itself (`playing`). The bookmark is kept, not its place: one added or taken out before it moved
+ * the tour to another (self review). */
+export type Tour = { group: string; id: number | null; at: number; playing: boolean };
+
 export interface AppStoreState {
 	map: MapLibreMap | null;
 	setMap: (map: MapLibreMap | null) => void;
@@ -148,12 +157,15 @@ export interface AppStoreState {
 	setMode: (mode: MapMode) => void;
 	/** Biome select's menu is up (its note would still say to draw). */
 	lassoAsked: boolean;
-	/** A spot to show; clearTop: the window's y above which it would be hidden (a box over the map's top). */
-	fly: { x: number; y: number; px?: number; clearTop?: number; n: number } | null;
-	flyTo: (x: number, y: number, px?: number, clearTop?: number) => void;
+	/** A spot to show, at least `px` screen px per atlas unit; clearTop: the window's y above which it would be hidden
+	 * (a box over the map's top); tag: what the flight's own events carry (flyTag), so who asked can follow it. */
+	fly: ({ x: number; y: number; px?: number; n: number } & FlyOptions) | null;
+	flyTo: (x: number, y: number, px?: number, options?: FlyOptions) => void;
 	/** A bookmark group's tour (BookmarkTour): the camera flying from one bookmark to the next. */
-	tour: { group: string; at: number } | null;
-	setTour: (tour: { group: string; at: number } | null) => void;
+	tour: Tour | null;
+	setTour: (tour: Tour | null) => void;
+	/** A group's tour from its first bookmark, not playing. */
+	startTour: (group: string) => void;
 	/** s between the tour's maps while it plays (typed in the tour's panel; the page's own, kept while the page is open). */
 	tourSecs: number;
 	setTourSecs: (secs: number) => void;
@@ -333,9 +345,10 @@ export const useAppStore = create<AppStoreState>()((set) => ({
 		),
 	lassoAsked: false,
 	fly: null,
-	flyTo: (x, y, px, clearTop) => set((s) => ({ fly: { x, y, px, clearTop, n: (s.fly?.n ?? 0) + 1 } })),
+	flyTo: (x, y, px, options) => set((s) => ({ fly: { x, y, px, ...options, n: (s.fly?.n ?? 0) + 1 } })),
 	tour: null,
 	setTour: (tour) => set({ tour }),
+	startTour: (group) => set({ tour: { group, id: null, at: 0, playing: false } }),
 	tourSecs: TOUR_SECS,
 	setTourSecs: (tourSecs) => set({ tourSecs }),
 	fitAtlas: 0,
@@ -346,9 +359,12 @@ export const useAppStore = create<AppStoreState>()((set) => ({
 	setGoto: (goto) => set({ goto }),
 	route: null,
 	// tracking another route while adjusting one ends the adjusting (map clicks went on changing it: CodeRabbit)
+	// tracking a route puts out a saved route lit up: they look alike, the route tracked is the one shown (as planning
+	// one does: setMode)
 	setRoute: (route) =>
 		set((st) => ({
 			route,
+			...(route?.at !== undefined ? { routeLit: null } : {}),
 			...(st.mode.kind === "route-edit" && route?.at !== undefined && route.saved !== st.mode.id
 				? { mode: { kind: "normal" } as MapMode }
 				: {}),

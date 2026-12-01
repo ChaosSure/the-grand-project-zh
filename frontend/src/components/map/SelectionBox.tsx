@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
 	BookmarkIcon,
 	BookmarkXIcon,
@@ -24,15 +23,17 @@ import type { ItemInfo } from "@/domain/map/ItemInfo";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useMeta } from "@/hooks/app/UseMeta";
+import { useBookmarkActions } from "@/hooks/bookmarks/UseBookmarkActions";
 import { useInfo } from "@/hooks/find/UseInfo";
+import { useGoToMap } from "@/hooks/map/UseGoToMap";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
-import { kindIcon, kindLine } from "@/logic/MapRarity";
+import { infoLook, type MapLook } from "@/logic/MapRarity";
 import { useAppStore } from "@/store/AppStore";
 import { BookmarkMark } from "./BookmarkMark";
 import { MapEditItems } from "./MapMenu";
-import { IconLines, MapHeader, mapLook, OneLineHeader, PathEnd, PathMark, Separator } from "./MapTooltip";
+import { IconLines, MapHeader, OneLineHeader, PathEnd, PathMark, PathsCount, Separator } from "./MapTooltip";
 
 /** Screen px between the selected spot and the box's pointer. */
 const GAP = 18;
@@ -165,10 +166,7 @@ function Box({ info }: { info: ItemInfo }) {
 	useLayoutEffect(() => placeAgain.current(), [details]);
 
 	const select = useAppStore((s) => s.select);
-	const names = (info.icons ?? []).map((i) => i.name);
-	const lm = info.on_landmark;
-	const look =
-		info.kind === "node" ? mapLook(names, names.length, lm && { kind: lm.landmark_kind, name: lm.title }) : null;
+	const look = infoLook(info);
 	// the game's red round close button, inside the header's top right corner (user: place a)
 	const close = (
 		<button
@@ -185,7 +183,6 @@ function Box({ info }: { info: ItemInfo }) {
 		<div
 			ref={box}
 			role="dialog"
-			data-map-box=""
 			aria-label={`Selected: ${info.heading ?? info.title}`}
 			style={{ visibility: "hidden" }}
 			className="absolute top-0 left-0 z-10 w-max max-w-[min(24rem,calc(100%-1rem))] min-w-64 text-popover-foreground drop-shadow-[0_2px_10px_rgb(0_0_0/0.7)]"
@@ -200,18 +197,25 @@ function Box({ info }: { info: ItemInfo }) {
 						{close}
 					</MapHeader>
 				) : (
-					// an icon: its picture in the header's left end, as a bookmarked map's mark (user: obviously an icon)
+					// an icon: its picture in the header's left end, as a bookmarked map's mark (user: obviously an icon); a
+					// bookmark on no map: its own mark and name
 					<OneLineHeader
 						mark={
 							info.kind === "icon" && info.icon ? (
 								<IconPicture name={info.icon} size={22} />
 							) : info.kind === "path" ? (
 								<PathMark />
+							) : info.kind === "bookmark" ? (
+								<BookmarkMark info={info} />
 							) : undefined
 						}
 					>
 						<span className="max-w-72 truncate pr-4">
-							{info.kind === "path" ? "Path" : (info.heading ?? info.title)}
+							{info.kind === "path"
+								? "Path"
+								: info.kind === "bookmark"
+									? (info.name ?? info.title)
+									: (info.heading ?? info.title)}
 						</span>
 						{close}
 					</OneLineHeader>
@@ -221,15 +225,16 @@ function Box({ info }: { info: ItemInfo }) {
 				</div>
 				<span ref={tip} aria-hidden="true" className="absolute size-3 border-r border-b border-[#8a6d38] bg-black" />
 			</div>
-			{/* from the box's side, its top level with ⋯ (user); placed by the effect above */}
-			{details && <Details ref={side} info={info} top={look ? 54 : 34} />}
+			{/* from the box's side, its top level with ⋯ (under the header: its height, Theme.css); placed by the effect
+			    above */}
+			{details && <Details ref={side} info={info} top={look ? "var(--hdr-two)" : "var(--hdr-one)"} />}
 		</div>
 	);
 }
 
 /** The details beside the box (user's list): seen, detected last, status, why it is a map (wrapping), position; for
  * anything else what is known about it. */
-function Details({ ref, info, top }: { ref: React.Ref<HTMLElement>; info: ItemInfo; top: number }) {
+function Details({ ref, info, top }: { ref: React.Ref<HTMLElement>; info: ItemInfo; top: string }) {
 	const row = (k: string, v: string) => (
 		<div key={k} className="poe-prop max-w-60 text-left whitespace-normal">
 			{k}: <b>{v}</b>
@@ -264,14 +269,12 @@ function Contents({
 	setDetails,
 }: {
 	info: ItemInfo;
-	look: ReturnType<typeof mapLook> | null;
+	look: MapLook | null;
 	details: boolean;
 	setDetails: (open: boolean) => void;
 }) {
 	const app = useAppClient();
 	const select = useAppStore((s) => s.select);
-	const selectLoaded = useAppStore((s) => s.selectLoaded);
-	const flyTo = useAppStore((s) => s.flyTo);
 	const editBookmark = useAppStore((s) => s.editBookmark);
 	const showSources = useAppStore((s) => s.showSources);
 	const askConfirm = useAppStore((s) => s.askConfirm);
@@ -279,12 +282,10 @@ function Contents({
 	const routes = useRoutes();
 	const meta = useMeta().data;
 	const debug = !!useAppState().data?.debug;
-	const queryClient = useQueryClient();
-	// a bookmarked map's own row (user): delete it, hide or show it; the details and the list follow
-	const refresh = () => {
-		void queryClient.invalidateQueries({ queryKey: ["bookmarks"] });
-		void queryClient.invalidateQueries({ queryKey: ["info"] });
-	};
+	// a bookmarked map's own row (user): delete it, hide or show it; the details and the list follow (the app's event)
+	const bookmarks = useBookmarkActions();
+	// another map named here: the map goes there and it is selected
+	const goToMap = useGoToMap();
 	const node = info.kind === "node" ? info.id : (info.node ?? null);
 	// the bookmark this is, or the one on this map ("★ Bookmarked" made a second one: user)
 	// an icon has no bookmark of its own to edit: its map has (user: Go to map instead, once bookmarked)
@@ -297,16 +298,6 @@ function Contents({
 		const now = useAppStore.getState().selected;
 		if (now && now.kind === gone.kind && now.id === gone.id) select(null);
 	};
-	// another map named here: the map goes there and it is selected
-	const goToMap = async (id: number) => {
-		const p = routes.graph?.at(id);
-		if (p) flyTo(p[0], p[1], 1);
-		try {
-			await selectLoaded(app.getInfo("node", id));
-		} catch (e) {
-			showError(e);
-		}
-	};
 
 	// what Delete deletes: the bookmark, a landmark, the landmark on a map (making it a normal map), or the map itself
 	// (user: ghost maps from detection; its landmark goes with it)
@@ -316,18 +307,12 @@ function Contents({
 		deletes.push({
 			label: "Remove bookmark",
 			run: () =>
-				askConfirm({
-					title: "Remove bookmark",
-					text: `Remove the bookmark "${mark.name}"?`,
-					yes: "Remove",
-					danger: true,
-					onYes: () =>
-						void app
-							.deleteBookmarks([id])
-							// a bookmark pin goes away with it; a bookmarked map stays selected (user)
-							.then(() => info.kind === "bookmark" && clearIf(info))
-							.catch(showError),
-				}),
+				bookmarks.remove(
+					[id],
+					{ title: "Remove bookmark", text: `Remove the bookmark "${mark.name}"?`, yes: "Remove" },
+					// a bookmark pin goes away with it; a bookmarked map stays selected (user)
+					() => info.kind === "bookmark" && clearIf(info),
+				),
 		});
 	}
 	if (info.kind === "landmark" && !info.removed)
@@ -509,6 +494,42 @@ function Contents({
 			</>
 		);
 
+	// a bookmark on no map (on a map, its landmark or one of its icons it is that map's box): the bookmark itself, at its
+	// own spot (user; its box was a map's, left empty): Delete | its group and note | ⋯, then Edit and Hide / Show
+	// bookmark, and Screenshots of its spot
+	if (info.kind === "bookmark" && mark?.id != null) {
+		const id = mark.id;
+		return (
+			<>
+				<div className="flex items-center gap-1.5">
+					{del}
+					<div className="flex min-w-0 flex-1 flex-col items-center px-1">
+						<span className="poe-prop whitespace-nowrap">
+							Group: <b>{mark.group}</b>
+						</span>
+						{mark.note && (
+							<span className="max-w-60 text-center text-sm whitespace-normal text-[#c8c8c8]">{mark.note}</span>
+						)}
+					</div>
+					{gear}
+					{dots}
+				</div>
+				<Separator rarity="normal" />
+				<div className="mt-1 grid grid-cols-2 gap-1.5">
+					<Button size="xs" onClick={() => editBookmark(mark)}>
+						<BookmarkIcon className="text-green-400" aria-hidden />
+						Edit bookmark
+					</Button>
+					<Button size="xs" onClick={() => bookmarks.toggle(id)}>
+						{info.hidden ? <EyeIcon aria-hidden /> : <EyeOffIcon aria-hidden />}
+						{info.hidden ? "Show bookmark" : "Hide bookmark"}
+					</Button>
+				</div>
+				<div className="mt-1.5 grid">{screenshots}</div>
+			</>
+		);
+	}
+
 	return (
 		<>
 			<div className="grid grid-cols-[1.75rem_1fr_1.75rem] items-start gap-x-2">
@@ -521,32 +542,20 @@ function Contents({
 							<Separator rarity={rarity} />
 						</>
 					)}
-					{info.kind === "node" && (
-						<div className="poe-prop">
-							Paths: <b>{info.connected?.length ?? 0}</b>
-						</div>
-					)}
+					{info.kind === "node" && <PathsCount n={info.connected?.length ?? 0} />}
 					{info.kind === "node" && details && (
 						// ⋯ open: the maps its paths lead to, each with its kind (user); as wide as the box already is, so
 						// it doesn't move (app check: a longer line widened it and moved it over its spot)
 						<div className="flex w-0 min-w-full flex-col items-center">
-							{(info.connected ?? []).map((id) => {
-								const its = routes.graph?.iconsOf(id) ?? [];
-								const top = kindIcon(its);
-								return (
-									<button
-										key={id}
-										type="button"
-										className="flex max-w-full items-center gap-1.5 text-sm text-[#c8c8c8] hover:text-gold"
-										onClick={() => goToMap(id)}
-									>
-										{top && <IconPicture name={top} size={17} />}
-										<span className="truncate">
-											map #{id} <span className="text-[#7f7f7f]">· {kindLine(its, routes.graph?.landmarkOf(id))}</span>
-										</span>
-									</button>
-								);
-							})}
+							{(info.connected ?? []).map((id) => (
+								<PathEnd
+									key={id}
+									id={id}
+									icons={routes.graph?.iconsOf(id) ?? []}
+									landmark={routes.graph?.landmarkOf(id)}
+									onClick={() => goToMap(id)}
+								/>
+							))}
 						</div>
 					)}
 					{/* with no icons, under Paths and its maps (user: the list above the line) */}
@@ -603,31 +612,17 @@ function Contents({
 							size="xs"
 							variant="destructive"
 							onClick={() =>
-								askConfirm({
+								bookmarks.remove([mark.id as number], {
 									title: "Delete bookmark",
 									text: `Delete the bookmark "${mark.name}"?`,
 									yes: "Delete",
-									danger: true,
-									onYes: () =>
-										void app
-											.deleteBookmarks([mark.id as number])
-											.then(refresh)
-											.catch(showError),
 								})
 							}
 						>
 							<BookmarkXIcon aria-hidden />
 							Delete bookmark
 						</Button>
-						<Button
-							size="xs"
-							onClick={() =>
-								void app
-									.toggleBookmark(mark.id as number)
-									.then(refresh)
-									.catch(showError)
-							}
-						>
+						<Button size="xs" onClick={() => bookmarks.toggle(mark.id as number)}>
 							{info.bookmark_of?.hidden ? <EyeIcon aria-hidden /> : <EyeOffIcon aria-hidden />}
 							{info.bookmark_of?.hidden ? "Show bookmark" : "Hide bookmark"}
 						</Button>

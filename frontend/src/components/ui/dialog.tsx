@@ -3,7 +3,6 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
-import { COMBO_OPEN } from "@/components/common/ComboInput"
 import { cn } from "@/utils/Cn"
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -46,20 +45,7 @@ function DialogContent({
   // for Radix to return it to: CodeRabbit). Taken as it opens: this wrapper stays mounted while the dialog is closed,
   // so taken when it was first drawn it was whatever had the focus at page load (you)
   const opener = React.useRef<Element | null>(null)
-  const { onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, onInteractOutside } = props
-  // a dropdown open in it closes first: Esc or a click outside closes the list, the dialog stays (user: Esc in Bookmark
-  // all's group box closed the whole dialog); the list closes itself (ComboInput)
-  const listOpen = (e: Event) => {
-    if (document.querySelector(`[${COMBO_OPEN}]`)) e.preventDefault()
-  }
-  const escape = (e: KeyboardEvent) => {
-    listOpen(e)
-    if (!e.defaultPrevented) onEscapeKeyDown?.(e)
-  }
-  const outside = (e: Parameters<NonNullable<typeof onInteractOutside>>[0]) => {
-    listOpen(e)
-    if (!e.defaultPrevented) onInteractOutside?.(e)
-  }
+  const { onOpenAutoFocus, onCloseAutoFocus } = props
   const openFocus = (e: Event) => {
     opener.current = document.activeElement
     onOpenAutoFocus?.(e)
@@ -85,8 +71,6 @@ function DialogContent({
         {...props}
         onOpenAutoFocus={openFocus}
         onCloseAutoFocus={closeFocus}
-        onEscapeKeyDown={escape}
-        onInteractOutside={outside}
       >
         {children}
         {showCloseButton && (

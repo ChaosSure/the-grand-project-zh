@@ -29,3 +29,11 @@ export function tintPixels(src: Uint8ClampedArray, rgb: [number, number, number]
 	}
 	return out;
 }
+
+/** A glow's pixels (RGBA) drawn over themselves: its colour, its cover a + a(1 - a), as two layers of it drew (Find's
+ * ring: user, once was a bit faint). */
+export function overItself(src: Uint8ClampedArray): Uint8ClampedArray {
+	const out = new Uint8ClampedArray(src);
+	for (let i = 3; i < src.length; i += 4) out[i] = src[i] + (src[i] * (255 - src[i])) / 255;
+	return out;
+}

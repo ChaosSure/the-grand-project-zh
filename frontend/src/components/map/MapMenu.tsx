@@ -13,13 +13,16 @@ import {
 import type { Meta } from "@/domain/app/Meta";
 import type { ItemInfo } from "@/domain/map/ItemInfo";
 import { useAppClient } from "@/hooks/app/UseAppClient";
+import { useBookmarkActions } from "@/hooks/bookmarks/UseBookmarkActions";
 import { useDebugMarks } from "@/hooks/debug/UseDebugMarks";
+import { useGoToMap } from "@/hooks/map/UseGoToMap";
 import { useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import type { Point } from "@/logic/Geo";
+import { infoLook } from "@/logic/MapRarity";
 import { useAppStoreCalm } from "@/store/AppStore";
 import { BookmarkMark } from "./BookmarkMark";
-import { mapLook, PeekCard } from "./MapTooltip";
+import { PeekCard } from "./MapTooltip";
 import { deleteMapText } from "./SelectionBox";
 
 interface Props {
@@ -45,11 +48,8 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 	// (an icon has no bookmark of its own to edit: its map has; user)
 	const icon = hit?.kind === "icon";
 	const mark = icon ? null : bookmarkOf(hit);
-	const goToMap = (id: number) => {
-		const p = routes.graph?.at(id);
-		if (p) s.flyTo(p[0], p[1], 1);
-		void s.selectLoaded(app.getInfo("node", id)).catch(s.showError);
-	};
+	const goToMap = useGoToMap();
+	const bookmarks = useBookmarkActions();
 
 	const run = (fn: () => Promise<unknown>) => () => {
 		fn().catch((e) => s.showError(e));
@@ -91,12 +91,10 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 						<DropdownMenuItem
 							variant="destructive"
 							onSelect={() =>
-								s.askConfirm({
+								bookmarks.remove([mark.id as number], {
 									title: "Remove bookmark",
 									text: `Remove the bookmark "${mark.name}"?`,
 									yes: "Remove",
-									danger: true,
-									onYes: run(() => app.deleteBookmarks([mark.id as number])),
 								})
 							}
 						>
@@ -206,6 +204,7 @@ export function MapEditItems({
 		});
 	const refreshDebug = () => queryClient.invalidateQueries({ queryKey: AppQueryKeys.debug });
 	const mark = bookmark ? bookmarkOf(hit) : null;
+	const bookmarks = useBookmarkActions();
 
 	return (
 		<>
@@ -215,12 +214,10 @@ export function MapEditItems({
 					<DropdownMenuItem
 						variant="destructive"
 						onSelect={() =>
-							s.askConfirm({
+							bookmarks.remove([mark.id as number], {
 								title: "Remove bookmark",
 								text: `Remove the bookmark "${mark.name}"?`,
 								yes: "Remove",
-								danger: true,
-								onYes: run(() => app.deleteBookmarks([mark.id as number])),
 							})
 						}
 					>
@@ -351,17 +348,18 @@ export function MapEditItems({
 
 /** A right-clicked map's tip, from what the click found (its icons, its landmark, the maps its paths lead to). */
 function MenuPeek({ hit }: { hit: ItemInfo }) {
+	const look = infoLook(hit);
 	const icons = hit.icons ?? [];
-	const names = icons.map((i) => i.name);
-	const lm = hit.on_landmark;
 	return (
-		<PeekCard
-			look={mapLook(names, names.length, lm && { kind: lm.landmark_kind, name: lm.title })}
-			title={`Map #${hit.id}`}
-			paths={hit.connected?.length ?? 0}
-			icons={names}
-			labels={new Map(icons.map((i) => [i.name, i.label]))}
-			mark={hit.bookmark_of ? <BookmarkMark info={hit} /> : undefined}
-		/>
+		look && (
+			<PeekCard
+				look={look}
+				title={`Map #${hit.id}`}
+				paths={hit.connected?.length ?? 0}
+				icons={icons.map((i) => i.name)}
+				labels={new Map(icons.map((i) => [i.name, i.label]))}
+				mark={hit.bookmark_of ? <BookmarkMark info={hit} /> : undefined}
+			/>
+		)
 	);
 }

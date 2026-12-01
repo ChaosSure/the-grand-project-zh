@@ -399,7 +399,7 @@ FS_LIST_MAX = 5000  # entries listed by the folder browser at most
 REPLAY_FOG_RES = 512  # timelapse: the "revealed yet" grid has this many cells on the atlas's long side
 
 
-ICON_DRAW_REV = 6  # bump when icon_picture draws differently: the page's picture URLs carry it (icon_art_version)
+ICON_DRAW_REV = 7  # bump when icon_picture draws differently: the page's picture URLs carry it (icon_art_version)
 ICON_ART_RECHECK = 2.0  # s: the icon art version (file times) is read again at most this often
 ICON_CROP_RIM = 13.5  # px: the rim's outer edge from the centre of a taught on-screen icon crop (34 px at 1080p; the
 # detector's rim reaches 12.5, detect ICON_RIM_R): the crop is cut there so it is drawn as big as the game's art
@@ -427,6 +427,12 @@ ICON_FRAME_MARGIN = 2.0  # px of the game's art (168 px rings): a ring's soft ed
 # picture reaches further, and the page draws it that much bigger (icon_rooms), its icon's art as big as any other's
 ICON_INNER_FILL = 0.98  # share of a ring's hole that square art (the game's skill icons, poe2db's copies) fills, cut
 # round on a dark disc
+ICON_DISC_REACH = 2.0  # px of the game's art: that dark disc reaches this far past the ring's hole, under the ring
+ICON_DISC_RGB = (14, 12, 10)  # the dark disc's colour (the game's icon holes')
+ICON_ART_ALPHA = 120  # alpha: an icon picture's solid part, its box measured on it (its soft edge and shadow fainter)
+ICON_ROOM_PROBE = 32  # px: icon_room draws a type this big to see whether its picture is set in its type's ring
+# the icon styles of the View tab (UI_DEFAULTS["icon_style"]): the page's map info has the rooms of each (icon_rooms)
+ICON_STYLES = ("game art", "poe2db art", "from screenshots", "flat colour", "outline")
 
 # --- weak-match previews and hand placement (app.adding)
 PREVIEW_AGREE_TOL = 8  # atlas units: a weak match's map node on an atlas one counts as agreeing (core REFINE_TOLS)

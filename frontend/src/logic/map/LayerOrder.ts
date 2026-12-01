@@ -26,9 +26,7 @@ export const LAYER_ORDER = [
 	"maps-square",
 	"maps-icon",
 	"landmarks",
-	"highlight-edge",
 	"highlight",
-	"hits-edge",
 	"hits",
 	"hover-maps", // hover peek: the hovered map's neighbours ringed
 	"hover-ring", // hover peek: the hovered map's glow

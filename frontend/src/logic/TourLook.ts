@@ -1,21 +1,45 @@
 /**
  * The bookmark tour's looks (user's design, nine rounds of mock-ups): the keystone header's trim, the selected stop's
- * frame and bars, the drum of stops, the gold arrows, the count clock and the times. Plain numbers worked out from the
- * game's pictures (tools.poe_art tour), so BookmarkTour only lays them out.
+ * frame and bars, the drum of stops and how it turns, the gold arrows, the count clock and the times. Laid out by what
+ * tools.poe_art measured on the pictures it made (tourart.json: the header's rims and traced curve, the bars' lines,
+ * the frames' openings, the clock's band, the seams' rows), so BookmarkTour only places them; the numbers here are the
+ * design's own.
  */
+import ART from "@/assets/poe/tourart.json";
+import { flightSecs } from "@/logic/map/Flight";
+
+type Pt = [number, number];
+/** A frame picture's see-through middle (art px): the picture's size and the opening's edges. */
+type Opening = { w: number; h: number; x: number[]; y: number[] };
+
+const [END_W, END_H] = ART.header.end;
+/** The header end's outer curve, traced by tools.poe_art on the 4k left end (art px, from where it meets the top
+ * border round to the left side): the cut runs along its outer edge, so neither a dark corner stays outside it nor the
+ * curve's ends are cut (user: no round corner followed it, the curve isn't round). Its straight side is cut at x 2
+ * (user: the end's two black outer columns stood out as a line). */
+const CURVE_TOP = ART.header.curve.top as Pt[];
 
 /** px: the header's height, the 4k header picture's own (drawn 1:1, its rims whole pixels: user's pick). */
-export const TOUR_H = 118;
+export const TOUR_H = END_H;
 /** s: the time between maps to start with, and what may be typed. */
 export const TOUR_SECS = 3.5;
 export const TOUR_SECS_MIN = 1;
 export const TOUR_SECS_MAX = 60;
+/** Screen px per atlas unit a stop is shown at, at least (a camera nearer stays as near: MapCamera). */
+export const TOUR_STOP_PX = 1;
 /** A notch per stop round the clock while there are this many stops or fewer (above, they would run together). */
 export const TOUR_NOTCHES_MAX = 24;
-/** The frames round a stop's picture, as a part of its size: the selected one (141 px round its 123 px opening) and
- * the plain one (the side stops' frame, as the mock-ups had it). */
-export const TOUR_SEL_FRAME = 141 / 123;
+/** bar px: the selected stop's frame sits between the selection bars this far off each (user's Photoshop picture). */
+export const TOUR_FRAME_GAP = 5;
+/** The plain frame (the side stops') drawn this many times its picture across: the mock-ups' (user's pick), its
+ * opening a little wider than the picture. */
 export const TOUR_SIDE_FRAME = 1.18;
+/** The gold scroll arrows (B1: user's pick): as tall as this part of the header, this part of an end's width in from
+ * each end. */
+export const TOUR_ARROW_H = 64 / 112;
+export const TOUR_ARROW_IN = 0.6;
+/** px: the x is a circle this big round, on the first time box's top-right corner's diagonal, touching it (user). */
+export const TOUR_CLOSE_R = 11;
 /** The drum keeps pace with the camera's pan to the next stop over this part of its turn; the rest snaps the stop into
  * the frame's notches when the pan is over (TOUR_PAN_DONE_PX; user: "snapping the indent when that map has finished
  * its pan"), over TOUR_SNAP_MS. */
@@ -27,35 +51,19 @@ export const TOUR_SEL_FADE = 1 - TOUR_SNAP_AT;
 /** px on screen: with the stop this near the screen's middle the pan is over (MapLibre's flight ends zooming in, with
  * hardly any pan left: the user's recording had 0.9 s of it), so the drum snaps into the frame then. */
 export const TOUR_PAN_DONE_PX = 20;
-/** ms: how long the drum waits for a pan to follow; with none (the camera there already, or stopped on its way), it
- * turns by itself over TOUR_TURN_MS. */
-export const TOUR_PAN_WAIT_MS = 600;
-export const TOUR_TURN_MS = 450;
 
-/**
- * The header end's outer curve, traced row by row on the 4k picture (art px of its 103 x 118 left end, from where it
- * meets the top border round to the left side): the cut runs along the curve's outer edge, so neither a dark corner
- * stays outside it nor the curve's ends are cut (user: no round corner followed it, the curve isn't round). Its
- * straight side is at x 2, the end's two black outer columns cut there too (user: they stood out as a line).
- */
-// biome-ignore format: a table of points
-const CURVE_TOP: [number, number][] = [
-	[39.69, -0.5], [37.9, 0.5], [36.11, 1.5], [34.32, 2.5], [32.53, 3.5], [30.91, 4.5], [28.51, 5.5], [27.16, 6.5],
-	[25.93, 7.5], [24.3, 8.5], [22.95, 9.5], [21.93, 10.5], [20.84, 11.5], [19.73, 12.5], [18.56, 13.5], [17.56, 14.5],
-	[16.49, 15.5], [15.66, 16.5], [14.74, 17.5], [13.82, 18.5], [12.9, 19.5], [11.9, 20.5], [11, 21.5], [10.19, 22.5],
-	[9.68, 23.5], [8.96, 24.5], [8.11, 25.5], [7.56, 26.5], [6.78, 27.5], [6.43, 28.5], [5.98, 29.5], [5.79, 30.5],
-	[5.5, 31.5], [5, 33.11], [4.5, 34.71], [4, 36.32], [3.5, 37.93], [3, 39.54], [2.5, 41.14], [2, 42.75],
-];
-/** art px: the bottom curve is the top one mirrored about this row (user: the bottom's own line fades and its own
- * trace cut into it; mirrored, the top's lies on it within half a pixel where it is solid). */
-const CURVE_AXIS = 58;
-/** art px: the header end's picture's height. */
-const END_H = 118;
+/** The tag the tour's flight to bookmark `id` carries (MapCamera's flyTo passes it to the flight's events), so the
+ * drum and Play follow that flight alone, not a drag or another flight. */
+export function tourTag(id: number): string {
+	return `tour:${id}`;
+}
 
-/** The bottom curve, from the left side round to the bottom edge: the top one mirrored, carried on along its own slope
- * past the picture's bottom (the mirror of the top edge lands short of it). */
-export function curveBottom(top: [number, number][] = CURVE_TOP): [number, number][] {
-	const bot = [...top].reverse().map(([x, y]): [number, number] => [x, 2 * CURVE_AXIS - y]);
+/** The bottom curve, from the left side round to the bottom edge: the top one mirrored about the row the tool fitted
+ * (user: the bottom's own line fades and its own trace cut into it; mirrored, the top's lies on it where it is solid),
+ * carried on along its own slope past the picture's bottom (the mirror of the top edge lands short of it). */
+export function curveBottom(top: Pt[] = CURVE_TOP): Pt[] {
+	const axis = ART.header.curve.axis;
+	const bot = [...top].reverse().map(([x, y]): Pt => [x, 2 * axis - y]);
 	const [[x0, y0], [x1, y1]] = [bot[bot.length - 3], bot[bot.length - 1]];
 	const slope = (x1 - x0) / (y1 - y0);
 	for (let y = y1 + 1; bot[bot.length - 1][1] < END_H + 0.5; y++) bot.push([x1 + slope * (y - y1), y]);
@@ -67,8 +75,8 @@ export function curveBottom(top: [number, number][] = CURVE_TOP): [number, numbe
 export function tourClip(h: number = TOUR_H): string {
 	const a = h / END_H;
 	const px = (v: number) => `${(v * a).toFixed(2)}px`;
-	const left = ([x, y]: [number, number]) => `${px(x)} ${px(y)}`;
-	const right = ([x, y]: [number, number]) => `calc(100% - ${px(x)}) ${px(y)}`;
+	const left = ([x, y]: Pt) => `${px(x)} ${px(y)}`;
+	const right = ([x, y]: Pt) => `calc(100% - ${px(x)}) ${px(y)}`;
 	const bot = curveBottom();
 	const pts = [
 		...[...CURVE_TOP].reverse().map(left),
@@ -79,35 +87,66 @@ export function tourClip(h: number = TOUR_H): string {
 	return `polygon(${pts.join(", ")})`;
 }
 
+/** px: the header ends' width for a header `h` px tall (the middle picture stretches between them). */
+export function tourCap(h: number = TOUR_H): number {
+	return (h * END_W) / END_H;
+}
+
 /**
- * The selected stop, measured on the pictures (art rows of the 118 px header; px of the turned selection bars' picture):
- * the bars' outer bright line (their rows 2-3 / 154-155) on the rims' innermost thin lines (header rows 12-13 /
- * 101-102), so the two turn black above at the same row (user: "the gold rim and the arrow rim ... turning black at the
- * same time"); the frame between the bars 5 bar px off each (user's Photoshop picture), the picture in its opening.
+ * The selected stop, laid out by the pictures' measures (rows of the header; px of the turned selection bars): the
+ * bars' outer lines on the rims' innermost thin lines, so the two turn black above at the same row (user: "the gold rim
+ * and the arrow rim ... turning black at the same time"); the frame between the bars TOUR_FRAME_GAP bar px off each, its
+ * opening on the picture in the middle, the bars' chevrons on its notch.
  */
 export function tourSelector(h: number = TOUR_H) {
+	const { header, bars, frame } = ART;
 	const a = h / END_H; // css px per header art px
-	const b = (91 * a) / 154; // css px per bar px: bar rows 2..155 across header rows 12..103
-	const barsTop = (12 - 2 * (91 / 154)) * a;
-	const frame = 132 * b; // the frame (141 px picture) between the bars, 5 bar px off each
-	const frameTop = barsTop + 13 * b;
+	const b = ((header.rims[1] - header.rims[0]) * a) / (bars.lines[1] - bars.lines[0]); // css px per bar px
+	const barsTop = header.rims[0] * a - bars.lines[0] * b;
+	const box = (bars.inner[1] - bars.inner[0] - 2 * TOUR_FRAME_GAP) * b; // the frame (square), between the bars
+	const k = box / frame.opening.h; // css px per frame px
+	const frameTop = barsTop + (bars.inner[0] + TOUR_FRAME_GAP) * b;
+	const [x0, x1] = frame.opening.x;
+	const [y0, y1] = frame.opening.y;
 	return {
 		a,
 		b,
 		barsTop,
-		barsW: 156 * b,
-		barsH: 158 * b,
-		/** the bars' left edge from the middle: their chevrons (at column 84 of the turned picture, not its middle) on
-		 * the frame's notch (at 72 of its 141 px, 1.5 px right of its middle: user, the chevrons sat beside it) */
-		barsLeft: -frame / 2 + (72 * frame) / 141 - 84.5 * b,
-		frame,
+		barsW: bars.w * b,
+		barsH: bars.h * b,
+		/** the bars' left edge from the middle: their chevron on the frame's notch (the notch isn't in the opening's
+		 * middle: user, the chevrons sat beside it) */
+		barsLeft: (frame.notch - (x0 + x1) / 2) * k - bars.chevron * b,
+		frame: box,
 		frameTop,
 		/** the stops' middle line */
-		cy: frameTop + frame / 2,
-		/** the selected stop's picture, in the frame's opening (123 of its 141 px) */
-		pic: (frame * 123) / 141,
+		cy: frameTop + ((y0 + y1) / 2) * k,
+		/** the selected stop's picture: as wide as the frame's opening */
+		pic: (x1 - x0) * k,
 	};
 }
+
+/** A frame picture's box round a stop's picture, in parts of the picture's size from its top left. */
+export type FrameBox = { left: number; top: number; width: number; height: number };
+
+/** A frame drawn `across` times its picture's width across, its opening's middle on the picture's middle. */
+export function frameBox(o: Opening, across: number): FrameBox {
+	const k = across / o.w; // picture widths per frame px
+	return {
+		left: 0.5 - (k * (o.x[0] + o.x[1])) / 2,
+		top: 0.5 - (k * (o.y[0] + o.y[1])) / 2,
+		width: k * o.w,
+		height: k * o.h,
+	};
+}
+
+/** The selected stop's frame (the mirrored one, its notches top and bottom), the picture filling its opening. */
+export const TOUR_SEL_BOX = frameBox(
+	ART.frame.opening,
+	ART.frame.opening.w / (ART.frame.opening.x[1] - ART.frame.opening.x[0]),
+);
+/** The side stops' plain frame. */
+export const TOUR_SIDE_BOX = frameBox(ART.side, TOUR_SIDE_FRAME);
 
 /** How many stops the drum shows left and right of the selected one: up to 3 each side, none twice. */
 export function tourSides(n: number): [number, number] {
@@ -206,22 +245,106 @@ export function panApproach(start: number, off: number, done: number = TOUR_PAN_
 	return Math.min(1, Math.max(0, 1 - Math.log(off / done) / Math.log(start / done)));
 }
 
+/**
+ * How the drum turns (user: the pictures turn smoothly from one place to the next with the camera, the stop snapping
+ * into the frame's notches when the map has finished its pan there, resting there, lit, while the camera only zooms
+ * in). Plain state the tour's drum steps: a new stop heads the drum there the shorter way round, keeping pace with the
+ * stop's way to the screen's middle (panApproach: on screen, so evenly through the flight's zoom out, pan and zoom in;
+ * TOUR_SNAP_AT of the turn); the rest snaps in once it is there, or once the flight is over (there, or stopped on its
+ * way: a drag, another flight), over TOUR_SNAP_MS.
+ */
+export class DrumMotion {
+	/** Where the drum stands: the shown stop's index, fractional while it turns, not wrapped round. */
+	pos: number;
+	private flight: { from: number; to: number; start: number; done: number } | null = null;
+	private snap: { from: number; to: number; t0: number } | null = null;
+
+	constructor(pos: number) {
+		this.pos = pos;
+	}
+
+	/** Straight to stop `at` of `n` (no flight to follow, or the shown stop moved in its list), the nearer way round. */
+	jump(at: number, n: number): void {
+		this.flight = this.snap = null;
+		this.pos += drumDelta(this.pos, at, n);
+	}
+
+	/** A new stop `at` of `n`, `off` px from the screen's middle: the drum heads there with the camera's flight.
+	 * False when it is there already. */
+	head(at: number, n: number, off: number): boolean {
+		this.snap = null;
+		const to = this.pos + drumDelta(this.pos, at, n);
+		this.flight = Math.abs(to - this.pos) < 1e-6 ? null : { from: this.pos, to, start: off, done: 0 };
+		return this.flight !== null;
+	}
+
+	/** The flight moved, the stop now `off` px from the screen's middle (at time `now`, ms): the drum keeps pace, never
+	 * back (the flight's zoom can stretch what is left); with the pan over, it snaps in, the camera still zooming. */
+	moved(off: number, now: number): void {
+		const f = this.flight;
+		if (!f) return;
+		f.done = Math.max(f.done, panApproach(f.start, off));
+		if (f.done >= 1) this.ended(now);
+		else this.pos = f.from + (f.to - f.from) * f.done * TOUR_SNAP_AT;
+	}
+
+	/** The flight is over (at time `now`, ms): the rest snaps in. */
+	ended(now: number): void {
+		const f = this.flight;
+		if (!f) return;
+		this.flight = null;
+		this.snap = { from: this.pos, to: f.to, t0: now };
+	}
+
+	/** Whether the stop is snapping in. */
+	get snapping(): boolean {
+		return this.snap !== null;
+	}
+
+	/** The snap at time `now` (ms; easing out: it settles). True while it still turns. */
+	tick(now: number): boolean {
+		const s = this.snap;
+		if (!s) return false;
+		const u = Math.min(1, Math.max(0, (now - s.t0) / TOUR_SNAP_MS));
+		this.pos = s.from + (s.to - s.from) * (1 - (1 - u) ** 3);
+		if (u >= 1) this.snap = null;
+		return u < 1;
+	}
+}
+
 /** A box in px: left / top from the header's left and top, or right from its right. */
 export type Box = { left?: number; right?: number; top: number; width: number; height: number };
 
-/**
- * The gold scroll arrows (B1: user's pick), at 0.6 of the end's width in from each end, as tall as 64 / 112 of the
- * header; their pictures cut to their art (the game's carry margins: the left one's art starts 6 px in and down of
- * its 103 x 103, the right one's 17 px in and 7 down of its 103 x 102), placed where the art was.
- */
+/** The gold scroll arrows (B1: user's pick), TOUR_ARROW_IN of an end's width in from each end and TOUR_ARROW_H of the
+ * header tall, in the middle; their pictures keep the game's margins in their boxes (tools.poe_art cuts them only at
+ * their right and bottom), so each arrow's art sits where the game's box puts it. */
 export function tourArrows(h: number = TOUR_H): { back: Box; next: Box } {
-	const cap = (h * 103) / END_H;
-	const tall = Math.round((64 * h) / 112);
-	const sl = tall / 103;
-	const sr = tall / 102;
+	const tall = Math.round(TOUR_ARROW_H * h);
+	const [[bw, bh], [nw, nh]] = ART.arrows;
+	const [inset, top] = [tourCap(h) * TOUR_ARROW_IN, h / 2 - tall / 2];
 	return {
-		back: { left: cap * 0.6 + 6 * sl, top: h / 2 - tall / 2 + 6 * sl, width: 85 * sl, height: 97 * sl },
-		next: { right: cap * 0.6, top: h / 2 - tall / 2 + 7 * sr, width: 86 * sr, height: 95 * sr },
+		back: { left: inset, top, width: (bw * tall) / bh, height: tall },
+		next: { right: inset, top, width: (nw * tall) / nh, height: tall },
+	};
+}
+
+/** The count clock `size` px across (its pictures share one box, tools.poe_art's): the ring's middle in % of the clock
+ * (the fill's turning point), and a notch's box, turned about that middle, its outer end on the ring band's outer
+ * edge. */
+export function clockLook(size: number) {
+	const { box, centre, band, notch } = ART.clock;
+	const u = size / box;
+	const width = Math.max(1.6, notch[1] * u); // (thinner, it flickers away)
+	const out = band[1] * u;
+	return {
+		middle: (centre / box) * 100,
+		notch: {
+			left: centre * u - width / 2,
+			top: centre * u - out,
+			width,
+			height: notch[0] * u,
+			origin: `${width / 2}px ${out}px`,
+		},
 	};
 }
 
@@ -235,9 +358,37 @@ export function clockNotches(n: number): number[] {
 	return n > 1 && n <= TOUR_NOTCHES_MAX ? Array.from({ length: n }, (_v, i) => (i * 360) / n) : [];
 }
 
-/** The whole tour's time for `n` stops `secs` apart, as m:ss (the waits between them). */
-export function tourTotal(n: number, secs: number): string {
-	const t = Math.round(Math.max(0, n - 1) * secs);
+/** The x (a circle `r` px round): how far its box stands out past the first time box's top-right corner, right and up,
+ * so it lies on the corner's diagonal touching it (user), and its size. */
+export function tourClose(r: number = TOUR_CLOSE_R): { out: number; size: number } {
+	return { out: r / Math.SQRT2 + r, size: 2 * r };
+}
+
+/** The panel's seams' numbers for its style (tools.poe_art's, art px of the panel frame's ring slice): the slice, the
+ * seam line's and its top ornament's widths, and the frame's gold lines' rows from its top and its bottom. */
+export const TOUR_SEAM_VARS: Record<string, string> = {
+	"--seam-slice": String(ART.seam.slice),
+	"--seam-line": String(ART.seam.line),
+	"--seam-ornament": String(ART.seam.ornament),
+	"--seam-top": String(ART.seam.top),
+	"--seam-bottom": String(ART.seam.bottom),
+};
+
+/** s: the flights from each stop to the next as MapLibre flies them, `px` screen px per atlas unit (the zoom the tour
+ * flies at), the view `span` px across its longer side. */
+export function tourFlights(stops: { x: number; y: number }[], px: number, span: number): number {
+	let t = 0;
+	for (let i = 1; i < stops.length; i++) {
+		const [a, b] = [stops[i - 1], stops[i]];
+		t += flightSecs(Math.hypot(b.x - a.x, b.y - a.y) * px, span);
+	}
+	return t;
+}
+
+/** The whole tour's time for `n` stops as m:ss, from the first to the last: the time between maps at each but the last
+ * (Play waits it from the camera's arrival) and the flights between them (`flights`, s). */
+export function tourTotal(n: number, secs: number, flights = 0): string {
+	const t = Math.round(Math.max(0, n - 1) * secs + flights);
 	return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 }
 

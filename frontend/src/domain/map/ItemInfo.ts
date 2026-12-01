@@ -33,6 +33,8 @@ export interface ItemInfo {
 		plain?: boolean;
 		hidden?: boolean;
 	} | null;
+	/** A bookmark's: hidden (its eye: its box's Hide / Show bookmark). */
+	hidden?: boolean;
 	/** A bookmark's own look ("": none). */
 	colour?: string;
 	plain?: boolean;

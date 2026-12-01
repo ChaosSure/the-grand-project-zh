@@ -21,7 +21,7 @@ import {
 	savedRouteLayer,
 	selectionLayers,
 } from "@/logic/map/OverlayLayers";
-import { mapInfo, meta, state } from "@/test/Fixtures";
+import { mapInfo, meta, state, style } from "@/test/Fixtures";
 
 const geo = new Geo(mapInfo);
 const look: Look = { settings: state.settings, background: "picture", tilted: false, highlight: null };
@@ -32,7 +32,7 @@ function everyLayer(): string[] {
 	const specs: LayerSpecification[] = [
 		...atlasLayers(geo, mapInfo, meta, look),
 		...selectionLayers(geo, meta, true),
-		...hitLayers(geo, meta),
+		...hitLayers(geo),
 		gotoLayer(),
 		...route.line,
 		route.nodes,
@@ -41,7 +41,7 @@ function everyLayer(): string[] {
 		hoverLayers(geo).maps,
 		hoverLayers(geo).ring,
 		boxPickedLayer(geo),
-		...pickedMapLayers(geo, meta, {}, [1]),
+		...pickedMapLayers(geo, meta, style, [1]),
 		recentLayer(meta, true),
 		bookmarkLayer(geo, meta, true),
 		bookmarkIconLayer(geo, meta, true),

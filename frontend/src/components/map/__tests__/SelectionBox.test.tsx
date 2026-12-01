@@ -214,6 +214,44 @@ describe("SelectionBox", () => {
 		await waitFor(() => expect(calls.find((c) => c.path === "/api/bookmarks/delete")?.body).toEqual({ ids: [0] }));
 	});
 
+	it("a bookmark on no map: the bookmark itself at its spot, its mark, group and note, Edit / Hide (user)", async () => {
+		const pin = {
+			kind: "bookmark" as const,
+			id: 3,
+			title: "★ fari",
+			name: "fari",
+			group: "Fog",
+			note: "past the river",
+			colour: "#00ff00",
+			icon: "",
+			hidden: false,
+			lines: ["group: Fog", "past the river", "position 440, 200"],
+			x: 440,
+			y: 200,
+		};
+		const { user, calls } = renderOnMap(
+			<SelectionBox />,
+			on({ "GET /api/info": pin, "POST /api/bookmarks/toggle": { ok: true } }),
+			fm,
+		);
+		act(() => useAppStore.getState().select(pin as never));
+		const box = await screen.findByRole("dialog", { name: "Selected: ★ fari" });
+		expect(box.querySelector(".poe-hdr")).toHaveTextContent("fari");
+		expect(box.querySelector(".poe-hdr")).not.toHaveTextContent("★");
+		expect(box.querySelector(".poe-hdr svg")).not.toBeNull(); // (its mark)
+		expect(box).toHaveTextContent("Group: Fog");
+		expect(box).toHaveTextContent("past the river");
+		// nothing of a map's (no map there)
+		expect(screen.queryByRole("button", { name: /Route here/ })).toBeNull();
+		expect(screen.queryByRole("button", { name: /I'm here/ })).toBeNull();
+		expect(screen.getByRole("button", { name: /Screenshots/ })).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Edit bookmark" }));
+		expect(useAppStore.getState().bookmarkEdit).toMatchObject({ id: 3, name: "fari", group: "Fog" });
+		await user.click(screen.getByRole("button", { name: "Hide bookmark" }));
+		await waitFor(() => expect(calls.find((c) => c.path === "/api/bookmarks/toggle")?.body).toEqual({ id: 3 }));
+		expect(screen.getByRole("button", { name: "Delete" })).toHaveAttribute("title", "Remove bookmark");
+	});
+
 	it("a map without a bookmark: no bookmark row, no mark", async () => {
 		renderOnMap(<SelectionBox />, on({ "GET /api/info": map }), fm);
 		act(() => useAppStore.getState().select(map));

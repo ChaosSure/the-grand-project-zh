@@ -60,6 +60,15 @@ describe("useAppStore", () => {
 		expect(useAppStore.getState().recheckAtlas).toBeNull();
 	});
 
+	it("tracking a route lets a saved route lit up go; showing one found doesn't", () => {
+		const s = useAppStore.getState();
+		s.lightRoute(7);
+		s.setRoute({ path: [1, 2], message: "" });
+		expect(useAppStore.getState().routeLit).toBe(7);
+		s.setRoute({ path: [1, 2], message: "", at: 0 });
+		expect(useAppStore.getState().routeLit).toBeNull();
+	});
+
 	it("planning a route lets a saved route lit up go: they look alike (self review)", () => {
 		const s = useAppStore.getState();
 		s.lightRoute(7);
@@ -73,7 +82,7 @@ describe("useAppStore", () => {
 	it("another atlas lets the box's picked maps and a bookmark tour go (self review)", () => {
 		const s = useAppStore.getState();
 		s.setBoxPicked([3, 4]);
-		s.setTour({ group: "Towers", at: 1 });
+		s.startTour("Towers");
 		s.resetAtlas();
 		expect([useAppStore.getState().boxPicked, useAppStore.getState().tour]).toEqual([[], null]);
 	});

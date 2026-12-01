@@ -12,7 +12,7 @@ import {
 	routeLayers,
 	selectionLayers,
 } from "@/logic/map/OverlayLayers";
-import { mapInfo, meta } from "@/test/Fixtures";
+import { mapInfo, meta, style } from "@/test/Fixtures";
 
 const geo = new Geo(mapInfo);
 const vis = (s: { layout?: unknown }) => (s.layout as { visibility?: string } | undefined)?.visibility;
@@ -32,7 +32,7 @@ describe("OverlayLayers", () => {
 			["route-casing", "route"],
 			["route", "route"],
 		]);
-		expect(hitLayers(geo, meta).map((s) => s.id)).toEqual(["hits-edge", "hits"]);
+		expect(hitLayers(geo).map((s) => s.id)).toEqual(["hits"]); // (one layer: its glow drawn over itself)
 	});
 
 	it("rings the selection unless lit up otherwise", () => {
@@ -56,19 +56,24 @@ describe("OverlayLayers", () => {
 	it("box select's picked maps: a disc sized as the ring, blue with map icons, else inverted (user)", () => {
 		const ids = [3, 7];
 		type L = { type: string; filter: unknown; layout: Record<string, unknown>; paint: Record<string, unknown> };
-		const [icons] = pickedMapLayers(geo, meta, { map_style: "map icons" }, ids) as never as [L];
+		const [icons] = pickedMapLayers(geo, meta, { ...style, map_style: "map icons" }, ids) as never as [L];
 		expect(icons.type).toBe("symbol");
 		expect(icons.layout["icon-image"]).toBe("ring-disc");
 		expect(icons.layout["icon-size"]).toEqual(boxPickedLayer(geo).layout?.["icon-size" as never]); // (as the ring)
 		expect(icons.filter).toEqual(["in", ["get", "id"], ["literal", ids]]); // (only the picked ones)
 		expect(icons.paint["icon-color"]).toBe("#4da3ff");
-		const [solid] = pickedMapLayers(geo, meta, { map_style: "circles", map_col: "#33ccff" }, ids) as never as [L];
+		const [solid] = pickedMapLayers(
+			geo,
+			meta,
+			{ ...style, map_style: "circles", map_col: "#33ccff" },
+			ids,
+		) as never as [L];
 		expect(solid.paint["icon-color"]).toEqual(invertColour("#33ccff"));
 		expect(solid.paint["icon-halo-color"]).toBeUndefined();
 		const [bordered] = pickedMapLayers(
 			geo,
 			meta,
-			{ map_style: "circles", map_fill: "bordered", map_border: "#ff0000" },
+			{ ...style, map_style: "circles", map_fill: "bordered", map_border: "#ff0000" },
 			ids,
 		) as never as [L];
 		expect(bordered.paint["icon-halo-color"]).toEqual(invertColour("#ff0000")); // (its border inverted too)

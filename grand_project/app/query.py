@@ -112,29 +112,59 @@ class QueryMixin:
         lab, st = t
         return f"Potential city: {'on the' if st == 0 else '1 step from the'} {lab} biome"
 
-    def bookmark_node(self, i: int) -> int | None:
-        """The map a bookmark stands on: a map within SAME_SPOT of it, else the map of a landmark or an icon there, or
-        None (a pin on its own, a saved route)."""
-        b = self._bookmark(i)
-        if b.get("route"):
-            return None
-        x, y = b["x"], b["y"]
-        best, bd = None, SAME_SPOT
-        for k, n in enumerate(self.V["nodes"]):
-            d = math.hypot(n["x"] - x, n["y"] - y)
-            if d < bd and n.get("status") != "removed":
-                best, bd = k, d
-        if best is not None:
-            return best
-        for k, v in self.D.get("landmark_node", {}).items():
-            lm = self.V["landmarks"][k]
-            if math.hypot(lm["x"] - x, lm["y"] - y) < SAME_SPOT:
-                return v
-        pts, of = self.D.get("icon_pts"), self.D.get("icon_node", {})
+    def _bookmark_spots(self) -> tuple[np.ndarray, np.ndarray]:
+        """Every spot that is a map's for its bookmarks, and that map: each map (not removed), its landmarks (they stand
+        up to LANDMARK_NODE_REACH off it) and its icons (in a row above it). A bookmark made on any of them is that
+        map's (bookmark_maps): one rule both ways, for a bookmark's map and a map's bookmark (two searches that
+        disagreed showed a map's other bookmark, or none for one on its second landmark: self review)."""
+        V, D = self.V, self.D
+        live = [n.get("status") != "removed" for n in V["nodes"]]
+        xy: list[tuple[float, float]] = [(n["x"], n["y"]) for k, n in enumerate(V["nodes"]) if live[k]]
+        owner: list[int] = [k for k in range(len(V["nodes"])) if live[k]]
+        for k, v in D.get("landmark_node", {}).items():
+            if live[v]:
+                xy.append((V["landmarks"][k]["x"], V["landmarks"][k]["y"]))
+                owner.append(v)
+        pts, of = D.get("icon_pts"), D.get("icon_node", {})
         for k, p in enumerate(pts if pts is not None else []):
-            if k in of and math.hypot(p[0] - x, p[1] - y) < SAME_SPOT:
-                return of[k]
-        return None
+            if k in of and live[of[k]]:
+                xy.append((float(p[0]), float(p[1])))
+                owner.append(of[k])
+        return np.array(xy, float).reshape(-1, 2), np.array(owner, int)
+
+    def bookmark_maps(self) -> dict[int, int]:
+        """Return the map each bookmark stands on: the map whose spot (_bookmark_spots) is nearest it, within SAME_SPOT.
+
+        Returns:
+            {bookmark id: map index}; a pin on its own and a saved route have none.
+        """
+        xy, owner = self._bookmark_spots()
+        out: dict[int, int] = {}
+        if not len(xy):
+            return out
+        for i, b in self.bookmarks_by_id():
+            if b.get("route"):
+                continue
+            d = np.hypot(xy[:, 0] - b["x"], xy[:, 1] - b["y"])
+            k = int(np.argmin(d))
+            if d[k] < SAME_SPOT:
+                out[i] = int(owner[k])
+        return out
+
+    def bookmark_node(self, i: int) -> int | None:
+        """The map a bookmark stands on (bookmark_maps), or None (a pin on its own, a saved route)."""
+        return self.bookmark_maps().get(i)
+
+    def map_bookmark(self, v: int) -> int | None:
+        """The bookmark on a map (bookmark_maps: on it, on its landmark or one of its icons): of several, the one
+        nearest the map itself; or None."""
+        n = self.V["nodes"][v]
+        mine = [i for i, m in self.bookmark_maps().items() if m == v]
+        return min(
+            mine,
+            key=lambda i: math.hypot(self._bookmark(i)["x"] - n["x"], self._bookmark(i)["y"] - n["y"]),
+            default=None,
+        )
 
     def info(self, kind: str, i: int) -> dict:
         """Return an item's details for the Selected box and what can be done with it.
@@ -161,9 +191,10 @@ class QueryMixin:
         if kind == "landmark" and i in D.get("landmark_node", {}):
             kind, i, wanted = "node", D["landmark_node"][i], i
         # a bookmark on a map is that map too: its pin and the map were two selections on one spot (user); the map's
-        # box has its bookmark (bookmark_of)
+        # box has that bookmark (bookmark_of: the one asked for, not another near the map: self review)
+        asked = None
         if kind == "bookmark" and (v := self.bookmark_node(i)) is not None and self.item_valid("node", v):
-            kind, i = "node", v
+            kind, i, asked = "node", v, i
         lines: list[str] = []
         out: dict = {"kind": kind, "id": i}
         if kind == "node":
@@ -175,7 +206,6 @@ class QueryMixin:
             # a map carrying a landmark is shown as that landmark (its lines below the map's)
             name = self.landmark_name(marks[0]) if marks else ""
             out["title"] = (f"{name} (map #{i})" if name else f"Map #{i}") + (f": {icons}" if icons else "")
-            by_you = n.get("origin") == "by you" or n.get("why") == "removed by you"
             lines += [
                 (
                     "added by you (no screenshot found it)"
@@ -183,21 +213,24 @@ class QueryMixin:
                     else f"found in {n['seen']} of {n['could']} screenshot(s) that show it"
                 ),
                 f"{len(deg)} path(s), {multi} confirmed (traced from both ends or in 2+ shots)",
-                {
-                    "confirmed": "confirmed by several screenshots",
-                    "icon": "confirmed by its icon",
-                    "single": "only one screenshot shows it",
-                    "disputed": "1 of 2 screenshots, kept: a path reaches it",
-                    "doubtful": "doubtful: one screenshot, no icon, no path",
-                    "removed": "deleted by you" if n.get("why") == "removed by you" else "removed",
-                }.get(n["status"], n["status"]),
             ]
-            if by_you and n.get("origin") == "by you":
-                lines.pop()  # (not "confirmed by several screenshots": none found it)
+            # why it is a map (the selected box's details: "reason"), its landmark's lines with it
+            reason: list[str] = []
+            if n.get("origin") != "by you":  # (one added by you: none found it, so not "confirmed by several")
+                reason.append(
+                    {
+                        "confirmed": "confirmed by several screenshots",
+                        "icon": "confirmed by its icon",
+                        "single": "only one screenshot shows it",
+                        "disputed": "1 of 2 screenshots, kept: a path reaches it",
+                        "doubtful": "doubtful: one screenshot, no icon, no path",
+                        "removed": "deleted by you" if n.get("why") == "removed by you" else "removed",
+                    }.get(n["status"], n["status"])
+                )
             # the selected box's details (user's design): how many screenshots show it, the version of the last
             # whole-atlas re-check, its state (from later versions); why it is a map: "reason", below
             out["seen"] = None if n.get("origin") == "by you" else [n.get("seen", 0), n.get("could", 0)]
-            out["detected"] = (getattr(self.atlas, "last_check", None) or {}).get("version")
+            out["detected"] = (self.atlas.last_check or {}).get("version")
             if n.get("state"):
                 out["state"] = n["state"]
             if i in D.get("potential", {}):
@@ -205,26 +238,27 @@ class QueryMixin:
             out["removed"] = n["status"] == "removed"
             out["added"] = n.get("origin") == "by you"
             if n.get("abyss"):
-                lines.append(
+                reason.append(
                     {"start": "Abyss chain: first map", "final": "Abyss chain: final map"}.get(
                         n["abyss"], "Abyss chain"
                     )
                 )
             if n.get("tower"):
-                lines.append("Tower foot (path endpoint)")
+                reason.append("Tower foot (path endpoint)")
             if i in D.get("potential", {}):
-                lines.append(self.potential_text(i))
+                reason.append(self.potential_text(i))
             if self.near_city_text(i):
-                lines.append(self.near_city_text(i))
+                reason.append(self.near_city_text(i))
             if n.get("origin") == "from icon":
-                lines.append("map base not detected; placed under its icon")
+                reason.append("map base not detected; placed under its icon")
             for k in marks:
-                lines += (
+                reason += (
                     [f"{self.landmark_name(k)}:"] + [f"  {t}" for t in self._landmark_lines(k)]
                     if k == marks[0]
                     else [f"{self.landmark_name(k)} here"]
                 )
-            out["reason"] = lines[2:]  # (after "found in ..." and its paths: why it is a map, its landmark's lines)
+            lines += reason
+            out["reason"] = reason
             if marks:
                 out["landmark"] = marks[0]
                 # what's needed to change that landmark from its map: a click on a landmark selects its map, whose
@@ -304,25 +338,17 @@ class QueryMixin:
             if b.get("note"):
                 lines.append(b["note"])
             out.update(name=b["name"], group=bm_group(b), note=b.get("note", ""), colour=b.get("colour", ""),
-                       icon=b.get("icon", ""), plain=bool(b.get("plain")))  # fmt: skip
+                       icon=b.get("icon", ""), plain=bool(b.get("plain")),
+                       hidden=bool(b.get("hidden")))  # (its box's Hide / Show bookmark)  # fmt: skip
         x, y = self.item_pos(kind, i)
         lines.append(f"position {x:.0f}, {y:.0f}")
         out.update(lines=lines, x=x, y=y)
         if kind != "bookmark":
-            bm = self.bookmark_at(x, y)
+            # a map's: the one asked for, else the map's own (map_bookmark: on it, its landmark or one of its icons);
+            # anything else's: the one on its spot
+            mine = asked if asked is not None else self.map_bookmark(i) if kind == "node" else None
+            bm = mine if kind == "node" else self.bookmark_at(x, y)
             lm = out.get("on_landmark")
-            if bm is None and lm:  # one made on its landmark, which stands up to LANDMARK_NODE_REACH away (self review)
-                bm = self.bookmark_at(lm["x"], lm["y"])
-            pts, of = self.D.get("icon_pts"), self.D.get("icon_node", {})
-            if bm is None and kind == "node" and pts is not None:  # one made on one of its icons (its row above it)
-                bm = next(
-                    (
-                        b
-                        for k, p in enumerate(pts)
-                        if of.get(k) == i and (b := self.bookmark_at(p[0], p[1])) is not None
-                    ),
-                    None,
-                )
             out["bookmark"] = bm
             # its own name, group and note with it: the page edits it from these (with the list's, which comes
             # separately, an edit could pair this id with another moment's list, or guess them before it loaded:
@@ -505,6 +531,7 @@ class QueryMixin:
 
         near = self.ui_settings()["near_only"]
         nc = self.D.get("near_city", {})
+        marked = set(self.bookmark_maps().values())  # (the maps with a bookmark: map_bookmark's rule)
         rows = []
         for k, (kind, i) in enumerate(hits):
             v = self.item_node(kind, i)
@@ -553,7 +580,12 @@ class QueryMixin:
                     "map": v if kind != "bookmark" else None,
                     "icons": [{"name": r, "label": icon_name(r)} for r in icons],
                     "note": note,
-                    "bookmarked": kind != "bookmark" and self.bookmark_at(x, y) is not None,
+                    "bookmarked": kind != "bookmark"
+                    and (
+                        v in marked
+                        if kind in ("node", "landmark") and v is not None
+                        else self.bookmark_at(x, y) is not None
+                    ),
                     "at": at,
                 }
             )

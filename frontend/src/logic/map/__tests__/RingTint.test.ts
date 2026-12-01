@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexRgb, ringTint, tintPixels } from "@/logic/map/RingTint";
+import { hexRgb, overItself, ringTint, tintPixels } from "@/logic/map/RingTint";
 
 describe("RingTint", () => {
 	it("names a ring picture by its colour; reads #rgb and #rrggbb", () => {
@@ -16,5 +16,10 @@ describe("RingTint", () => {
 		expect(out[0]).toBeLessThan(out[1]); // (blue-green now, not gold)
 		expect(out[2]).toBeGreaterThan(out[1]);
 		expect(out[10]).toBeLessThan(out[2]); // (a darker pixel stays darker)
+	});
+
+	it("a glow over itself: its colour kept, its cover as two layers of it", () => {
+		const px = overItself(new Uint8ClampedArray([10, 20, 30, 128, 0, 0, 0, 0, 5, 5, 5, 255]));
+		expect([...px]).toEqual([10, 20, 30, 192, 0, 0, 0, 0, 5, 5, 5, 255]); // (128: 1 - 0.5 * 0.5 of 255, rounded)
 	});
 });

@@ -68,7 +68,7 @@ def test_a_type_without_any_art_is_a_dot_in_its_colour(monkeypatch):
     monkeypatch.setattr(icons, "_content_art", lambda raw, size: None)
     monkeypatch.setattr(icons, "_tree_art", lambda raw, size: None)
     monkeypatch.setattr(icons, "_zip_art", lambda raw: None)
-    monkeypatch.setattr(icons, "_poe2db_art", lambda raw, size: None)
+    monkeypatch.setattr(icons, "_poe2db_art", lambda raw, size: (None, False))
     for style in ("game art", "poe2db art", "from screenshots"):
         img = icons.icon_picture(UNKNOWN, 40, style)
         px = np.array(img)
@@ -134,12 +134,20 @@ def test_a_few_types_have_their_own_ring_kept_whole():
     assert abs(grey(big) - grey(plain)) <= 3
 
 
-def test_the_page_is_told_which_types_are_drawn_bigger():
-    from grand_project.app.constants import ICON_FRAME_OF
+def test_the_page_is_told_which_types_are_drawn_bigger_in_each_style():
+    # asked of the drawing: a type is drawn bigger only where its picture is set in its own ring (from which files
+    # there were, poe2db's whole icons were drawn bigger too: self review)
+    from grand_project.app.constants import ICON_FRAME_OF, ICON_ROOM_PROBE, ICON_STYLES
 
     rooms = icons.icon_rooms()
-    assert set(rooms) <= set(ICON_FRAME_OF) and rooms["MapBossSpecial"] == round(icons.icon_room("MapBossSpecial"), 3)
-    assert all(k > 1 for k in rooms.values())
+    assert set(rooms) == set(ICON_STYLES)
+    game = rooms["game art"]
+    assert set(game) <= set(ICON_FRAME_OF) and game["MapBossSpecial"] == round(icons.icon_room("MapBossSpecial"), 3)
+    for style in ICON_STYLES:
+        assert all(k > 1 for k in rooms[style].values()), style
+        for raw in ICON_FRAME_OF:
+            assert (raw in rooms[style]) == icons._draw(raw, ICON_ROOM_PROBE, style)[1], (style, raw)
+    assert rooms["flat colour"] == rooms["outline"] == {}
 
 
 def test_a_taught_crop_is_set_in_the_plain_ring(monkeypatch):
@@ -149,7 +157,7 @@ def test_a_taught_crop_is_set_in_the_plain_ring(monkeypatch):
     monkeypatch.setattr(icons, "_content_art", lambda raw, size: None)
     monkeypatch.setattr(icons, "_tree_art", lambda raw, size: None)
     monkeypatch.setattr(icons, "_zip_art", lambda raw: None)
-    monkeypatch.setattr(icons, "_poe2db_art", lambda raw, size: None)
+    monkeypatch.setattr(icons, "_poe2db_art", lambda raw, size: (None, False))
     monkeypatch.setattr(icon_refs, "load", lambda raw: [("crop", np.full((34, 34, 3), 120, np.uint8))])
     img = icons.icon_picture(UNKNOWN, 64, "game art")
     centre, edge, corner = _ring_alpha(img)
@@ -160,8 +168,8 @@ def test_a_taught_crop_is_set_in_the_plain_ring(monkeypatch):
 
 
 def test_inner_art_is_cut_round_inside_the_plain_ring():
-    img = icons._poe2db_art("AffluentArmies", 64)
-    assert img is not None and img.size == (64, 64)
+    img, in_ring = icons._poe2db_art("AffluentArmies", 64)
+    assert img is not None and img.size == (64, 64) and in_ring
     centre, edge, corner = _ring_alpha(img)
     assert centre == 255 and edge > 200 and corner == 0
 
@@ -184,3 +192,48 @@ def test_art_version_names_the_drawing_and_is_kept_a_while(monkeypatch):
     assert icons.icon_art_version() == v and not calls  # within ICON_ART_RECHECK: not worked out again
     monkeypatch.setattr(icons, "_ART_VERSION", (-1e9, v))
     assert icons.icon_art_version() == "changed" and calls
+
+
+def test_a_ring_is_measured_from_its_hole():
+    """Goo reaching further on one side moved the solid part's box, and the picture sat 2-3 px off the hole's middle
+    (self review): the centre is the hole's."""
+    n = 168
+    yy, xx = np.mgrid[:n, :n]
+    d = np.hypot(xx + 0.5 - 80, yy + 0.5 - 80)
+    a = ((d >= 60) & (d <= 70)) * 255
+    a[140:165, 60:100] = 255  # (goo hanging below the ring)
+    im = Image.fromarray(np.dstack([np.full((n, n, 3), 120, np.uint8), a.astype(np.uint8)]), "RGBA")
+    _im, cx, cy, out_r, hole_r = icons._measure_ring(im)
+    assert abs(cx - 80) < 1 and abs(cy - 80) < 1
+    assert 59 < hole_r < 61 and out_r > 80  # (the goo's reach: the picture is drawn that much bigger)
+
+
+def test_a_ring_measured_on_two_threads_at_once_is_there_for_both(monkeypatch):
+    """The second request took a ring not measured yet and drew the plain one, kept a year (self review)."""
+    import threading
+    import time
+
+    from PIL import Image as PilImage
+
+    icons._FRAMES.clear()
+    opened = PilImage.open
+
+    def slow(*a, **k):
+        time.sleep(0.05)
+        return opened(*a, **k)
+
+    monkeypatch.setattr(icons.Image, "open", slow)
+    got: list = []
+    start = threading.Barrier(2)
+
+    def ask():
+        start.wait()
+        got.append(icons._frame("special"))
+
+    ts = [threading.Thread(target=ask) for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(got) == 2 and all(g is not None for g in got)
+    icons._FRAMES.clear()

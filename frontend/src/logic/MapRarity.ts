@@ -1,3 +1,5 @@
+import type { ItemInfo } from "@/domain/map/ItemInfo";
+
 /** A map's look in its tooltip and selected box (user's design, from the game's item tooltips). */
 export type Rarity = "normal" | "magic" | "rare" | "unique" | "runic";
 
@@ -61,5 +63,23 @@ export function kindIcon(icons: string[]): string | undefined {
 	return icons.find((i) => of[kind]?.includes(i)) ?? icons[0];
 }
 
-/** "1 path", "3 paths". */
-export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** What a map's header shows: its rarity (the header's art), the abyss symbol, its number and its kind. */
+export interface MapLook {
+	rarity: Rarity;
+	veiled: boolean;
+	kind: string;
+}
+
+/** A map's look from its icons (each one: `count`) and landmark (user's rules above). */
+export function mapLook(icons: string[], count: number, landmark?: MapLandmark | null): MapLook {
+	return { rarity: rarityOf(count, icons), veiled: hasAbyss(icons), kind: kindLine(icons, landmark) };
+}
+
+/** A map's look from its details or a click's (its icons, the landmark on it); null for anything but a map. One rule
+ * for the selected box and the right-click tip (each worked it out: self review). */
+export function infoLook(info: ItemInfo): MapLook | null {
+	if (info.kind !== "node") return null;
+	const names = (info.icons ?? []).map((i) => i.name);
+	const lm = info.on_landmark;
+	return mapLook(names, names.length, lm && { kind: lm.landmark_kind, name: lm.title });
+}

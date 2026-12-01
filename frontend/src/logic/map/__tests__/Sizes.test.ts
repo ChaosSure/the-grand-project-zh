@@ -57,11 +57,14 @@ describe("Sizes", () => {
 		expect(iconPx(geo, info, z0 + 1, 2)).toBeCloseTo(4 * iconPx(geo, info, z0, 1));
 	});
 
-	it("a type whose ring reaches past the plain one is drawn that much bigger, in the game's art only (user)", () => {
-		const withRooms = { ...info, sprite: { ...info.sprite, rooms: { MapBossSpecial: 1.27 } } };
+	it("a type whose ring reaches past the plain one is drawn that much bigger, as the app says per style (user)", () => {
+		const rooms = { "game art": { MapBossSpecial: 1.27 }, "poe2db art": { Abyss: 1.1 }, outline: {} };
+		const withRooms = { ...info, sprite: { ...info.sprite, rooms } };
 		expect(iconRooms(withRooms, "game art")).toEqual({ MapBossSpecial: 1.27 });
 		expect(iconRooms(withRooms, undefined)).toEqual({ MapBossSpecial: 1.27 }); // (the default style)
-		for (const style of ["outline", "flat colour", "from screenshots"]) expect(iconRooms(withRooms, style)).toEqual({});
+		expect(iconRooms(withRooms, "poe2db art")).toEqual({ Abyss: 1.1 });
+		for (const style of ["outline", "flat colour"]) expect(iconRooms(withRooms, style)).toEqual({});
+		expect(iconRooms(info, "game art")).toEqual({}); // (an app without them)
 		const plain = iconSize(geo, info, 1) as unknown[];
 		const size = iconSize(geo, info, 1, { MapBossSpecial: 1.27 }) as unknown[];
 		expect(size[3]).toBe(plain[3]); // (the zoom stays the outermost step)

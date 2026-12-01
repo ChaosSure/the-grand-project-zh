@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hasAbyss, kindLine, plural, rarityOf } from "@/logic/MapRarity";
+import { hasAbyss, infoLook, kindLine, mapLook, rarityOf } from "@/logic/MapRarity";
+import { nodeInfo } from "@/test/Fixtures";
 
 describe("MapRarity", () => {
 	it("rarity by how many icons, runic with an Expedition (user's rule)", () => {
@@ -30,9 +31,19 @@ describe("MapRarity", () => {
 		expect(kindLine([])).toBe("Map");
 	});
 
-	it("an Abyss icon of any of its kinds; plurals", () => {
+	it("an Abyss icon of any of its kinds", () => {
 		expect(["Abyss", "AbyssOverrun", "AbyssalDepths"].map((i) => hasAbyss([i]))).toEqual([true, true, true]);
 		expect(hasAbyss(["Breach"])).toBe(false);
-		expect([plural(1, "path"), plural(3, "path")]).toEqual(["1 path", "3 paths"]);
+	});
+
+	it("a map's look: its rarity, the abyss symbol and its kind, from its icons or its details", () => {
+		expect(mapLook(["Abyss", "Breach"], 2)).toEqual({ rarity: "magic", veiled: true, kind: "Abyssal Map" });
+		const city = {
+			...nodeInfo,
+			icons: [{ name: "MapBossSpecial", label: "Deadly boss" }],
+			on_landmark: { landmark_kind: "City", title: "Vaal city" },
+		} as never;
+		expect(infoLook(city)).toEqual({ rarity: "normal", veiled: false, kind: "Vaal City" });
+		expect(infoLook({ ...nodeInfo, kind: "icon" })).toBeNull();
 	});
 });

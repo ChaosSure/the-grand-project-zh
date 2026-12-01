@@ -1,3 +1,4 @@
+import { ICON_STYLE_DEFAULT } from "@/domain/app/UiSettings";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useIconArt, useIconRooms } from "@/hooks/app/UseIconArt";
 import { cn } from "@/utils/Cn";
@@ -7,7 +8,7 @@ import { cn } from "@/utils/Cn";
 export function IconPicture({ name, size = 22, className }: { name: string; size?: number; className?: string }) {
 	const app = useAppClient();
 	const art = useIconArt();
-	const room = useIconRooms("game art")[name] ?? 1;
+	const room = useIconRooms(ICON_STYLE_DEFAULT)[name] ?? 1; // (its picture is the game's art: iconUrl)
 	return (
 		<img
 			src={app.iconUrl(name, Math.round(size * room * 2), art)}

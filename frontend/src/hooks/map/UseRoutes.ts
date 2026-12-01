@@ -77,20 +77,18 @@ export function useRoutes() {
 	 * you are on it; your position (I'm here) stays as it is. `saved`: the saved route's bookmark, when it is one.
 	 * The Routes button goes on when it was saved only or off: asked for, the route shows (user: Route here, Track
 	 * now and a saved route showed nothing but the route picked did), and pressed again it hides. A saved route lit
-	 * up lets go: the route tracked is the one shown. */
-	const layersRef = useRef(settings?.layers);
-	layersRef.current = settings?.layers;
+	 * up lets go (the store: the route tracked is the one shown). */
+	const routeOff = settings?.layers?.Route === false;
 	const trackRoute = useCallback(
 		(path: number[], saved?: number) => {
 			if (path.length < 1) return;
-			if (layersRef.current?.Route === false) update.mutate({ layers: { Route: true, "Saved routes": true } });
-			useAppStore.getState().lightRoute(null);
+			if (routeOff) update.mutate({ layers: { Route: true, "Saved routes": true } });
 			setRoute({ path, message: tracking(path, 0), at: 0, ...(saved !== undefined ? { saved } : {}) });
 			const p = graph?.at(path[0]);
 			if (p) flyTo(p[0], p[1], 0.6);
 			setTab("route");
 		},
-		[setRoute, graph, flyTo, setTab, update],
+		[setRoute, graph, flyTo, setTab, update, routeOff],
 	);
 	const trackRef = useRef(trackRoute);
 	trackRef.current = trackRoute;

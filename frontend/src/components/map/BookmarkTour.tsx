@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useContext, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import arrowBack from "@/assets/poe/goldscrollarrowleft.png";
 import arrowNext from "@/assets/poe/goldscrollarrowright.png";
 import sideFrame from "@/assets/poe/skillunselected.png";
@@ -13,26 +13,30 @@ import { useAppState } from "@/hooks/app/UseAppState";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { mapAlive } from "@/hooks/map/UseMapLibre";
 import { MapViewContext } from "@/hooks/map/UseMapView";
-import type { Point } from "@/logic/Geo";
+import { flightsJump, flyTag } from "@/logic/map/Flight";
 import {
-	type Box,
 	clockDeg,
+	clockLook,
 	clockNotches,
-	drumDelta,
+	DrumMotion,
 	drumSelected,
 	drumStops,
-	panApproach,
+	type FrameBox,
 	TOUR_H,
-	TOUR_PAN_WAIT_MS,
-	TOUR_SEL_FRAME,
-	TOUR_SIDE_FRAME,
-	TOUR_SNAP_AT,
-	TOUR_SNAP_MS,
-	TOUR_TURN_MS,
+	TOUR_SEAM_VARS,
+	TOUR_SECS_MAX,
+	TOUR_SECS_MIN,
+	TOUR_SEL_BOX,
+	TOUR_SIDE_BOX,
+	TOUR_STOP_PX,
 	tourArrows,
+	tourCap,
 	tourClip,
+	tourClose,
+	tourFlights,
 	tourSecs,
 	tourSelector,
+	tourTag,
 	tourTotal,
 } from "@/logic/TourLook";
 import { useAppStore } from "@/store/AppStore";
@@ -54,19 +58,25 @@ export function BookmarkTour() {
 	const selectLoaded = useAppStore((s) => s.selectLoaded);
 	const showError = useAppStore((s) => s.showError);
 	const bookmarks = useBookmarks(!!tour);
-	const [playing, setPlaying] = useState(false);
 
 	const stops = useMemo(
 		() => bookmarks.data?.groups.find((g) => g.name === tour?.group)?.items.filter((b) => !b.route) ?? [],
 		[bookmarks.data, tour?.group],
 	);
 	const n = stops.length;
-	const at = tour ? Math.min(tour.at, Math.max(0, n - 1)) : 0;
-	const stop = n ? stops[at] : null;
-	const goTo = (i: number) => tour && n && setTour({ group: tour.group, at: ((i % n) + n) % n });
-	const go = (by: number) => goTo(at + by);
+	// the bookmark shown, kept by its id (one added or taken out before it doesn't move the tour to another); a new
+	// tour, or the bookmark taken out of the group: the stop in its place
+	const found = tour?.id == null ? -1 : stops.findIndex((b) => b.id === tour.id);
+	const at = found >= 0 ? found : Math.min(tour?.at ?? 0, Math.max(0, n - 1));
+	const stop = tour && n ? stops[at] : null;
+	const goTo = (i: number) => {
+		if (!tour || !n) return;
+		const to = ((i % n) + n) % n;
+		setTour({ ...tour, id: stops[to].id, at: to });
+	};
 
-	// each stop: the camera there, the bookmark selected (once a stop: not again when the list refreshes)
+	// each stop: the camera there (its flight tagged: the drum and Play follow it alone), the bookmark selected (once a
+	// stop: not again when the list refreshes)
 	const shown = useRef<number | null>(null);
 	useEffect(() => {
 		if (!stop) {
@@ -75,7 +85,7 @@ export function BookmarkTour() {
 		}
 		if (shown.current === stop.id) return;
 		shown.current = stop.id;
-		flyTo(stop.x, stop.y, 1);
+		flyTo(stop.x, stop.y, TOUR_STOP_PX, { tag: tourTag(stop.id) });
 		selectLoaded(app.getInfo("bookmark", stop.id)).catch(showError);
 	}, [stop, flyTo, selectLoaded, app, showError]);
 
@@ -83,34 +93,55 @@ export function BookmarkTour() {
 	useEffect(() => {
 		if (tour && bookmarks.data && !n) setTour(null);
 	}, [tour, bookmarks.data, n, setTour]);
-	useEffect(() => {
-		if (!tour) setPlaying(false);
-	}, [tour]);
 
-	// playing: on to the next by itself, the time between maps apart
+	// playing: on to the next by itself, the time between maps after the camera got there (from the stop's start, a
+	// long flight ate the time, and the next began before the camera arrived: self review); one round, stopping once
+	// the camera is at the group's last stop (user; it stopped as it set off there: app check)
+	const arrived = useArrived(stop?.id);
+	const next = useEffectEvent(() => {
+		if (!tour) return;
+		if (at + 1 < n) setTour({ ...tour, id: stops[at + 1].id, at: at + 1 });
+		else setTour({ ...tour, playing: false });
+	});
+	// Play at the last stop: the round again, from the first
+	const play = () => {
+		if (!tour) return;
+		if (tour.playing) setTour({ ...tour, playing: false });
+		else {
+			const from = at >= n - 1 ? 0 : at;
+			setTour({ ...tour, id: stops[from].id, at: from, playing: true });
+		}
+	};
+	const playing = !!tour?.playing && n > 1;
+	const id = stop?.id;
+	const last = at >= n - 1;
 	useEffect(() => {
-		if (!playing || !tour || n < 2) return;
-		const t = setTimeout(() => setTour({ group: tour.group, at: (at + 1) % n }), secs * 1000);
+		if (!playing || !arrived || id === undefined) return;
+		// there at the last stop: the round is over at once (next stops it); else on after the time between maps
+		const t = setTimeout(next, last ? 0 : secs * 1000);
 		return () => clearTimeout(t);
-	}, [playing, tour, at, n, secs, setTour]);
+	}, [playing, arrived, secs, id, last]);
 
 	// ← → Esc while it runs (not while typing)
+	const onKey = useEffectEvent((e: KeyboardEvent) => {
+		if (e.defaultPrevented) return; // (a dialog's Esc, say: not the tour's)
+		const t = e.target as HTMLElement | null;
+		if (t?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+		if (e.key === "ArrowRight") goTo(at + 1);
+		else if (e.key === "ArrowLeft") goTo(at - 1);
+		else if (e.key === "Escape") setTour(null);
+		else return;
+		e.preventDefault();
+	});
+	const on = !!tour;
 	useEffect(() => {
-		if (!tour) return;
-		const key = (e: KeyboardEvent) => {
-			if (e.defaultPrevented) return; // (a dialog's Esc, say: not the tour's)
-			const t = e.target as HTMLElement | null;
-			if (t?.closest?.("input, textarea, select, [contenteditable='true']")) return;
-			if (e.key === "ArrowRight") go(1);
-			else if (e.key === "ArrowLeft") go(-1);
-			else if (e.key === "Escape") setTour(null);
-			else return;
-			e.preventDefault();
-		};
+		if (!on) return;
+		const key = (e: KeyboardEvent) => onKey(e);
 		window.addEventListener("keydown", key);
 		return () => window.removeEventListener("keydown", key);
-	});
+	}, [on]);
 
+	const flights = useTourFlights(stops);
 	if (!tour || !stop) return null;
 	return (
 		<div
@@ -124,13 +155,47 @@ export function BookmarkTour() {
 				at={at}
 				n={n}
 				secs={secs}
-				playing={playing}
-				onPlay={() => setPlaying(!playing)}
+				flights={flights}
+				playing={tour.playing}
+				onPlay={play}
 				onEnd={() => setTour(null)}
 			/>
-			<TourHeader stops={stops} at={at} onGo={goTo} />
+			{/* (another group, or stops added or taken out: the drum starts afresh, not turning from the old list) */}
+			<TourHeader key={`${tour.group} ${n}`} stops={stops} at={at} onGo={goTo} />
 		</div>
 	);
+}
+
+/** Whether the camera's flight to stop `id` (tagged tourTag) is over: there, or stopped on its way (a drag, another
+ * flight). With no map to fly, at once. */
+function useArrived(id: number | undefined): boolean {
+	const map = useAppStore((s) => s.map);
+	const [arrived, setArrived] = useState<number>();
+	useEffect(() => {
+		if (!map || id === undefined) return;
+		const tag = tourTag(id);
+		const end = (e: unknown) => {
+			if (flyTag(e) === tag) setArrived(id);
+		};
+		map.on("moveend", end);
+		return () => {
+			map.off("moveend", end);
+		};
+	}, [map, id]);
+	return !map || !mapAlive(map) || arrived === id;
+}
+
+/** s: the flights from each stop to the next as MapLibre will fly them, for the whole tour's time: at the zoom the tour
+ * flies at (MapCamera: as near as the camera is, at least TOUR_STOP_PX, at most the map's last zoom), the view's longer
+ * side across. None with no map, or with reduced motion (the camera jumps). */
+function useTourFlights(stops: Bookmark[]): number {
+	const map = useAppStore((s) => s.map);
+	const camPx = useAppStore((s) => s.camera?.px ?? 0);
+	const view = useContext(MapViewContext);
+	if (!map || !view || flightsJump()) return 0;
+	const px = Math.min(Math.max(camPx, TOUR_STOP_PX), view.geo.pxPerUnit(view.info.maxzoom));
+	const box = map.getContainer();
+	return tourFlights(stops, px, Math.max(box.clientWidth, box.clientHeight));
 }
 
 /** The panel: the count clock with Play (Pause) under it | the stop's name and where it is in the group | the time
@@ -141,6 +206,7 @@ function TourPanel(p: {
 	at: number;
 	n: number;
 	secs: number;
+	flights: number;
 	playing: boolean;
 	onPlay: () => void;
 	onEnd: () => void;
@@ -153,8 +219,9 @@ function TourPanel(p: {
 	useEffect(() => {
 		if (!typing.current) setText(String(p.secs));
 	}, [p.secs]);
+	const x = tourClose();
 	return (
-		<div className="poe-panel poe-panel-sm poe-tour-panel">
+		<div className="poe-panel poe-panel-sm poe-tour-panel" style={TOUR_SEAM_VARS as CSSProperties}>
 			<span style={{ gridColumn: 1, gridRow: "1 / 3", alignSelf: "end", justifySelf: "center" }}>
 				<TourClock at={p.at} n={p.n} />
 			</span>
@@ -164,7 +231,16 @@ function TourPanel(p: {
 				// (as wide for Pause as for Play: nothing moves when its word changes)
 				style={{ gridColumn: 1, gridRow: 4, height: 30, ["--btn-h" as string]: "30px", minWidth: 96 }}
 				aria-label={p.playing ? "Pause" : "Play"}
-				title={p.playing ? "Pause" : "Go on by itself"}
+				title={
+					p.n < 2
+						? "One stop: none to go on to"
+						: p.playing
+							? "Pause"
+							: p.at === p.n - 1
+								? "Go round the group again, from its first stop"
+								: "Go on by itself to the group's last stop"
+				}
+				disabled={p.n < 2}
 				onClick={p.onPlay}
 			>
 				<svg viewBox="0 0 24 24" width={11} height={11} fill="currentColor" aria-hidden="true">
@@ -196,6 +272,8 @@ function TourPanel(p: {
 						id={id}
 						type="number"
 						inputMode="decimal"
+						min={TOUR_SECS_MIN}
+						max={TOUR_SECS_MAX}
 						step={0.5}
 						value={text}
 						onChange={(e) => {
@@ -211,14 +289,14 @@ function TourPanel(p: {
 					/>
 					<span className="select-none text-[14px] text-[#8c8574]">s</span>
 				</span>
-				{/* the x on the first box's top-right corner's diagonal: a 22 px circle touching the corner (user) */}
+				{/* the x on the first box's top-right corner's diagonal, touching the corner (user) */}
 				<button
 					type="button"
 					aria-label="End the tour"
 					title="End the tour (Esc)"
 					onClick={p.onEnd}
 					className="poe-close absolute"
-					style={{ width: 22, height: 22, left: "calc(100% - 3.2px)", top: -18.8 }}
+					style={{ width: x.size, height: x.size, right: -x.out, top: -x.out }}
 				/>
 			</span>
 			<span
@@ -230,7 +308,7 @@ function TourPanel(p: {
 			<span className="poe-tour-text inline-flex" style={{ gridColumn: 6, gridRow: 4, alignSelf: "stretch" }}>
 				{/* worked out, not typed: in a softer colour (user) */}
 				<output className="poe-input poe-tour-box w-full text-[#b3a993]" aria-label="Whole tour">
-					{tourTotal(p.n, p.secs)}
+					{tourTotal(p.n, p.secs, p.flights)}
 				</output>
 			</span>
 		</div>
@@ -238,13 +316,11 @@ function TourPanel(p: {
 }
 
 /** The count clock (user's pick): the boss tracker's ring round the stone middle, its teal fill round to the stop shown,
- * a notch between stops (up to 24), "3/9" in the middle. */
+ * a notch between stops (up to TOUR_NOTCHES_MAX), "3/9" in the middle. */
 function TourClock({ at, n, size = 50 }: { at: number; n: number; size?: number }) {
 	const deg = clockDeg(at, n);
-	const mask = `conic-gradient(#000 0 ${deg}deg, transparent ${deg}deg 360deg)`;
-	const u = size / 111; // (the pictures' 111 px box)
-	const nw = Math.max(1.6, 3 * u);
-	const out = 56 * u; // the notch's outer end from the middle (the ring's band: 42..56 of the box)
+	const { middle, notch } = clockLook(size);
+	const mask = `conic-gradient(at ${middle}% ${middle}%, #000 0 ${deg}deg, transparent ${deg}deg 360deg)`;
 	const img = { position: "absolute", inset: 0, width: "100%", height: "100%" } as const;
 	return (
 		<span
@@ -262,11 +338,11 @@ function TourClock({ at, n, size = 50 }: { at: number; n: number; size?: number 
 					alt=""
 					style={{
 						position: "absolute",
-						left: size / 2 - nw / 2,
-						top: size / 2 - out,
-						width: nw,
-						height: 15 * u,
-						transformOrigin: `${nw / 2}px ${out}px`,
+						left: notch.left,
+						top: notch.top,
+						width: notch.width,
+						height: notch.height,
+						transformOrigin: notch.origin,
 						transform: `rotate(${a}deg)`,
 					}}
 				/>
@@ -282,118 +358,63 @@ function TourClock({ at, n, size = 50 }: { at: number; n: number; size?: number 
 }
 
 /**
- * Where the drum stands (the shown stop's index, fractional while it turns, not wrapped round). User: the pictures turn
- * smoothly from one place to the next with the camera, the stop snapping into the frame's notches when the map has
- * finished its pan there, and resting there, lit, while the camera only zooms in. So a new stop (the arrows, ← →, a
- * side stop, Play) starts the drum turning the shorter way round, keeping pace with the stop's way to the screen's
- * middle (panApproach: on screen, so evenly through the flight's zoom out, pan and zoom in; TOUR_SNAP_AT of the turn),
- * the rest snapping in once it is there (TOUR_PAN_DONE_PX), though the camera may still be zooming; with no pan to
- * follow, it turns by itself.
+ * Where the drum stands (DrumMotion: the shown stop's index, fractional while it turns, not wrapped round). A new stop
+ * (the arrows, ← →, a side stop, Play) heads it there with the camera's flight, followed by that flight's own events
+ * (tourTag: not a drag's or another flight's), the stop snapping in once the pan is over or the flight is; the same
+ * stop moved in its list, or no map to follow, goes straight there.
  */
 function useDrumPos(at: number, n: number, stop: Bookmark | undefined): number {
 	const map = useAppStore((s) => s.map);
-	const view = useContext(MapViewContext); // (none outside the map: the drum steps)
+	const geo = useContext(MapViewContext)?.geo; // (none outside the map: the drum steps)
+	const [motion] = useState(() => new DrumMotion(at));
 	const [pos, setPos] = useState(at);
-	const now = useRef(at);
-	const flight = useRef<{ from: number; to: number; end: Point; start: number; done: number } | null>(null);
 	const frame = useRef(0);
-	const put = (p: number) => {
-		now.current = p;
-		setPos(p);
-	};
-	const turn = (to: number, ms: number) => {
-		cancelAnimationFrame(frame.current);
-		const [from, t0] = [now.current, performance.now()];
-		// (timed by performance.now, not the frame's own time: a frame's time can be from before the turn began, which
-		// sent the drum the wrong way: self review)
-		const step = () => {
-			const u = Math.min(1, Math.max(0, (performance.now() - t0) / ms));
-			put(from + (to - from) * (1 - (1 - u) ** 3)); // (easing out: it settles)
-			if (u < 1) frame.current = requestAnimationFrame(step);
-		};
-		frame.current = requestAnimationFrame(step);
-	};
-	const turnRef = useRef(turn);
-	turnRef.current = turn;
-	// px on screen between a spot and the screen's middle
-	const offRef = useRef<(end: Point) => number>(() => 0);
-	offRef.current = (end: Point) => {
-		if (!map || !view) return 0;
-		const [a, b] = [map.project(view.geo.toLngLat(end[0], end[1])), map.project(map.getCenter())];
-		return Math.hypot(a.x - b.x, a.y - b.y);
-	};
-
-	// a new stop: from where the drum stands to it, the shorter way round, following the stop's way to the middle
-	const stopX = stop?.x;
-	const stopY = stop?.y;
+	const shown = useRef(stop?.id);
+	const [id, x, y] = [stop?.id, stop?.x, stop?.y];
 	useEffect(() => {
-		if (!n || stopX === undefined || stopY === undefined) return;
-		const from = now.current;
-		const to = from + drumDelta(from, at, n);
-		if (Math.abs(to - from) < 1e-6) return;
-		cancelAnimationFrame(frame.current);
-		if (!map || !view || !mapAlive(map)) {
-			now.current = to;
-			setPos(to);
+		if (!n || id === undefined || x === undefined || y === undefined) return;
+		const same = shown.current === id;
+		shown.current = id;
+		if (same || !map || !geo || !mapAlive(map)) {
+			motion.jump(at, n);
+			setPos(motion.pos);
 			return;
 		}
-		const end: Point = [stopX, stopY];
-		const f = { from, to, end, start: offRef.current(end), done: 0 };
-		flight.current = f;
-		// no pan comes (the camera there already): it turns by itself
-		const wait = setTimeout(() => {
-			if (flight.current === f && f.done === 0) {
-				flight.current = null;
-				turnRef.current(to, TOUR_TURN_MS);
-			}
-		}, TOUR_PAN_WAIT_MS);
-		return () => clearTimeout(wait);
-	}, [at, n, stopX, stopY, map, view]);
-
-	useEffect(() => {
-		if (!map || !view) return;
-		const onMove = () => {
-			const f = flight.current;
-			if (!f) return;
-			// how far the stop has come to the middle (never back: the flight's zoom can stretch what is left)
-			f.done = Math.max(f.done, panApproach(f.start, offRef.current(f.end)));
-			// there, with only the zoom left: it snaps into the frame now, the border lit, and rests while the camera
-			// zooms in (user: it crept on through the zoom and lit only when the camera stopped)
-			if (f.done >= 1) {
-				flight.current = null;
-				turnRef.current(f.to, TOUR_SNAP_MS);
-				return;
-			}
-			now.current = f.from + (f.to - f.from) * f.done * TOUR_SNAP_AT;
-			setPos(now.current);
+		// px on screen between the stop and the screen's middle
+		const offset = () => {
+			const [a, b] = [map.project(geo.toLngLat(x, y)), map.project(map.getCenter())];
+			return Math.hypot(a.x - b.x, a.y - b.y);
 		};
-		// the camera stopped: there, the stop snaps in. Not there (a flight stopped for the next one, a drag): the rest
-		// turns by itself unless the camera moves on
-		let check: ReturnType<typeof setTimeout> | undefined;
-		const onEnd = () => {
-			const f = flight.current;
-			if (!f) return;
-			clearTimeout(check);
-			if (panApproach(f.start, offRef.current(f.end)) >= 1) {
-				flight.current = null;
-				turnRef.current(f.to, TOUR_SNAP_MS);
-				return;
-			}
-			check = setTimeout(() => {
-				if (flight.current === f && !map.isMoving()) {
-					flight.current = null;
-					turnRef.current(f.to, TOUR_TURN_MS);
-				}
-			}, TOUR_PAN_WAIT_MS / 2);
+		if (!motion.head(at, n, offset())) return; // (there already)
+		// the snap's frames, till it rests (on past this stop's flight: the next one's heading stops it)
+		const snap = () => {
+			if (frame.current) return;
+			const step = () => {
+				const going = motion.tick(performance.now());
+				setPos(motion.pos);
+				frame.current = going ? requestAnimationFrame(step) : 0;
+			};
+			frame.current = requestAnimationFrame(step);
+		};
+		const tag = tourTag(id);
+		const onMove = (e: unknown) => {
+			if (flyTag(e) !== tag) return;
+			motion.moved(offset(), performance.now());
+			if (motion.snapping) snap();
+			else setPos(motion.pos);
+		};
+		const onEnd = (e: unknown) => {
+			if (flyTag(e) !== tag) return;
+			motion.ended(performance.now());
+			snap();
 		};
 		map.on("move", onMove);
 		map.on("moveend", onEnd);
 		return () => {
-			clearTimeout(check);
 			map.off("move", onMove);
 			map.off("moveend", onEnd);
 		};
-	}, [map, view]);
+	}, [at, n, id, x, y, map, geo, motion]);
 	useEffect(() => () => cancelAnimationFrame(frame.current), []);
 	return pos;
 }
@@ -407,13 +428,15 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 	const pos = useDrumPos(at, n, stops[at]);
 	const s = tourSelector();
 	const arrows = tourArrows();
-	const box = (b: Box) => ({ left: b.left, right: b.right, top: b.top, width: b.width, height: b.height });
 	return (
-		<div className="poe-tour-header w-full" style={{ ["--tour-h" as string]: `${TOUR_H}px`, clipPath: tourClip() }}>
+		<div
+			className="poe-tour-header w-full"
+			style={{ "--tour-h": `${TOUR_H}px`, "--tour-cap": `${tourCap()}px`, clipPath: tourClip() } as CSSProperties}
+		>
 			<button
 				type="button"
 				className="poe-tour-arrow"
-				style={box(arrows.back)}
+				style={arrows.back}
 				aria-label="Back"
 				title="Back (←)"
 				onClick={() => onGo(at - 1)}
@@ -421,18 +444,19 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 				<img src={arrowBack} alt="" />
 			</button>
 			{drumStops(pos, n).map((d) => {
+				const stop = stops[d.i];
 				const shown = Math.abs(d.k) < 0.5; // (in the middle: not one to go to)
 				return (
 					<button
 						key={d.j}
 						type="button"
 						data-k={d.k.toFixed(2)}
-						aria-label={shown ? undefined : `Go to ${stops[d.i].name}`}
-						aria-hidden={shown || undefined}
+						aria-label={shown ? stop.name : `Go to ${stop.name}`}
+						aria-current={shown ? "step" : undefined}
 						tabIndex={shown ? -1 : undefined}
-						title={stops[d.i].name}
+						title={stop.name}
 						onClick={() => !shown && onGo(d.i)}
-						className="absolute"
+						className="poe-tour-stop absolute"
 						style={{
 							left: `calc(50% + ${d.x}px)`,
 							top: s.cy,
@@ -443,44 +467,24 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 							transform: `translate(-50%, -50%) perspective(320px) rotateY(${d.turn}deg)`,
 						}}
 					>
-						<StopPicture stop={stops[d.i]} />
+						<StopPicture stop={stop} />
 						{/* its frame moves with it: the plain one, and in the middle the selected one with its notches and
 						    gold (user: the frame and picture move, the indent and colour coming once it is in the middle) */}
-						{(
-							[
-								[sideFrame, "side", TOUR_SIDE_FRAME, 1 - drumSelected(d.k)],
-								[selFrame, "selected", TOUR_SEL_FRAME, drumSelected(d.k)],
-							] as const
-						).map(([src, kind, scale, opacity]) => (
-							<img
-								key={kind}
-								src={src}
-								alt=""
-								data-frame={kind}
-								// (max-w-none: the base style caps a picture at its box's width, which squeezed the
-								// frame round the picture to 100% and let the picture show at its right: self review)
-								className="pointer-events-none absolute max-w-none"
-								style={{
-									inset: `${(-(scale - 1) / 2) * 100}%`,
-									width: `${scale * 100}%`,
-									height: `${scale * 100}%`,
-									opacity,
-								}}
-							/>
-						))}
+						<FramePicture src={sideFrame} kind="side" box={TOUR_SIDE_BOX} opacity={1 - drumSelected(d.k)} />
+						<FramePicture src={selFrame} kind="selected" box={TOUR_SEL_BOX} opacity={drumSelected(d.k)} />
 					</button>
 				);
 			})}
 			<img
 				src={bars}
 				alt=""
-				className="pointer-events-none absolute z-[5]"
+				className="pointer-events-none absolute z-[5] max-w-none"
 				style={{ left: `calc(50% + ${s.barsLeft}px)`, top: s.barsTop, width: s.barsW, height: s.barsH }}
 			/>
 			<button
 				type="button"
 				className="poe-tour-arrow"
-				style={box(arrows.next)}
+				style={arrows.next}
 				aria-label="Next"
 				title="Next (→)"
 				onClick={() => onGo(at + 1)}
@@ -488,6 +492,23 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 				<img src={arrowNext} alt="" />
 			</button>
 		</div>
+	);
+}
+
+/** A stop's frame round its picture (its box in parts of the picture's size: its opening on the picture), fading in
+ * or out as the drum turns. */
+function FramePicture({ src, kind, box, opacity }: { src: string; kind: string; box: FrameBox; opacity: number }) {
+	const pct = (v: number) => `${v * 100}%`;
+	return (
+		<img
+			src={src}
+			alt=""
+			data-frame={kind}
+			// (max-w-none: the base style caps a picture at its box's width, which squeezed the frame round the picture
+			// to 100% and let the picture show at its right: self review)
+			className="pointer-events-none absolute max-w-none"
+			style={{ left: pct(box.left), top: pct(box.top), width: pct(box.width), height: pct(box.height), opacity }}
+		/>
 	);
 }
 

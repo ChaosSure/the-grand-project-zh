@@ -115,8 +115,8 @@ export class IconLayer3D implements CustomLayerInterface {
 	private dirty = false;
 	models = true;
 	pos = 1e9; // the replay's step (no replay: everything)
-	/** Atlas units -> mercator units (scale / world). */
-	/** rooms: the types drawn bigger, and by how much (iconRooms: their rings reach past the plain one). */
+	/** k: atlas units -> mercator units (scale / world); picture: an icon type's picture; rooms: the types drawn
+	 * bigger, and by how much (iconRooms: their rings reach past the plain one). */
 	constructor(
 		private readonly k: number,
 		private readonly picture: (name: string) => Promise<CanvasImageSource | null>,

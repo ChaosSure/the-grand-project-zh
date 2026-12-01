@@ -1,4 +1,5 @@
 import type { ExpressionSpecification } from "maplibre-gl";
+import { ICON_STYLE_DEFAULT } from "@/domain/app/UiSettings";
 import type { MapInfo } from "@/domain/map/MapInfo";
 import type { Geo } from "@/logic/Geo";
 
@@ -67,13 +68,13 @@ export const iconMinZoom = (geo: Geo, info: MapInfo): number =>
 	Math.min(info.maxzoom - 0.5, geo.zoomFor(info.sprite.min_px / info.sprite.units));
 
 /**
- * The types drawn bigger, and by how much, in an icon style: in the game's art a few types' rings reach past the plain
- * one (abyss goo, vines, spikes: kept whole, user), so their pictures are drawn that much bigger and their art is as
- * big as any other's. The other styles draw every type the same.
+ * The types drawn bigger, and by how much, in an icon style (none: the default one): where a type's picture is set in
+ * its own ring, the ring reaches past the plain one (abyss goo, vines, spikes: kept whole, user), so it is drawn that
+ * much bigger and its art is as big as any other's. As the app's drawing says, style by style (the page guessed it
+ * from the style's name, and a style whose pictures came without their ring was drawn bigger too: self review).
  */
 export function iconRooms(info: MapInfo | undefined, style: unknown): Record<string, number> {
-	const game = style === undefined || style === "game art" || style === "poe2db art";
-	return (game && info?.sprite.rooms) || {};
+	return info?.sprite.rooms?.[typeof style === "string" ? style : ICON_STYLE_DEFAULT] ?? {};
 }
 
 /** An icon's size: the game's pictures at their own size on the ground (sprite.units atlas units), times `scale`

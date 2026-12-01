@@ -71,7 +71,6 @@ export const meta: Meta = {
 		city: { Vaal: "#3296f0", Ezomyte: "#5ad25a" },
 		bookmark: "#ffd228",
 		select: "#ffffff",
-		hit: "#ffff00",
 		removed: "#ff4646",
 		recent: "#ff00ff",
 		background: "#141619",

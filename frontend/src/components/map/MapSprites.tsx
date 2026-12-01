@@ -9,9 +9,27 @@ import { useSettings } from "@/hooks/app/UseSettings";
 import { mapAlive, useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { discImage, OWN_IMAGES, squareImage } from "@/logic/map/Pictures";
-import { hexRgb, RING_TINT, tintPixels } from "@/logic/map/RingTint";
+import { hexRgb, overItself, RING_TINT, tintPixels } from "@/logic/map/RingTint";
 import { RING_PX } from "@/logic/map/Sizes";
 import { symbolImage } from "@/logic/Symbols";
+
+/** A picture's pixels, as the map takes them. */
+type Pixels = { width: number; height: number; data: Uint8Array };
+
+/** A picture's pixels changed by `change` (RGBA), or null where there is no canvas to read them. */
+function pixels(
+	img: HTMLImageElement | ImageBitmap,
+	change: (px: Uint8ClampedArray) => Uint8ClampedArray,
+): Pixels | null {
+	const c = document.createElement("canvas");
+	c.width = img.width;
+	c.height = img.height;
+	const ctx = c.getContext("2d");
+	if (!ctx) return null;
+	ctx.drawImage(img, 0, 0);
+	const px = ctx.getImageData(0, 0, c.width, c.height);
+	return { width: c.width, height: c.height, data: new Uint8Array(change(px.data).buffer) };
+}
 
 /**
  * The pictures the map's layers draw: its own (the squares map style, the game's map node picture) and the map
@@ -38,50 +56,38 @@ export function MapSprites() {
 				if (mapAlive(map) && !map.hasImage("node-picture")) map.addImage("node-picture", img.data);
 			})
 			.catch(() => undefined); // the "map icons" style then draws nothing
-		// the map rings: the game's glows (hovered, selected, Find's results), each added RING_PX across whatever its
-		// own size (its pixel ratio), so one icon-size draws them alike (Sizes.ringIconSize)
-		for (const [name, url] of [
-			["ring-hover", ringHover],
-			["ring-selected", ringSelected],
-			["ring-search", ringSearch],
-		] as const)
-			void map
-				.loadImage(url)
-				.then((img) => {
-					if (mapAlive(map) && !map.hasImage(name))
-						map.addImage(name, img.data, { pixelRatio: img.data.width / RING_PX });
-				})
-				.catch(() => undefined); // (no ring drawn)
 	}, [map]);
 
-	// the pictures in the current style replace the blank (or older) ones, several at once: another style or art loads
-	// every picture again (the effect anew: the older one's late pictures are dropped by `live`, not by comparing a
-	// ref made anew every render, which dropped pictures after any re-render: CodeRabbit)
-	// coloured rings ("ring-tint:#rrggbb"): the gem glow in that colour, made when a layer first asks (blank until the
-	// glow has loaded: then put in)
+	// the map rings: the game's glows (hovered, selected, Find's results), each added RING_PX across whatever its own
+	// size (its pixel ratio), so one icon-size draws them alike (Sizes.ringIconSize); Find's drawn over itself (user:
+	// once was a bit faint). Coloured rings ("ring-tint:#rrggbb"): the hover glow in that colour, made when a layer
+	// first asks (blank until the glow is in: then put in). The hover glow loaded once for both (it was twice)
 	useEffect(() => {
 		let live = true;
-		const glow = map.loadImage(ringHover).then((r) => r.data);
-		const tinted = (name: string, img: HTMLImageElement | ImageBitmap) => {
-			const rgb = hexRgb(name.slice(RING_TINT.length));
-			const c = document.createElement("canvas");
-			c.width = img.width;
-			c.height = img.height;
-			const ctx = c.getContext("2d");
-			if (!rgb || !ctx) return null;
-			ctx.drawImage(img, 0, 0);
-			const px = ctx.getImageData(0, 0, c.width, c.height);
-			return { width: c.width, height: c.height, data: new Uint8Array(tintPixels(px.data, rgb).buffer) };
+		const add = (name: string, img: HTMLImageElement | ImageBitmap | Pixels) => {
+			if (live && mapAlive(map) && !map.hasImage(name)) map.addImage(name, img, { pixelRatio: img.width / RING_PX });
 		};
+		const hover = map.loadImage(ringHover).then((r) => r.data);
+		// (a ring that doesn't come in isn't drawn)
+		void hover.then((img) => add("ring-hover", img)).catch(() => undefined);
+		void map
+			.loadImage(ringSelected)
+			.then((r) => add("ring-selected", r.data))
+			.catch(() => undefined);
+		void map
+			.loadImage(ringSearch)
+			.then((r) => add("ring-search", pixels(r.data, overItself) ?? r.data))
+			.catch(() => undefined);
 		const missing = (e: MapStyleImageMissingEvent) => {
 			if (!e.id.startsWith(RING_TINT) || map.hasImage(e.id)) return;
+			const rgb = hexRgb(e.id.slice(RING_TINT.length));
 			map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
-			void glow
+			void hover
 				.then((img) => {
-					const pic = tinted(e.id, img);
-					if (!live || !pic || !mapAlive(map) || !map.hasImage(e.id)) return;
+					const pic = rgb && pixels(img, (px) => tintPixels(px, rgb));
+					if (!pic || !live || !mapAlive(map) || !map.hasImage(e.id)) return;
 					map.removeImage(e.id);
-					map.addImage(e.id, pic, { pixelRatio: pic.width / RING_PX });
+					add(e.id, pic);
 				})
 				.catch(() => undefined);
 		};
@@ -92,6 +98,9 @@ export function MapSprites() {
 		};
 	}, [map]);
 
+	// the pictures in the current style replace the blank (or older) ones, several at once: another style or art loads
+	// every picture again (the effect anew: the older one's late pictures are dropped by `live`, not by comparing a
+	// ref made anew every render, which dropped pictures after any re-render: CodeRabbit)
 	useEffect(() => {
 		let live = true;
 		const loadPicture = (name: string) =>

@@ -1,21 +1,8 @@
-import { type ReactNode, useMemo } from "react";
+import type { ReactNode } from "react";
 import veiled from "@/assets/poe/veileditemsymbol.png";
 import { IconPicture } from "@/components/common/IconPicture";
-import { useTypes } from "@/hooks/find/UseTypes";
-import { hasAbyss, kindIcon, kindLine, type MapLandmark, type Rarity, rarityOf } from "@/logic/MapRarity";
+import { kindIcon, kindLine, type MapLandmark, type MapLook, type Rarity } from "@/logic/MapRarity";
 import { cn } from "@/utils/Cn";
-
-/** What a map's header shows: its rarity (the header's art), the abyss symbol, its number and its kind. */
-export interface MapLook {
-	rarity: Rarity;
-	veiled: boolean;
-	kind: string;
-}
-
-/** A map's look from its icons (each one: `count`) and landmark (user's rules: MapRarity). */
-export function mapLook(icons: string[], count: number, landmark?: MapLandmark | null): MapLook {
-	return { rarity: rarityOf(count, icons), veiled: hasAbyss(icons), kind: kindLine(icons, landmark) };
-}
 
 /**
  * A map's two-line header (user's design, the game's item tooltips): the header's art by its rarity, its number and
@@ -73,9 +60,7 @@ export function PeekCard({
 		<div className="w-full">
 			<MapHeader look={look} title={title} mark={mark} />
 			<div className="poe-tip-body">
-				<div className="poe-prop">
-					Paths: <b>{paths}</b>
-				</div>
+				<PathsCount n={paths} />
 				<Separator rarity={look.rarity} />
 				{icons.length > 0 && <IconLines icons={icons} labels={labels} />}
 			</div>
@@ -99,7 +84,8 @@ export function PathMark() {
 	);
 }
 
-/** One of a path's maps in its tip or box: its kind's icon, its number, its kind (a click on it in the box). */
+/** One of a path's maps, or a map's neighbour, in its tip or box: its kind's icon, its number, its kind, cut short to
+ * the width it has (a click on it in the box). */
 export function PathEnd({
 	id,
 	icons,
@@ -115,7 +101,7 @@ export function PathEnd({
 	const inner = (
 		<>
 			{top ? <IconPicture name={top} size={18} /> : <span className="inline-block size-[18px]" />}
-			<span className="whitespace-nowrap">
+			<span className="truncate">
 				map #{id} <span className="text-[#7f7f7f]">· {kindLine(icons, landmark)}</span>
 			</span>
 		</>
@@ -124,12 +110,12 @@ export function PathEnd({
 		<button
 			type="button"
 			onClick={onClick}
-			className="flex items-center gap-1.5 text-sm text-[#c8c8c8] hover:text-gold"
+			className="flex max-w-full items-center gap-1.5 text-sm text-[#c8c8c8] hover:text-gold"
 		>
 			{inner}
 		</button>
 	) : (
-		<div className="flex items-center gap-1.5 text-sm text-[#c8c8c8]">{inner}</div>
+		<div className="flex max-w-full items-center gap-1.5 text-sm text-[#c8c8c8]">{inner}</div>
 	);
 }
 
@@ -150,13 +136,12 @@ export function OneLineHeader({ children, mark }: { children: ReactNode; mark?: 
 /** The separator between a tooltip's parts, in the rarity's colour. */
 export const Separator = ({ rarity }: { rarity: Rarity }) => <div className={cn("poe-sep", `poe-sep-${rarity}`)} />;
 
-/** The icon types' names (Find's Map icons list), by raw name. */
-export function useIconLabels(): Map<string, string> {
-	const types = useTypes();
-	return useMemo(
-		() =>
-			new Map((types.data?.sections.find((s) => s.title === "Map icons")?.rows ?? []).map((r) => [r.icon, r.label])),
-		[types.data],
+/** How many paths a map has, as the game's grey label and white value (its tip and its selected box). */
+export function PathsCount({ n }: { n: number }) {
+	return (
+		<div className="poe-prop">
+			Paths: <b>{n}</b>
+		</div>
 	);
 }
 

@@ -19,7 +19,6 @@ export interface Look {
 
 /** The source the app's vector tiles are in. */
 export const ATLAS = "atlas";
-export { RING_TINT } from "./RingTint";
 
 export const NONE: FilterSpecification = ["==", ["get", "id"], -1];
 
@@ -54,16 +53,36 @@ export function ringSymbol(
 }
 
 /**
- * Find's ring: the game's search glow (gembgroundglowsearch), drawn twice over itself (user: once was a bit faint), as
- * `<id>-edge` and `<id>`. Silver, apart from the selected map's gold glow.
+ * Find's ring: the game's search glow (gembgroundglowsearch), its picture drawn over itself (MapSprites; user: once
+ * was a bit faint, so it was drawn by two layers). Silver, apart from the selected map's gold glow.
  */
 export function findRing(
 	id: "highlight" | "hits",
 	from: { source: string; "source-layer"?: string; filter?: FilterSpecification },
 	geo: Geo,
-	_meta?: Meta,
-): [Spec<"symbol">, Spec<"symbol">] {
-	return [ringSymbol(`${id}-edge`, "ring-search", from, geo), ringSymbol(id, "ring-search", from, geo)];
+): Spec<"symbol"> {
+	return ringSymbol(id, "ring-search", from, geo);
+}
+
+/** A map node's colours in the View tab's style: its colour (the style's own, else its status's), and filled with it
+ * (`solid`) or bordered: the colour of its icon inside (`iconFill`) and a border (the style's, else its colour). The
+ * map nodes and box select's picked maps take them. */
+export function mapColours(meta: Meta, st: UiSettings["style"]) {
+	const statusColour = [
+		"match",
+		["get", "status"],
+		...Object.entries(meta.colours.node).flat(),
+		"#ffffff",
+	] as unknown as ExpressionSpecification;
+	const mapColour = typeof st.map_col === "string" && st.map_col ? st.map_col : statusColour;
+	const iconFill: ExpressionSpecification = [
+		"case",
+		["==", ["get", "fill"], ""],
+		meta.colours.no_icon,
+		["get", "fill"],
+	];
+	const border = typeof st.map_border === "string" && st.map_border ? st.map_border : mapColour;
+	return { mapColour, solid: st.map_fill !== "bordered", iconFill, border };
 }
 
 /** The ground drawn from the tiles' shapes (Background: shapes) and the city and stronghold biomes. */
@@ -154,27 +173,10 @@ export function pathLayer(geo: Geo, meta: Meta, look: Look): Spec<"line"> {
 export function nodeLayers(geo: Geo, meta: Meta, look: Look): LayerSpecification[] {
 	const st = look.settings.style;
 	const size = Number(st.map_size) || 1;
-	const statusColour = [
-		"match",
-		["get", "status"],
-		...Object.entries(meta.colours.node).flat(),
-		"#ffffff",
-	] as unknown as ExpressionSpecification;
-	const mapColour = typeof st.map_col === "string" && st.map_col ? st.map_col : statusColour;
 	// solid: filled with the map's colour (the old window's dots; user: the black inside hid the colour); bordered:
 	// the icon's colour inside a border of its own colour (or the map's colour)
-	const solid = st.map_fill !== "bordered";
-	const iconFill: ExpressionSpecification = [
-		"case",
-		["==", ["get", "fill"], ""],
-		meta.colours.no_icon,
-		["get", "fill"],
-	];
-	const ringColour = solid
-		? "rgba(0,0,0,0.55)"
-		: typeof st.map_border === "string" && st.map_border
-			? st.map_border
-			: mapColour;
+	const { mapColour, solid, iconFill, border } = mapColours(meta, st);
+	const ringColour = solid ? "rgba(0,0,0,0.55)" : border;
 	// tilted with the 3D models on, the flat map node dots would show through the bottom of their pillars (user)
 	const shown =
 		layerOn(look.settings, "Nodes") &&
@@ -298,9 +300,9 @@ export function removedLayer(geo: Geo, meta: Meta, look: Look): Spec<"circle"> {
 }
 
 /** Find: the maps of the type listed, ringed. */
-export function highlightLayers(geo: Geo, meta: Meta, look: Look): LayerSpecification[] {
+export function highlightLayers(geo: Geo, look: Look): LayerSpecification[] {
 	const filter: FilterSpecification = look.highlight ? ["in", `|${look.highlight}|`, ["get", "icons"]] : NONE;
-	return findRing("highlight", { source: ATLAS, "source-layer": "maps", filter }, geo, meta);
+	return [findRing("highlight", { source: ATLAS, "source-layer": "maps", filter }, geo)];
 }
 
 /** Every layer drawn from the app's vector tiles. */
@@ -312,6 +314,6 @@ export function atlasLayers(geo: Geo, info: MapInfo, meta: Meta, look: Look): La
 		iconLayer(geo, info, look),
 		...nodeLayers(geo, meta, look),
 		...landmarkLayers(geo, meta, look),
-		...highlightLayers(geo, meta, look),
+		...highlightLayers(geo, look),
 	];
 }

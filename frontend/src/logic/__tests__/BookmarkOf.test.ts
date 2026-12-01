@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookmarkOf, bookmarksOn, newBookmark } from "@/logic/BookmarkOf";
+import { bookmarkOf, bookmarkOnMap, bookmarksOnMaps, newBookmark } from "@/logic/BookmarkOf";
 import { nodeInfo } from "@/test/Fixtures";
 
 const onMap = { id: 0, name: "big boss", group: "Boss", note: "daily" };
@@ -35,23 +35,31 @@ describe("newBookmark", () => {
 		expect(newBookmark(null, [5, 6])).toEqual({ id: null, x: 5, y: 6, name: "", group: "Other", note: "" });
 	});
 
-	it("the bookmarks standing on some spots: within the same spot, saved routes left out", () => {
-		const marks = [
-			{ id: 1, x: 10, y: 10 },
-			{ id: 2, x: 100, y: 100 },
-			{ id: 3, x: 12, y: 8, route: {} },
-			{ id: 4, x: 30, y: 10 },
+	it("the bookmarks on some maps: the app's rule (their map), saved routes and bookmarks off maps left out", () => {
+		const mark = (id: number, x: number, map?: number) => ({
+			id,
+			name: `b${id}`,
+			note: "",
+			x,
+			y: 0,
+			created: "",
+			hidden: false,
+			shown: true,
+			...(map !== undefined && { map }),
+		});
+		const groups = [
+			{ name: "Boss", hidden: false, items: [mark(1, 10, 7), mark(2, 100), mark(4, 30, 7)] },
+			{ name: "Farm", hidden: false, items: [mark(5, 500, 9)] },
 		];
-		expect(
-			bookmarksOn(
-				[
-					[0, 0],
-					[100, 140],
-				],
-				marks,
-			).map((b) => b.id),
-		).toEqual([1]);
-		expect(bookmarksOn([[20, 10]], marks).map((b) => b.id)).toEqual([1, 4]);
-		expect(bookmarksOn([], marks)).toEqual([]);
+		expect(bookmarksOnMaps(groups, [7, 9]).map((b) => [b.id, b.group])).toEqual([
+			[1, "Boss"],
+			[4, "Boss"],
+			[5, "Farm"],
+		]);
+		expect(bookmarksOnMaps(groups, [])).toEqual([]);
+		// the one a map's details name: nearest the map
+		expect(bookmarkOnMap(groups, 7, [28, 0])?.id).toBe(4);
+		expect(bookmarkOnMap(groups, 7, [12, 0])?.id).toBe(1);
+		expect(bookmarkOnMap(groups, 3)).toBeNull();
 	});
 });

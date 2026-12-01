@@ -6,11 +6,19 @@ import numpy as np
 from PIL import Image
 
 from tools.poe_art import (
+    FRAME_RING,
+    TOUR_CURVE_EDGE,
     TOUR_FRAME,
     TOUR_JOIN,
     TOUR_RING_BOX,
+    _bars_measures,
+    _gold_lines,
+    _notch,
+    _opening,
+    _rims,
     _shifted,
     bigger_copy,
+    box_trimmed,
     line_up,
     stash_tab,
     three_spikes,
@@ -19,6 +27,7 @@ from tools.poe_art import (
     tour_frame,
     tour_join,
     tour_seams,
+    trace_curve,
     trimmed,
 )
 
@@ -128,20 +137,23 @@ def test_the_tour_clock_sits_in_the_rings_box():
     ring = np.zeros((120, 120, 4), np.uint8)
     ring[55, 0:13] = (200, 160, 60, 255)  # the ring's band on the left
     face = np.full((188, 184, 4), (90, 90, 90, 255), np.uint8)  # all stone
+    ring[55, 13] = (200, 160, 60, 128)  # the band's soft inner edge, half covering
     out = tour_clock(ring, face)
     assert out.shape == (TOUR_RING_BOX, TOUR_RING_BOX, 4)
     assert out[55, 55, 3] == 255 and abs(int(out[55, 55, 0]) - 90) <= 1  # the stone in the middle
     assert out[55, 5, 0] == 200  # the ring over it
     assert out[2, 2, 3] == 0  # nothing outside the ring
+    # the soft edge half the ring's colour, half the stone's: not darkened by its cover (self review)
+    assert out[55, 13, 3] == 255 and abs(int(out[55, 13, 0]) - (200 + 90) / 2) <= 2
 
 
 def test_the_tour_bars_are_turned_and_take_the_rims_colours():
     bars = np.zeros((156, 168, 4), np.uint8)
-    bars[:, 0:8] = (60, 110, 200, 255)  # a copper bar on the left (BGRA)
+    bars[:, 0:8] = (200, 110, 60, 255)  # a copper bar on the left (RGBA)
     out = tour_bars(bars)
     assert out.shape == (158, 156, 4)  # turned: the bars now lie top and bottom
     assert out[3, 50, 3] == 255 and out[20, 50, 3] == 0  # the left bar is the top one
-    b, g, r = (int(v) for v in out[3, 50, :3])
+    r, g, b = (int(v) for v in out[3, 50, :3])
     assert abs(r - g) < 30 and abs(g - b) < 50  # pale gold-grey now, not copper (r >> b)
 
 
@@ -169,3 +181,76 @@ def test_the_header_ends_blend_into_the_middle_where_they_meet():
     right = tour_join(end, edge, False)
     assert (right[:, 0, :3] == 22).all() and (right[:, TOUR_JOIN, :3] == 10).all()
     assert (left[..., 3] == 255).all()  # its outline as it was
+
+
+def test_the_arrows_keep_their_place_in_the_games_box():
+    """Cut only at the right and bottom: the art stays where the game's box puts it (cut on every side, the page put
+    the margins back by hand: self review)."""
+    im = Image.new("RGBA", (64, 64))
+    im.paste((255, 220, 120, 255), (6, 7, 40, 50))
+    assert box_trimmed(im).size == (40, 50)
+
+
+def test_the_rims_are_the_first_lines_out_from_the_dark_middle():
+    middle = np.zeros((118, 20, 4), np.uint8)
+    middle[..., 3] = 255
+    for rows in ((4, 6), (12, 14), (101, 103), (110, 112)):  # the rims' thin lines, two each side
+        middle[slice(*rows), :, :3] = 120
+    assert _rims(middle) == (12, 103)
+
+
+def test_the_bars_lines_inner_edges_and_chevron():
+    bars = np.zeros((158, 156, 4), np.uint8)
+    bars[0:8, :, 3] = bars[150:, :, 3] = 255  # the bars, top and bottom
+    bars[0:8, :, :3] = bars[150:, :, :3] = 20  # dark edges
+    bars[2:4, :, :3] = bars[154:156, :, :3] = 120  # the outer lines
+    bars[6:7, :, :3] = 90  # (a fainter inner line: not the outer one)
+    bars[8:20, 80:90, 3] = 255  # the top bar's chevron, pointing in
+    m = _bars_measures(bars)
+    assert m["lines"] == [2, 156] and m["inner"] == [8, 150] and m["chevron"] == 85.0
+
+
+def test_a_frames_opening_and_the_selected_frames_notch_at_its_base():
+    frame = np.zeros((141, 141, 4), np.uint8)
+    frame[..., 3] = 255
+    frame[10:131, 10:133, 3] = 0  # the opening
+    for i, y in enumerate(range(120, 131)):  # a notch rising from the bottom band, its middle at 72
+        frame[y, 71 - i : 73 + i, 3] = 255
+    frame[120, 72, 3] = 0  # (its tip a pixel off the middle, as drawn: measured at its base)
+    assert _opening(frame) == {"w": 141, "h": 141, "x": [10, 133], "y": [10, 131]}
+    assert _notch(frame) == 72.0
+
+
+def test_the_panel_frames_gold_lines():
+    frame = np.zeros((96, 96, 4), np.uint8)
+    frame[..., 3] = 255
+    frame[3:5, :, :3] = 140  # the top border's gold line
+    frame[-6:-4, :, :3] = 140  # the bottom one's
+    assert _gold_lines(frame) == (5, 6)
+    assert FRAME_RING == 16
+
+
+def end_picture(edge) -> np.ndarray:
+    """A made-up header end, 118 x 103: dark left of the curve `edge(y)` at its top corner, of its mirror about row 58
+    at the bottom, and of the side lines (x 5) between; bright to the right."""
+    end = np.zeros((118, 103, 4), np.uint8)
+    end[..., 3] = 255
+    for y in range(118):
+        yc = y + 0.5
+        x = edge(yc) if yc < 31 else edge(116 - yc) if yc > 85 else 5.0
+        end[y, int(np.ceil(x - 0.5)) :, :3] = 200
+    return end
+
+
+def test_the_curve_is_traced_along_its_outer_edge_and_mirrored_about_its_middle():
+    def edge(y: float) -> float:
+        return 5 + 35 * max(0.0, 1 - y / 31) ** 1.6
+
+    c = trace_curve(end_picture(edge))
+    assert c["axis"] == 58.0
+    pts = c["top"]
+    assert pts[0][1] == -0.5 and pts[-1][0] == TOUR_CURVE_EDGE  # from the top edge round to the cut side
+    for x, y in pts:
+        if 3 < y < 29:
+            assert abs(x - edge(y)) < 0.7, (x, y, edge(y))
+    assert all(b[1] > a[1] for a, b in zip(pts, pts[1:], strict=False))  # down all the way

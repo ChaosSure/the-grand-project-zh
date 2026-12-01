@@ -25,7 +25,7 @@ describe("BookmarksTab", () => {
 	it("a group's play button starts its tour; an empty group has none", async () => {
 		const { user } = renderWithApp(<BookmarksTab />, { "GET /api/bookmarks": bookmarks });
 		await user.click(await screen.findByRole("button", { name: "Tour Boss" }));
-		expect(useAppStore.getState().tour).toEqual({ group: "Boss", at: 0 });
+		expect(useAppStore.getState().tour).toEqual({ group: "Boss", id: null, at: 0, playing: false });
 		expect(screen.queryByRole("button", { name: "Tour Farm" })).toBeNull();
 	});
 

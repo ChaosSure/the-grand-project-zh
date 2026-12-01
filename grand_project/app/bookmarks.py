@@ -205,13 +205,15 @@ class BookmarksMixin:
 
         Returns:
             {"groups": [{"name", "hidden", "folded", "colour"?, "icon"?, "plain"?, "items": [{"id", "name", "note",
-            "x", "y", "created", "hidden", "shown", "colour"?, "icon"?, "plain"?, "route"?}]}]}: each one's own look
-            (none: the group's, then the page's).
+            "x", "y", "created", "hidden", "shown", "colour"?, "icon"?, "plain"?, "route"?, "map"?}]}]}: each one's own
+            look (none: the group's, then the page's); "map" the map it stands on (bookmark_maps: the page's hover tip
+            and box select ask the same rule, not one of their own).
         """
         hidden = self.hidden_groups()
         folded = self._group_set("folded_groups")
         looks = self.atlas.group_looks if self.atlas else {}
         by_group: dict[str, list] = {g: [] for g in self.groups()}
+        maps = self.bookmark_maps()
         for i, b in self.bookmarks_by_id():
             by_group.setdefault(bm_group(b), []).append(
                 {
@@ -225,6 +227,7 @@ class BookmarksMixin:
                     "shown": self.bookmark_shown(b),
                     **{k: b[k] for k in ("colour", "icon", "plain") if b.get(k)},
                     **({"route": b["route"]} if b.get("route") else {}),
+                    **({"map": maps[i]} if i in maps else {}),
                 }
             )
         return {
