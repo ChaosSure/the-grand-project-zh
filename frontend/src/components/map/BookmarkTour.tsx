@@ -11,6 +11,7 @@ import type { Bookmark } from "@/domain/bookmarks/Bookmarks";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
+import { useMapKeys } from "@/hooks/map/UseMapKeys";
 import { mapAlive } from "@/hooks/map/UseMapLibre";
 import { MapViewContext } from "@/hooks/map/UseMapView";
 import { flightsJump, flyTag } from "@/logic/map/Flight";
@@ -123,24 +124,17 @@ export function BookmarkTour() {
 		return () => clearTimeout(t);
 	}, [playing, arrived, secs, id, last]);
 
-	// ← → Esc while it runs (not while typing)
-	const onKey = useEffectEvent((e: KeyboardEvent) => {
-		if (e.defaultPrevented) return; // (a dialog's Esc, say: not the tour's)
-		const t = e.target as HTMLElement | null;
-		if (t?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+	// ← → Esc while it runs: among the map's keys, after a map mode and before the selections (KEY_ORDER: its own
+	// listener heard Esc before or after the map's, by which was added last)
+	useMapKeys("tour", (e) => {
+		if (!tour) return false;
 		if (e.key === "ArrowRight") goTo(at + 1);
 		else if (e.key === "ArrowLeft") goTo(at - 1);
 		else if (e.key === "Escape") setTour(null);
-		else return;
-		e.preventDefault();
+		else return false;
+		return true;
 	});
 	const on = !!tour;
-	useEffect(() => {
-		if (!on) return;
-		const key = (e: KeyboardEvent) => onKey(e);
-		window.addEventListener("keydown", key);
-		return () => window.removeEventListener("keydown", key);
-	}, [on]);
 	useFlightEndsWithTour(on);
 
 	const flights = useTourFlights(stops);

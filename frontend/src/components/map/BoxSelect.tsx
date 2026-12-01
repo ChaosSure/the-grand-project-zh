@@ -1,10 +1,11 @@
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { BookmarkAll } from "@/components/find/ResultRows";
 import { Button } from "@/components/ui/button";
 import type { ResultRow } from "@/domain/find/SearchResult";
 import { useBookmarkActions } from "@/hooks/bookmarks/UseBookmarkActions";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { useRouteGraph } from "@/hooks/map/UseGraph";
+import { useMapKeys } from "@/hooks/map/UseMapKeys";
 import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { bookmarksOnMaps } from "@/logic/BookmarkOf";
@@ -56,9 +57,10 @@ export function BoxSelect() {
 			),
 		);
 	});
+	// the box being dragged (a ref: Esc lets it go from the map's keys, below)
+	const dragging = useRef<Box | null>(null);
 	useEffect(() => {
 		const el = map.getCanvasContainer();
-		let drag: Box | null = null;
 		const local = (e: MouseEvent): [number, number] => {
 			const r = el.getBoundingClientRect();
 			return [e.clientX - r.left, e.clientY - r.top];
@@ -73,38 +75,38 @@ export function BoxSelect() {
 			const why = editsRefused(st);
 			if (why) return st.showError(why, true);
 			const [x, y] = local(e);
-			drag = { x0: x, y0: y, x1: x, y1: y };
-			setBox(drag);
+			dragging.current = { x0: x, y0: y, x1: x, y1: y };
+			setBox(dragging.current);
 		};
 		const move = (e: MouseEvent) => {
-			if (!drag) return;
+			if (!dragging.current) return;
 			const [x, y] = local(e);
-			drag = { ...drag, x1: x, y1: y };
-			setBox(drag);
+			dragging.current = { ...dragging.current, x1: x, y1: y };
+			setBox(dragging.current);
 		};
 		const up = () => {
-			const b = drag;
-			drag = null;
+			const b = dragging.current;
+			dragging.current = null;
 			setBox(null);
 			if (b && Math.max(Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)) >= LEAST) pick(b);
-		};
-		// Esc lets a drag go with the picks (letting go of the mouse after it picked the maps again: CodeRabbit)
-		const esc = (e: KeyboardEvent) => {
-			if (e.key !== "Escape" || !drag) return;
-			drag = null;
-			setBox(null);
 		};
 		el.addEventListener("mousedown", down);
 		window.addEventListener("mousemove", move);
 		window.addEventListener("mouseup", up);
-		window.addEventListener("keydown", esc);
 		return () => {
 			el.removeEventListener("mousedown", down);
 			window.removeEventListener("mousemove", move);
 			window.removeEventListener("mouseup", up);
-			window.removeEventListener("keydown", esc);
 		};
 	}, [map]);
+	// Esc lets a drag go with the picks (letting go of the mouse after it picked the maps again: CodeRabbit): first in
+	// the map's keys, leaving the key on for the selections (the picks go with them: one Esc)
+	useMapKeys("box-drag", (e) => {
+		if (e.key !== "Escape" || !dragging.current) return false;
+		dragging.current = null;
+		setBox(null);
+		return false;
+	});
 
 	const rows = useMemo(
 		() =>
