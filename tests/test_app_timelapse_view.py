@@ -2,8 +2,10 @@
 is refused then, unless it only changes how things look; work queued meanwhile waits and runs once it is closed; it
 doesn't open while work runs (app.atlaslock.atlas_edit, app.replay_data, app.adding's worker)."""
 
+import re
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -184,22 +186,34 @@ def test_a_page_loaded_while_it_is_open_is_told_so(viewing):
     assert s.replay_now() is None
 
 
-def read_aside(s: AtlasSession) -> tuple[threading.Thread, list]:
-    """A page's read of what is open (replay_now), on its own thread as a request is; its answer lands in the list."""
+def read_aside(s: AtlasSession, monkeypatch) -> tuple[threading.Thread, list, threading.Event]:
+    """A page's read of what is open (replay_now), on its own thread as a request is; its answer lands in the list,
+    and the event is set once it asks for the session lock: the point under test, not "still running" (a reader that
+    only started late passed too, even without the lock: CodeRabbit)."""
     got: list = []
-    t = threading.Thread(target=lambda: got.append(s.replay_now()), daemon=True)
+    at_lock = threading.Event()
+    take = s._lock.acquire
+
+    def acquire(*args, **kwargs):
+        if threading.current_thread().name == "page read":
+            at_lock.set()
+        return take(*args, **kwargs)
+
+    monkeypatch.setattr(s._lock, "acquire", acquire)
+    t = threading.Thread(target=lambda: got.append(s.replay_now()), name="page read", daemon=True)
     t.start()
-    return t, got
+    return t, got, at_lock
 
 
-def test_a_page_loaded_while_it_closes_waits_for_the_close(viewing):
+def test_a_page_loaded_while_it_closes_waits_for_the_close(viewing, monkeypatch):
     """A page loaded while the timelapse closed could read half of it and get an error (CodeRabbit): read under the
     session lock while one is open, it waits for the close and is told none is open."""
     s, _kept = viewing
     with s._lock:  # (a close under way)
-        t, got = read_aside(s)
-        t.join(0.3)
-        assert t.is_alive()  # (waits for it)
+        t, got, at_lock = read_aside(s, monkeypatch)
+        assert at_lock.wait(5)  # (it asked for the lock)
+        t.join(0.2)
+        assert t.is_alive()  # (and waits there)
         s.replay_close()
     t.join(5)
     assert got == [None]
@@ -211,19 +225,21 @@ def test_a_page_loaded_while_it_opens_waits_for_its_plan(quiet_locks, tmp_path, 
     s = AtlasSession(settings={}, worker=False)
     try:
         s.open_atlas(timed_atlas(tmp_path))
-        gate, plan = threading.Event(), s._replan
+        gate, planning, plan = threading.Event(), threading.Event(), s._replan
 
         def slow(*args, **kwargs):  # (the plan takes a while)
+            planning.set()
             gate.wait(5)
             plan(*args, **kwargs)
 
         monkeypatch.setattr(s, "_replan", slow)
         opened: list = []
         threading.Thread(target=lambda: opened.append(s.replay_open()), daemon=True).start()
-        assert wait_until(s.timelapse_open)  # (claimed, its plan being worked out)
-        t, got = read_aside(s)
-        t.join(0.3)
-        assert t.is_alive()  # (waits for the plan)
+        assert planning.wait(5)  # (claimed, its plan being worked out)
+        t, got, at_lock = read_aside(s, monkeypatch)
+        assert at_lock.wait(5)  # (it asked for the lock)
+        t.join(0.2)
+        assert t.is_alive()  # (and waits for the plan there)
         gate.set()
         t.join(5)
         assert wait_until(lambda: opened)
@@ -248,3 +264,13 @@ def test_an_open_whose_plan_fails_lets_the_timelapse_go(quiet_locks, tmp_path, m
         assert s.replay_now() is None
     finally:
         s.shutdown()
+
+
+def test_the_page_says_a_refused_edit_in_the_apps_own_words():
+    """The page and the app said the same refusal two ways (user's rule: one way): the page's TIMELAPSE_OPEN is the
+    app's TIMELAPSE_VIEW_ONLY, word for word."""
+    store = Path(__file__).resolve().parents[1] / "frontend" / "src" / "store" / "AppStore.ts"
+    if not store.exists():
+        pytest.skip("no page sources here")
+    said = re.search(r'export const TIMELAPSE_OPEN = "([^"]*)"', store.read_text(encoding="utf-8"))
+    assert said and said.group(1) == TIMELAPSE_VIEW_ONLY

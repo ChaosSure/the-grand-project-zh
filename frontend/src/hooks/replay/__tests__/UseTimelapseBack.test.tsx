@@ -1,8 +1,11 @@
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { ApiError, setAtlasGen } from "@/api/Http";
+import { AppQueryKeys } from "@/api/AppQueryKeys";
+import { ApiError, getAtlasGen, setAtlasGen } from "@/api/Http";
+import { inTimelapseOrder } from "@/hooks/replay/TimelapseOrder";
 import { useTimelapseBack } from "@/hooks/replay/UseTimelapseBack";
 import { useAppStore } from "@/store/AppStore";
+import { state } from "@/test/Fixtures";
 import { renderWithApp } from "@/test/RenderWithApp";
 
 const plan = {
@@ -76,5 +79,26 @@ describe("useTimelapseBack", () => {
 		setAtlasGen(2); // (another atlas opened while it was read)
 		await act(async () => answer(plan));
 		expect(useAppStore.getState().replay).toBeNull();
+	});
+
+	it("another atlas opening stops a read being asked again, and the order goes on at once (CodeRabbit)", async () => {
+		// the page learns of it as ever: the state answers with another generation, and every query of the atlas
+		// before is reset (useAppState), this read's too: no check of its own needed (user's rule: one way)
+		setAtlasGen(1);
+		const { calls, queryClient } = renderWithApp(<Back />, {
+			"GET /api/replay": () => new ApiError("busy", 503),
+			"GET /api/state": () => ({ ...state, generation: 2 }),
+		});
+		await waitFor(() => expect(asked(calls)).toBe(1)); // (failed once: asked again in 500 ms)
+		await act(() => queryClient.invalidateQueries({ queryKey: AppQueryKeys.state }));
+		await waitFor(() => expect(getAtlasGen()).toBe(2));
+		const next = await Promise.race([
+			inTimelapseOrder(async () => "ran", "skipped"),
+			new Promise((r) => setTimeout(() => r("held"), 300)),
+		]);
+		expect(next).toBe("ran");
+		await act(() => new Promise((r) => setTimeout(r, 900))); // (past its next try)
+		expect(asked(calls)).toBe(1);
+		expect(useAppStore.getState().error).toBeNull();
 	});
 });

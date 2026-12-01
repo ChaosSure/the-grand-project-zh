@@ -91,8 +91,22 @@ export interface ReplayUi {
 	recording: boolean;
 }
 
-/** What is said of something refused while the timelapse is open (it takes the map and only shows the atlas: user). */
-export const TIMELAPSE_OPEN = "That doesn't work while the timelapse is open: close it first.";
+/** What is said of an edit refused while the timelapse is open (it only shows the atlas: user): the app's own words
+ * (TIMELAPSE_VIEW_ONLY, test_app_timelapse_view checks they stay the same), so a refusal reads alike whether the page
+ * or the app makes it (they said it two ways). */
+export const TIMELAPSE_OPEN = "the timelapse only shows the atlas: close it to change the atlas";
+
+/** Why an atlas edit can't start on the page now, else null: the timelapse in view, as the app's edit_refused() says.
+ * The one check every edit the page offers asks (user's rule: one way; the box, the menu, the map modes and box select
+ * each checked it themselves). */
+export function editsRefused(st: Pick<AppStoreState, "replay">): string | null {
+	return st.replay ? TIMELAPSE_OPEN : null;
+}
+
+/** editsRefused for a part of the page (drawn again when it changes). */
+export function useEditsRefused(): string | null {
+	return useAppStore(editsRefused);
+}
 
 /** How the camera flies to a spot (flyTo). */
 export type FlyOptions = { clearTop?: number; tag?: string };
@@ -341,17 +355,18 @@ export const useAppStore = create<AppStoreState>()((set) => ({
 	setHighlight: (highlight) => set({ highlight }),
 	boxPicked: [],
 	setBoxPicked: (boxPicked) =>
-		set((st) => (boxPicked.length ? (st.replay ? {} : { boxPicked, tour: null }) : { boxPicked })),
+		set((st) => (boxPicked.length ? (editsRefused(st) ? {} : { boxPicked, tour: null }) : { boxPicked })),
 	mode: { kind: "normal" },
 	// refused while the timelapse is open, and said so (user: it was dropped without a word, not even in the log)
 	// planning a route lets a saved route lit up go: both have the route planner's look, and the two showed alike
 	// (self review of the map extras: which was which?), as tracking one lets it go
 	setMode: (mode) =>
-		set((st) =>
-			st.replay && mode.kind !== "normal"
-				? { error: TIMELAPSE_OPEN, errorBrief: true }
-				: { mode, ...(mode.kind === "route" && st.mode.kind !== "route" ? { routeLit: null } : {}) },
-		),
+		set((st) => {
+			const why = mode.kind !== "normal" ? editsRefused(st) : null;
+			return why
+				? { error: why, errorBrief: true }
+				: { mode, ...(mode.kind === "route" && st.mode.kind !== "route" ? { routeLit: null } : {}) };
+		}),
 	lassoAsked: false,
 	fly: null,
 	flyTo: (x, y, px, options) => set((s) => ({ fly: { x, y, px, ...options, n: (s.fly?.n ?? 0) + 1 } })),

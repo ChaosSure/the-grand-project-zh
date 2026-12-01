@@ -9,7 +9,7 @@ import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { bookmarksOnMaps } from "@/logic/BookmarkOf";
 import { PICK_BLUE } from "@/logic/map/OverlayLayers";
-import { useAppStore } from "@/store/AppStore";
+import { editsRefused, useAppStore } from "@/store/AppStore";
 import { BoxPickedLayers } from "./layers/BoxPickedLayers";
 
 /** Less than this many screen px across is a click, not a box. */
@@ -65,9 +65,13 @@ export function BoxSelect() {
 		};
 		const down = (e: MouseEvent) => {
 			const st = useAppStore.getState();
-			// (not in a map mode, nor while the timelapse is open: it takes the map, user)
-			if (e.button !== 0 || !e.shiftKey || st.mode.kind !== "normal" || st.replay) return;
+			// (not in a map mode)
+			if (e.button !== 0 || !e.shiftKey || st.mode.kind !== "normal") return;
 			e.preventDefault();
+			// nor while the timelapse is open (it takes the map, user): refused and said, as a map mode is (it said
+			// nothing: user's rule, one way)
+			const why = editsRefused(st);
+			if (why) return st.showError(why, true);
 			const [x, y] = local(e);
 			drag = { x0: x, y0: y, x1: x, y1: y };
 			setBox(drag);
