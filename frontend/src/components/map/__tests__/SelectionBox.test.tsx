@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boxPlace, deleteMapText, SelectionBox } from "@/components/map/SelectionBox";
+import { boxPlace, deleteMapText, detailsPlace, SelectionBox } from "@/components/map/SelectionBox";
 import { useAppStore } from "@/store/AppStore";
 import { fakeMap } from "@/test/FakeMap";
 import { nodeInfo } from "@/test/Fixtures";
@@ -51,6 +51,15 @@ describe("SelectionBox", () => {
 		useAppStore.getState().setMap(fm.map as never);
 	});
 	afterEach(resetStore);
+
+	it("the details beside the box: right where they fit, else left, else moved in to stay on the map", () => {
+		expect(detailsPlace(100, 300, 200, 1000)).toBe(300); // (right of it)
+		expect(detailsPlace(700, 280, 200, 1000)).toBe(-200); // (near the right edge: left of it)
+		// a narrow map, room on neither side (CodeRabbit's case): on the map, over the box
+		const x = detailsPlace(140, 320, 220, 600);
+		expect(140 + x).toBeGreaterThanOrEqual(8);
+		expect(140 + x + 220).toBeLessThanOrEqual(600 - 8);
+	});
 
 	it("shows nothing while nothing is selected", () => {
 		renderOnMap(<SelectionBox />, {}, fm);
@@ -253,6 +262,27 @@ describe("SelectionBox", () => {
 		await user.click(screen.getByRole("button", { name: "Hide bookmark" }));
 		await waitFor(() => expect(calls.find((c) => c.path === "/api/bookmarks/toggle")?.body).toEqual({ id: 3 }));
 		expect(screen.getByRole("button", { name: "Delete" })).toHaveAttribute("title", "Remove bookmark");
+	});
+
+	it("while the timelapse is open: no edit in the box (it only shows the atlas: user); hiding a bookmark stays", async () => {
+		const marked = {
+			...map,
+			bookmark: 0,
+			bookmark_of: { id: 0, name: "big boss", group: "Boss", note: "", hidden: false },
+		};
+		renderOnMap(<SelectionBox />, on({ "GET /api/info": marked }), fm);
+		act(() => {
+			useAppStore.setState({ replay: { plan: {} as never, pos: 0, playing: false, recording: false } });
+			useAppStore.getState().select(marked);
+		});
+		await screen.findByRole("dialog");
+		expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull(); // (the gear: what it is, debug marks)
+		expect(screen.getByRole("button", { name: /Edit bookmark/ })).toBeDisabled();
+		expect(screen.getByRole("button", { name: /Delete bookmark/ })).toBeDisabled();
+		expect(screen.getByRole("button", { name: /Hide bookmark/ })).toBeEnabled(); // (only its look)
+		expect(screen.getByRole("button", { name: /Screenshots/ })).toBeEnabled();
+		act(() => useAppStore.setState({ replay: null }));
 	});
 
 	it("a map without a bookmark: no bookmark row, no mark", async () => {
