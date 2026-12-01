@@ -366,7 +366,8 @@ class ReplayMixin:
         Returns:
             {"settings", "n_steps", "kind", "area" (reveal by area), "step_of" (per screenshot), "ticks",
             "step_time" (labels), "step_session", "real", "frame" (sweep frame) and "step_key" (grow camera),
-            "maps_at" (maps revealed by each step, cumulative), "bounds"}.
+            "maps_at" (maps revealed by each step, cumulative), "node_step" (the step each map is revealed at, as its
+            tiles carry it: the hover lights only those revealed, user's rule, one source), "bounds"}.
         """
         plan = self._plan
         st = self.replay_settings()
@@ -405,6 +406,7 @@ class ReplayMixin:
             "ticks": [int(t) for t in plan.ticks],
             "step_time": [R.session_label(t) if t is not None else "" for t in plan.step_time],
             "step_session": step_session,
+            "node_step": np.round(ns, 3).tolist(),
             "real": took,
             "real_seconds": real,
             "frame": None

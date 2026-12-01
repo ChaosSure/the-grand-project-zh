@@ -266,6 +266,15 @@ def test_an_open_whose_plan_fails_lets_the_timelapse_go(quiet_locks, tmp_path, m
         s.shutdown()
 
 
+def test_the_plan_carries_each_maps_step_as_its_tiles_do(viewing):
+    """The hover lit paths to maps the timelapse hadn't revealed (it took them from the whole atlas): the plan says the
+    step each map comes in at, the same steps its tiles carry (one source), for the page to light only those."""
+    s, _kept = viewing
+    steps = s.replay_payload()["node_step"]
+    assert len(steps) == len(s.V["nodes"])
+    assert steps == [round(float(v), 3) for v in s.replay_steps()["node"]]
+
+
 def test_the_page_says_a_refused_edit_in_the_apps_own_words():
     """The page and the app said the same refusal two ways (user's rule: one way): the page's TIMELAPSE_OPEN is the
     app's TIMELAPSE_VIEW_ONLY, word for word."""

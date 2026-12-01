@@ -131,6 +131,9 @@ TERRAIN_PIXELS = 40_000_000  # stitched map size limit
 
 
 SAME_SPOT = 28.0  # atlas units: a bookmark this close to a thing IS that thing's bookmark
+# screen px: a click picks a shown path this near the mouse (query._pick_path), and the hover finds one as near (the
+# page reads it from the meta: one reach for both, user's rule; the hover looked only 4 px out)
+PICK_PATH_PX = 7.0
 BOOKMARK_GROUP_SETS = ("hidden_groups", "folded_groups")  # per-atlas sets of bookmark groups kept in the settings
 STATE_TRIES = 3  # the page's state is put together again at most this often when another atlas opens meanwhile
 # the decoded screenshots (~6 MB each, up to core.Atlas.IMAGE_CACHE) and what is kept per screenshot (terrain masks,

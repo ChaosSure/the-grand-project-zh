@@ -16,12 +16,9 @@ import { useMapView } from "@/hooks/map/UseMapView";
 import { savedRoute, useRoutes } from "@/hooks/map/UseRoutes";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import type { Point } from "@/logic/Geo";
-import type { IconLayer3D } from "@/logic/IconLayer3D";
 import { modeCursor } from "@/logic/ModeHint";
-import type { ModelLayer3D } from "@/logic/ModelLayer3D";
 import { wasDrag } from "@/logic/map/PanGuard";
-import type { PathLayer3D } from "@/logic/PathLayer3D";
-import { pickItem } from "@/logic/Pick";
+import { pickDrawn3d } from "@/logic/map/PickDrawn";
 import { type MapMode, useAppStore } from "@/store/AppStore";
 import { BiomeMenu } from "./BiomeMenu";
 import { LassoDraw } from "./draw/LassoDraw";
@@ -78,21 +75,12 @@ export function MapInteraction() {
 		[app, geo, map, settings?.layers],
 	);
 
-	// tilted: what is drawn under the mouse, read back from the picture (the icon in front, then a path, then a
-	// model: a map node's pillar or a landmark's structure), else what lies on the ground there
+	// tilted: what is drawn under the mouse, read back from the picture (pickDrawn3d: the hover's pick too), else what
+	// lies on the ground there
 	const pick3d = useCallback(
 		async (e: MapMouseEvent): Promise<ItemInfo | null> => {
 			if (map.getPitch() > 1) {
-				const impl = <T,>(id: string) =>
-					(map.getLayer(id) as unknown as { implementation?: T } | undefined)?.implementation;
-				const icons = impl<IconLayer3D>("icons-3d-gl");
-				const id = icons ? await icons.pickAt(e.point.x, e.point.y) : null;
-				if (id !== null) return app.getInfo("icon", id);
-				const paths = impl<PathLayer3D>("paths-3d-gl");
-				const pid = paths ? await paths.pickAt(e.point.x, e.point.y) : null;
-				if (pid !== null) return app.getInfo("path", pid);
-				const models = impl<ModelLayer3D>("models-3d-gl");
-				const hit = models ? pickItem(await models.pickAt(e.point.x, e.point.y)) : null;
+				const hit = await pickDrawn3d(map, e.point.x, e.point.y);
 				if (hit) return app.getInfo(hit.kind, hit.id);
 			}
 			return pick(clickAt(e));

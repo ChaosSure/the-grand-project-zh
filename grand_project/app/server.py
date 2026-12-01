@@ -1127,6 +1127,7 @@ def meta() -> dict:
         "colour_by": list(C.COLOUR_BY),
         "colour_spreads": list(C.COLOUR_SPREADS),
         "tint_alpha": C.REPLAY_TINT_ALPHA,
+        "pick": {"path_px": C.PICK_PATH_PX},  # (the hover finds a path as near as a click does)
         "replay": {
             "types": list(C.REPLAY_TYPES),
             "reveals": list(C.REPLAY_REVEALS),
