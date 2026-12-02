@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon, EyeIcon, EyeOffIcon, PlayIcon, RouteIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppQueryKeys } from "@/api/AppQueryKeys";
+import { sameAtlas } from "@/api/Http";
 import { GameIcon } from "@/components/common/GameIcon";
 import { RouteProgress } from "@/components/route/RouteProgress";
 import { Button } from "@/components/ui/button";
@@ -102,15 +103,20 @@ export function BookmarksTab() {
 					.filter(Boolean)
 					.join(" and ")} picked`
 			: PICKS_LET_GO;
-	const picksSaid = useRef<string | null>(null);
+	// the line last said of the picks, and the atlas they were made in: letting them go is said there (another atlas
+	// opened meanwhile, and the line went into its log: CodeRabbit)
+	const picksSaid = useRef<{ line: string; inAtlas: () => boolean } | null>(null);
 	useEffect(() => {
-		if (picksSaid.current !== null && picksSaid.current !== picksLine) logOnPage(app, [picksLine]);
-		picksSaid.current = picksLine;
+		const was = picksSaid.current;
+		const inAtlas = picksLine === PICKS_LET_GO && was ? was.inAtlas : sameAtlas();
+		if (was && was.line !== picksLine) logOnPage(app, [picksLine], inAtlas);
+		picksSaid.current = { line: picksLine, inAtlas };
 	}, [app, picksLine]);
 	// the list gone (another tab or page): its picks go with it, and that is said too (the Log's last word on them
 	// stayed "picked": app check)
 	const listGone = useEffectEvent(() => {
-		if (picksSaid.current !== null && picksSaid.current !== PICKS_LET_GO) logOnPage(app, [PICKS_LET_GO]);
+		const was = picksSaid.current;
+		if (was && was.line !== PICKS_LET_GO) logOnPage(app, [PICKS_LET_GO], was.inAtlas);
 	});
 	useEffect(() => () => listGone(), []);
 

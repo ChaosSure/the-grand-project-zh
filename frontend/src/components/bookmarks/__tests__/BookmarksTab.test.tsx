@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/api/Http";
+import { ApiError, setAtlasGen } from "@/api/Http";
 import { BookmarksTab } from "@/components/bookmarks/BookmarksTab";
 import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
@@ -70,6 +70,26 @@ describe("BookmarksTab", () => {
 		await waitFor(() => expect(said()).toEqual(["Bookmarks: 1 bookmark picked"]));
 		unmount();
 		await waitFor(() => expect(said()).toEqual(["Bookmarks: 1 bookmark picked", "Bookmarks: picks let go"]));
+	});
+
+	it("picks made in an atlas no longer open are let go there, not in the new atlas's log (CodeRabbit)", async () => {
+		const { user, calls, unmount } = renderWithApp(<BookmarksTab />, {
+			"GET /api/bookmarks": bookmarks,
+			"POST /api/log": { ok: true },
+		});
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		await user.click(await screen.findByRole("checkbox", { name: "Pick big boss" }));
+		await waitFor(() => expect(said()).toEqual(["Bookmarks: 1 bookmark picked"]));
+		try {
+			setAtlasGen(7); // (another atlas opened: the tab goes with it)
+			unmount();
+			const probe = { log: vi.fn(async () => {}) };
+			logOnPage(probe as never, ["probe"]); // (every line said before it has gone out once this one does)
+			await waitFor(() => expect(probe.log).toHaveBeenCalled());
+			expect(said()).toEqual(["Bookmarks: 1 bookmark picked"]);
+		} finally {
+			setAtlasGen(null);
+		}
 	});
 
 	it("a list gone with nothing picked says nothing", async () => {

@@ -140,22 +140,24 @@ export function findLine(search: string): string {
  * says so at once), so the blur after it says nothing more. */
 export function useSaidOnBlur<T>(value: T, line: (v: T) => string, same: (a: T, b: T) => boolean = Object.is) {
 	const app = useAppClient();
-	const atFocus = useRef<{ v: T } | null>(null);
+	// the value as the box got the focus, and the atlas it was typed in: its line belongs to that one (another opened
+	// meanwhile cleared the box, and "search cleared" went into the new atlas's log: CodeRabbit)
+	const atFocus = useRef<{ v: T; inAtlas: () => boolean } | null>(null);
 	const settle = (now: T) => {
 		const was = atFocus.current;
 		atFocus.current = null;
-		if (was && !same(was.v, now)) logOnPage(app, [line(now)]);
+		if (was && !same(was.v, now)) logOnPage(app, [line(now)], was.inAtlas);
 	};
 	// the box gone while it still had the focus: no blur comes then (a tab the app switched, the tour's panel gone), so
 	// its value is said as it goes (it was lost: CodeRabbit); after a blur there is nothing left to say
 	const gone = useEffectEvent(() => settle(value));
 	// the page going while the box has the focus (a reload brings no blur and no unmount: the search was lost:
 	// CodeRabbit): its line goes with the page's last ones, and the value counts as said, so a blur after says no more
-	const leaving = useEffectEvent((): string | null => {
+	const leaving = useEffectEvent((): Said | null => {
 		const was = atFocus.current;
 		if (!was || same(was.v, value)) return null;
-		atFocus.current = { v: value };
-		return line(value);
+		atFocus.current = { ...was, v: value };
+		return { lines: [line(value)], same: was.inAtlas };
 	});
 	useEffect(() => {
 		const ask = () => leaving();
@@ -167,31 +169,35 @@ export function useSaidOnBlur<T>(value: T, line: (v: T) => string, same: (a: T, 
 	}, []);
 	return {
 		onFocus: () => {
-			atFocus.current = { v: value };
+			atFocus.current = { v: value, inAtlas: sameAtlas() };
 		},
 		onBlur: () => settle(value),
 		said: (now: T) => {
-			if (atFocus.current) atFocus.current = { v: now };
+			if (atFocus.current) atFocus.current = { ...atFocus.current, v: now };
 		},
 	};
 }
 
 // one request after another for every line the page sends: sent side by side, two could be logged the wrong way round
 let queue: Promise<unknown> = Promise.resolve();
-// the lines said and not sent yet, in their order, each with the check of the atlas it was said in
-let waiting: { lines: string[]; same: () => boolean }[] = [];
+// lines and the check of the atlas they belong to
+type Said = { lines: string[]; same: () => boolean };
+// the lines said and not sent yet, in their order
+let waiting: Said[] = [];
 // the typed boxes on the page (useSaidOnBlur), each asked as the page goes for the line of a value not said yet
-const typedBoxes = new Set<() => string | null>();
+const typedBoxes = new Set<() => Said | null>();
 
 /** Send lines to the Log tab, after those sent before (a log line never bothers you with an error). The one way the
  * page logs: what the store says (usePageLog) and what a control does that the store doesn't hold (a menu's choice,
- * a panel shown), in one order (user's rule: every change made through an input has its line). */
-export function logOnPage(app: AppClient, lines: string[]): void {
+ * a panel shown), in one order (user's rule: every change made through an input has its line). `inAtlas`: the atlas
+ * the lines belong to, when they tell of something done earlier (a value typed, picks made) and are said only now:
+ * by default the one open now. */
+export function logOnPage(app: AppClient, lines: string[], inAtlas: () => boolean = sameAtlas()): void {
 	if (!lines.length) return;
 	// sent only while the atlas it was said in is still open, checked in the same step as the send (the request then
 	// carries that atlas, and the app refuses it once another is open); dropped otherwise, never written into the next
 	// atlas's log (it waited in the queue and went out with the atlas of then: CodeRabbit)
-	const said = { lines, same: sameAtlas() };
+	const said: Said = { lines, same: inAtlas };
 	waiting.push(said);
 	queue = queue
 		.then(() => {
@@ -209,10 +215,10 @@ export function logOnPage(app: AppClient, lines: string[]): void {
  * apart, ahead of the ones waiting, which could then be lost: CodeRabbit). A line said in an atlas no longer open is
  * dropped, as in the queue. */
 export function logOnLeave(app: AppClient, last: string[]): void {
-	const typed = [...typedBoxes].map((ask) => ask()).filter((l): l is string => l !== null);
-	const lines = [...waiting.filter((w) => w.same()).flatMap((w) => w.lines), ...typed, ...last];
+	const typed = [...typedBoxes].map((ask) => ask()).filter((s): s is Said => s !== null);
+	const lines = [...waiting, ...typed].filter((s) => s.same()).flatMap((s) => s.lines);
 	waiting = [];
-	if (lines.length) app.log(lines, { keepalive: true }).catch(() => {});
+	if (lines.length || last.length) app.log([...lines, ...last], { keepalive: true }).catch(() => {});
 }
 
 /** Tell the app what you do on the page, for the Log tab and the log file (user: "every user made change should be

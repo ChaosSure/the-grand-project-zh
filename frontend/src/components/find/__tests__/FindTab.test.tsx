@@ -1,5 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setAtlasGen } from "@/api/Http";
 import { FindTab } from "@/components/find/FindTab";
 import { logOnPage, usePageLog } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
@@ -123,6 +124,33 @@ describe("FindTab", () => {
 		logOnPage(probe as never, ["probe"]); // (every line said before it has gone out once this one does)
 		await waitFor(() => expect(probe.log).toHaveBeenCalled());
 		expect(said()).toEqual(['Find: searched "vaal"']);
+	});
+
+	it("a search typed in an atlas no longer open is said in none (another cleared the box: CodeRabbit)", async () => {
+		const { user, calls } = renderWithApp(<FindTab />, {
+			"GET /api/types": types,
+			"GET /api/search": found,
+			"POST /api/log": { ok: true },
+		});
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		const box = screen.getByLabelText("Find");
+		await user.type(box, "vaal");
+		await user.click(document.body);
+		await waitFor(() => expect(said()).toEqual(['Find: searched "vaal"']));
+		await user.click(box); // (in the box again, the search still there)
+		try {
+			act(() => {
+				setAtlasGen(7); // (another atlas opened: its page starts afresh, the box empty)
+				useAppStore.getState().resetAtlas();
+			});
+			await user.click(document.body); // (left: you cleared nothing, nor in the new atlas)
+			const probe = { log: vi.fn(async () => {}) };
+			logOnPage(probe as never, ["probe"]); // (every line said before it has gone out once this one does)
+			await waitFor(() => expect(probe.log).toHaveBeenCalled());
+			expect(said()).toEqual(['Find: searched "vaal"']);
+		} finally {
+			setAtlasGen(null);
+		}
 	});
 
 	it("a box left before it goes says nothing more as it goes (said once, on its blur)", async () => {

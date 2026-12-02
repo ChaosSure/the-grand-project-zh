@@ -1,7 +1,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setAtlasGen } from "@/api/Http";
+import { sameAtlas, setAtlasGen } from "@/api/Http";
 import { findLine, logOnLeave, logOnPage, openDialogs, pageChanges, usePageLog } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
 import { nodeInfo } from "@/test/Fixtures";
@@ -234,6 +234,22 @@ describe("pageChanges", () => {
 		logOnPage(app as never, ["after"]);
 		await waitFor(() => expect(sent.at(-1)?.lines).toEqual(["after"]));
 		expect(sent).toHaveLength(3);
+	});
+
+	it("lines telling of something done in an atlas no longer open are dropped, as waiting ones are (CodeRabbit)", async () => {
+		setAtlasGen(1);
+		const typedIn = sameAtlas(); // (a value typed, picks made: in atlas 1)
+		setAtlasGen(2);
+		const sent: string[][] = [];
+		const app = {
+			log: vi.fn(async (lines: string[]) => {
+				sent.push(lines);
+			}),
+		};
+		logOnPage(app as never, ["of atlas 1"], typedIn);
+		logOnPage(app as never, ["in atlas 2"]);
+		await waitFor(() => expect(sent).toEqual([["in atlas 2"]]));
+		setAtlasGen(null);
 	});
 
 	it("a line still waiting when another atlas opens is dropped, never written into its log (CodeRabbit)", async () => {
