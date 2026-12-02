@@ -300,12 +300,15 @@ describe("SelectionBox", () => {
 		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull(); // (the gear: what it is, debug marks)
 		// greyed out, still reached by mouse and keyboard: the reason in the tip, and as a note when used (its tip never
 		// showed on a disabled button; CodeRabbit)
-		for (const name of ["Delete", /Edit bookmark/, /Delete bookmark/]) {
+		// (a route and your position too: user, they'd conflict with the timelapse)
+		for (const name of ["Delete", /Edit bookmark/, /Delete bookmark/, /Route here/, /I'm here/]) {
 			const b = screen.getByRole("button", { name });
 			expect(b).toHaveAttribute("aria-disabled", "true");
 			expect(b).toHaveAttribute("title", TIMELAPSE_OPEN);
 			expect(b).not.toHaveAttribute("disabled");
 		}
+		fireEvent.click(screen.getByRole("button", { name: /Route here/ }));
+		expect(useAppStore.getState().route).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: /Edit bookmark/ }));
 		expect(useAppStore.getState()).toMatchObject({ bookmarkEdit: null, error: TIMELAPSE_OPEN, errorBrief: true });
 		expect(screen.getByRole("button", { name: /Hide bookmark/ })).not.toHaveAttribute("aria-disabled"); // (its look)

@@ -114,8 +114,9 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 					<DropdownMenuItem onSelect={() => s.editBookmark(newBookmark(null, at))}>Add bookmark here…</DropdownMenuItem>
 				)}
 				<DropdownMenuItem onSelect={() => s.showSources(at)}>Screenshots of this spot</DropdownMenuItem>
-				{/* (not on an icon: its map is where you go and where you are: user) */}
-				{node !== null && !icon && (
+				{/* (not on an icon: its map is where you go and where you are: user; none in the timelapse, as edits:
+				    user, a route or your position there would conflict) */}
+				{node !== null && !icon && !viewOnly && (
 					<>
 						<DropdownMenuSeparator />
 						{routes.player?.node === node ? (

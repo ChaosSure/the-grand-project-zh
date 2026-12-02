@@ -628,23 +628,30 @@ function Contents({
 					{mark ? "Edit bookmark" : "Bookmark"}
 				</Button>
 				{screenshots}
+				{/* (a route and your position refused in the timelapse, as edits are: user, they'd conflict) */}
 				<Button
 					size="xs"
 					disabled={node === null}
 					title={node === null ? undefined : `The fewest maps from where you are to map #${node}`}
 					onClick={() => node !== null && routes.routeTo(node)}
+					{...noEdit}
 				>
 					<RouteIcon className="text-sky-300" aria-hidden />
 					Route here
 				</Button>
 				{/* on your own position it takes it back (an "I'm here" by mistake stayed: user) */}
 				{node !== null && routes.player?.node === node ? (
-					<Button size="xs" onClick={routes.clearPlayer}>
+					<Button size="xs" onClick={routes.clearPlayer} {...noEdit}>
 						<MapPinIcon className="text-gold" aria-hidden />
 						I'm not here
 					</Button>
 				) : (
-					<Button size="xs" disabled={node === null} onClick={() => node !== null && routes.setPlayer(node)}>
+					<Button
+						size="xs"
+						disabled={node === null}
+						onClick={() => node !== null && routes.setPlayer(node)}
+						{...noEdit}
+					>
 						<MapPinIcon className="text-gold" aria-hidden />
 						I'm here
 					</Button>

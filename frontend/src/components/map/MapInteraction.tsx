@@ -21,7 +21,7 @@ import type { Point } from "@/logic/Geo";
 import { modeCursor } from "@/logic/ModeHint";
 import { wasDrag } from "@/logic/map/PanGuard";
 import { pickDrawn3d } from "@/logic/map/PickDrawn";
-import { type MapMode, useAppStore } from "@/store/AppStore";
+import { hiddenInTimelapse, type MapMode, useAppStore } from "@/store/AppStore";
 import { BiomeMenu } from "./BiomeMenu";
 import { LassoDraw } from "./draw/LassoDraw";
 import { MapMenu } from "./MapMenu";
@@ -230,8 +230,8 @@ export function MapInteraction() {
 		if (mode.kind !== "ghost") drag.current = null;
 	}, [mode, routeMenu, setRouteDraft]);
 
-	// the timelapse opened: Route's menu goes (no route is made in it)
-	const replaying = useAppStore((s) => s.replay !== null);
+	// the timelapse opened: Route's menu goes (no route is made in it, and the route picked hides: the one check)
+	const replaying = useAppStore(hiddenInTimelapse);
 	useEffect(() => {
 		if (replaying) setRouteMenu(null);
 	}, [replaying]);

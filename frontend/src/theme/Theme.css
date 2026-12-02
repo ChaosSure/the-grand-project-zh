@@ -298,7 +298,7 @@
 	height: 17px;
 	background: url("../assets/poe/buttonexpandnormal.png") center / contain no-repeat;
 }
-[data-slot="select-trigger"]:hover .poe-drop {
+[data-slot="select-trigger"]:hover:not([aria-disabled="true"]) .poe-drop {
 	background-image: url("../assets/poe/buttonexpandhover.png");
 }
 [data-slot="select-trigger"][data-state="open"] .poe-drop {
