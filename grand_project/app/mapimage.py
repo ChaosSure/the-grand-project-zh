@@ -51,7 +51,7 @@ from grand_project.webmap.solids import map_pillar, structure
 from grand_project.webmap.tiles import Grid, RasterTiler, VectorTiler
 
 from .constants import TERRAIN_PIXELS, TILE_CACHE
-from .icons import bgr_hex, icon_art_version, icon_col, icon_label, icon_name
+from .icons import bgr_hex, icon_art_version, icon_col, icon_label, icon_name, icon_rooms
 from .tilesource import TileSource
 
 LOG = atlas_log.get("app")
@@ -586,6 +586,10 @@ class MapImageMixin:
         # releases the claim (a failing temp folder or input write left it set: "already running" until a restart),
         # and a Stop during it is kept and honoured at registration (it was lost: CodeRabbit, rounds 3 and 4)
         with self._lock:
+            # the timelapse in view: it would change the map image it shows (user); checked with the claim, so it
+            # can't open in between (as adding a bookmark: CodeRabbit)
+            if why := self.edit_refused():
+                raise ValueError(why)
             # the check and the claim in one step: two quick clicks both passed the check and started two
             # processes, the first one then out of stop_seams' reach (CodeRabbit)
             w = self._seams_waiting
@@ -1020,6 +1024,9 @@ class MapImageMixin:
                 "units": WEBMAP_ICON_UNITS,
                 "min_px": WEBMAP_ICON_MIN_PX,
                 "art": icon_art_version(),  # (in the pictures' URLs)
+                # the types whose ring reaches past the plain one, and how far: their pictures are drawn that much
+                # bigger (the game art style), their art as big as any other's
+                "rooms": icon_rooms(),
             },
         }
 

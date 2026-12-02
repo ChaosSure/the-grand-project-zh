@@ -116,18 +116,51 @@ def test_type_list_and_list_of_one_type(opened):
     assert s.list_type("No such type") == []
 
 
+def test_a_path_is_picked_along_the_line_drawn_even_where_it_stops_short_of_its_map(opened):
+    # (its ends were moved onto its maps, so a long first leg ending away from its map was looked for along another
+    # line: user, map #257 - #11923 on the crawl atlas couldn't be clicked)
+    s, _path, _pts = opened
+    k, p = next((k, p) for k, p in enumerate(s.V["paths"]) if p["a"] != p["b"])
+    a, b = s.V["nodes"][p["a"]], s.V["nodes"][p["b"]]
+    # a bent line: from beside map a (30 units off) straight out sideways, then to map b
+    off = (a["x"] - 30, a["y"])
+    bend = (off[0], (a["y"] + b["y"]) / 2 + 200)
+    p["line"] = [list(off), list(bend), [b["x"], b["y"]]]
+    mid = (off[0], off[1] + (bend[1] - off[1]) * 0.6)  # on its first leg, as drawn
+    assert s._pick_path(mid[0], mid[1], 2.0, s._flags()) == ("path", k)
+
+
+def test_a_bookmark_on_a_map_is_that_map(opened):
+    # (its pin and the map were two selections on one spot: user)
+    s, _path, pts = opened
+    n = s.V["nodes"][1]
+    on_map = s.add_bookmark(n["x"] + 5, n["y"] - 5, "on the map")
+    alone = s.add_bookmark(n["x"] + 900, n["y"] + 900, "on its own")
+    d = s.info("bookmark", on_map)
+    assert (d["kind"], d["id"]) == ("node", 1) and d["bookmark"] == on_map
+    assert s.info("bookmark", alone)["kind"] == "bookmark"
+    assert s.bookmark_node(alone) is None
+
+
 def test_details_of_a_map(opened):
     s, _path, _pts = opened
     d = s.info("node", 1)
     assert isinstance(d, dict) and d
+    # (the selected box's details: screenshots that show it, why it is a map, the last re-check's version)
+    assert d["seen"] is None or len(d["seen"]) == 2
+    assert d["reason"] and d["lines"][2 : 2 + len(d["reason"])] == d["reason"]  # (its position line follows)
+    assert "detected" in d
 
 
 def test_route_graph_holds_shown_maps_and_their_paths(opened):
     s, _path, _pts = opened
     g = s.graph()
     ids = {n["id"] for n in g["nodes"]}
-    assert ids and all({"x", "y", "icons", "status"} <= n.keys() for n in g["nodes"])
+    assert ids and all({"x", "y", "icons", "status", "count"} <= n.keys() for n in g["nodes"])
+    assert all(n["count"] >= len(n["icons"]) for n in g["nodes"])  # (each icon, not each type)
+    assert all(set(n["landmark"]) == {"kind", "name"} for n in g["nodes"] if "landmark" in n)
     assert all(e["a"] in ids and e["b"] in ids for e in g["edges"])
+    assert all(s.V["paths"][e["id"]]["a"] == e["a"] for e in g["edges"])  # (the path's own id)
     assert any("line" in e for e in g["edges"])  # a bent path keeps its line
 
 

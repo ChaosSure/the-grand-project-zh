@@ -13,7 +13,6 @@ export interface Meta {
 		city: Record<string, string>;
 		bookmark: string;
 		select: string;
-		hit: string;
 		removed: string;
 		recent: string;
 		background: string;
@@ -33,6 +32,8 @@ export interface Meta {
 	colour_by: string[];
 	colour_spreads: string[];
 	tint_alpha: number;
+	/** How near the mouse a click picks a path, and the hover finds one (screen px: the app's PICK_PATH_PX). */
+	pick: { path_px: number };
 	replay: {
 		types: string[];
 		reveals: string[];
