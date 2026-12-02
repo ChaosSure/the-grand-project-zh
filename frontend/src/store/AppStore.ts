@@ -19,6 +19,26 @@ export const PAGE_OF: Record<string, [string, string]> = {
 	debug: ["log", "debug"],
 };
 
+/** The side panel's tabs and their pages as their buttons read: the panel shows these words and the Log tab names them
+ * the same way (it had its own copy, and called the Atlases tab "Saved atlases": app check). */
+export const TAB_NAMES: Record<string, string> = {
+	find: "Find",
+	view: "View",
+	bookmarks: "Bookmarks",
+	atlases: "Atlases",
+	log: "Log",
+};
+export const PAGE_NAMES: Record<string, string> = {
+	bookmarks: "Bookmarks",
+	route: "Route",
+	atlases: "Saved atlases",
+	auto: "Auto-add",
+	log: "Log",
+	debug: "Debug",
+	"2d": "Map settings",
+	"3d": "3D view settings",
+};
+
 export type MapMode =
 	| { kind: "normal" }
 	| { kind: "lasso" }

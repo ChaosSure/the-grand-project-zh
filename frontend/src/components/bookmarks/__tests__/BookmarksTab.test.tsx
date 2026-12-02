@@ -44,6 +44,19 @@ describe("BookmarksTab", () => {
 		await user.click(await screen.findByRole("checkbox", { name: "Pick big boss" }));
 		await user.click(screen.getByRole("button", { name: "Delete" }));
 		expect(useAppStore.getState().confirm?.text).toBe("Delete 1 bookmark?");
+		expect(useAppStore.getState().confirm?.title).toBe("Delete bookmark"); // (one: it said "bookmarks": app check)
+	});
+
+	it("each tick is said in the Log tab, as box select's picks are (user's rule; they said nothing: app check)", async () => {
+		const { user, calls } = renderWithApp(<BookmarksTab />, {
+			"GET /api/bookmarks": bookmarks,
+			"POST /api/log": { ok: true },
+		});
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		const tick = await screen.findByRole("checkbox", { name: "Pick big boss" });
+		await user.click(tick);
+		await user.click(tick);
+		await waitFor(() => expect(said()).toEqual(["Bookmarks: 1 bookmark picked", "Bookmarks: picks let go"]));
 	});
 
 	it("Add bookmark waits for a click on the map", async () => {

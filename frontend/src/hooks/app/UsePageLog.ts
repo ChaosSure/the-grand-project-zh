@@ -3,19 +3,7 @@ import type { AppClient } from "@/api/AppClient";
 import { sameAtlas } from "@/api/Http";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import type { MapMode, Tour } from "@/store/AppStore";
-import { type AppStoreState, useAppStore } from "@/store/AppStore";
-
-// the side panel's tabs as you see them
-const TABS: Record<string, string> = {
-	find: "Find",
-	view: "View",
-	auto: "Auto-add",
-	bookmarks: "Bookmarks",
-	atlases: "Saved atlases",
-	route: "Route",
-	log: "Log",
-	debug: "Debug",
-};
+import { type AppStoreState, PAGE_NAMES, TAB_NAMES, useAppStore } from "@/store/AppStore";
 
 // a map mode starting, in plain words (its end says "... ended")
 const MODES: Record<MapMode["kind"], string> = {
@@ -34,7 +22,11 @@ const MODES: Record<MapMode["kind"], string> = {
  * players, not only to developers). */
 export function pageChanges(s: AppStoreState, before: AppStoreState): string[] {
 	const out: string[] = [];
-	if (s.tab !== before.tab) out.push(`Opened the ${TABS[s.tab] ?? s.tab} tab`);
+	// the side panel's tab, and the page of it you picked, in the words its buttons show (a page said nothing: app
+	// check)
+	if (s.tab !== before.tab) out.push(`Opened the ${TAB_NAMES[s.tab] ?? s.tab} tab`);
+	const page = s.pages[s.tab];
+	if (page && page !== before.pages[s.tab]) out.push(`Opened the ${PAGE_NAMES[page] ?? page} page`);
 	if (s.mode.kind !== before.mode.kind) {
 		if (before.mode.kind !== "normal") out.push(`${MODES[before.mode.kind]} ended`);
 		if (s.mode.kind !== "normal") out.push(`${MODES[s.mode.kind]} started`);
@@ -49,9 +41,12 @@ export function pageChanges(s: AppStoreState, before: AppStoreState): string[] {
 	out.push(...tourChanges(s.tour, before.tour));
 	if (s.routeLit !== before.routeLit)
 		out.push(s.routeLit !== null ? "Saved route lit up" : "Saved route no longer lit");
-	// a type opened in Find's list, or folded (it said nothing: app check); a search is said by its box
-	if (s.listed?.label !== before.listed?.label)
-		out.push(s.listed ? `Find: opened "${s.listed.label}"` : `Find: folded "${before.listed?.label}"`);
+	// a type opened in Find's list, or folded (it said nothing: app check); another opened in its place says both, as
+	// a dialog in another's place does; a search is said by its box
+	if (s.listed?.label !== before.listed?.label) {
+		if (before.listed) out.push(`Find: folded "${before.listed.label}"`);
+		if (s.listed) out.push(`Find: opened "${s.listed.label}"`);
+	}
 	if (!!s.replay !== !!before.replay) out.push(s.replay ? "Timelapse opened" : "Timelapse closed");
 	else if (s.replay && before.replay && s.replay.playing !== before.replay.playing)
 		// (at its end it stopped by itself, or a jump there stopped it: "paused" said someone paused it: app check)
@@ -73,7 +68,7 @@ export function pageChanges(s: AppStoreState, before: AppStoreState): string[] {
 export function openDialogs(s: AppStoreState): Map<string, string> {
 	const open = new Map<string, string>();
 	const b = s.bookmarkEdit;
-	if (b) open.set("bookmark", b.route ? "Save route" : b.id === null ? "New bookmark" : `Edit bookmark "${b.name}"`);
+	if (b) open.set("bookmark", b.route ? "Save route" : b.id === null ? "Add bookmark" : `Edit bookmark "${b.name}"`);
 	if (s.groupEdit) open.set("group", `Edit group "${s.groupEdit.name}"`);
 	if (s.prompt) open.set("prompt", s.prompt.title);
 	if (s.filePick) open.set("files", s.filePick.title);

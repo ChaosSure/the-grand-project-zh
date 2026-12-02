@@ -83,7 +83,8 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 					const item = (e.target as HTMLElement).closest("[role=menuitem]");
 					if (!item || item.hasAttribute("aria-haspopup")) return;
 					const on = hit ? hit.title : `the spot (${Math.round(at[0])}, ${Math.round(at[1])})`;
-					logOnPage(app, [`Right-click menu on ${on}: ${item.textContent?.replace(/^● /, "")}`]);
+					// (the choice first, what it was on after: a map's title has a colon of its own: app check)
+					logOnPage(app, [`Right-click menu: ${item.textContent?.replace(/^● /, "")} (on ${on})`]);
 				}}
 			>
 				{peek && <div className="-mx-1 -mt-1 mb-1">{peek}</div>}

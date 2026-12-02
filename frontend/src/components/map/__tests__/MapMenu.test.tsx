@@ -35,6 +35,16 @@ async function sub(user: ReturnType<typeof menu>["user"], name: RegExp | string)
 }
 
 describe("MapMenu", () => {
+	it("the choice made is said in the Log tab, then what it was on (a map's title has a colon of its own: app check)", async () => {
+		const { user, calls } = menu({ ...nodeInfo, kind: "node" }, false, { "POST /api/log": { ok: true } });
+		await user.click(screen.getByRole("menuitem", { name: "Screenshots of this spot" }));
+		await waitFor(() =>
+			expect(calls.filter((c) => c.path === "/api/log").map((c) => c.body)).toEqual([
+				{ lines: [`Right-click menu: Screenshots of this spot (on ${nodeInfo.title})`] },
+			]),
+		);
+	});
+
 	it("on empty ground: a bookmark or the screenshots of the spot", async () => {
 		const { user } = menu(null);
 		expect(screen.queryByText("I'm here")).toBeNull();

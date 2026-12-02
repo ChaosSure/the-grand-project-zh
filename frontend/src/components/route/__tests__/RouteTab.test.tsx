@@ -28,15 +28,21 @@ describe("RouteTab", () => {
 		expect(screen.getByText(/Click the map you are on/)).toBeInTheDocument();
 	});
 
-	it("shows your map and goes there", async () => {
-		const { user } = renderWithApp(<RouteTab />, {
+	it("shows your map and goes there, said in the Log tab (Go there said nothing: app check)", async () => {
+		const { user, calls } = renderWithApp(<RouteTab />, {
 			"GET /api/state": withPlayer,
 			"GET /api/graph": graph,
 			"GET /api/types": types,
+			"POST /api/log": { ok: true },
 		});
 		expect(screen.getByText("map #12")).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Go there" }));
 		expect(useAppStore.getState().fly).toMatchObject({ x: 440, y: 200, px: 0.5 });
+		await waitFor(() =>
+			expect(calls.filter((c) => c.path === "/api/log").map((c) => c.body)).toEqual([
+				{ lines: ["Route: went to your position"] },
+			]),
+		);
 	});
 
 	it("forgets your position (an I'm here by mistake)", async () => {
@@ -62,10 +68,11 @@ describe("RouteTab", () => {
 
 	it("a route tracked: maps left, its maps, and Stop tracking", async () => {
 		useAppStore.getState().setRoute({ path: [12, 13], message: "1 map left", at: 0 });
-		const { user } = renderWithApp(<RouteTab />, {
+		const { user, calls } = renderWithApp(<RouteTab />, {
 			"GET /api/state": withPlayer,
 			"GET /api/graph": graph,
 			"GET /api/types": types,
+			"POST /api/log": { ok: true },
 		});
 		// the progress card: its ends, its maps, how many are left (banner's #51, liked by the user)
 		expect(screen.getByText("map #12 → map #13")).toBeInTheDocument();
@@ -78,6 +85,12 @@ describe("RouteTab", () => {
 		expect(steps[1]).toContain("next");
 		await user.click(screen.getByRole("button", { name: /map #13/ }));
 		expect(useAppStore.getState().fly).toMatchObject({ x: 500, y: 200 });
+		// (a map of the route flown to is said, as Go there is: app check)
+		await waitFor(() =>
+			expect(calls.filter((c) => c.path === "/api/log").map((c) => c.body)).toEqual([
+				{ lines: ["Route: went to map #13"] },
+			]),
+		);
 		await user.click(screen.getByRole("button", { name: "Stop tracking" }));
 		expect(useAppStore.getState().route).toBeNull();
 	});

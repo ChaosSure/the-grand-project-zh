@@ -458,6 +458,12 @@ input[type="checkbox"]:hover:not(:disabled, [aria-disabled="true"]) {
 .poe-btn:is(:disabled, [aria-disabled="true"]) {
 	opacity: 0.45;
 }
+/* a refused control (refusedControl: reachable, its reason as its tip) greyed as a disabled one, whatever button it
+   is: the game's buttons above, a dropdown's box, a plain row (the Route tab's map rows stayed lit: app check) */
+button[aria-disabled="true"] {
+	opacity: 0.45;
+	cursor: default;
+}
 .poe-btn:focus-visible {
 	outline: 2px solid var(--ring);
 	outline-offset: 1px;

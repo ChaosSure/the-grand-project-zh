@@ -98,7 +98,7 @@ describe("pageChanges", () => {
 		const st = useAppStore.getState();
 		const edit = { id: 3, x: 0, y: 0, name: "big boss", group: "Boss", note: "" };
 		const opens: [Partial<typeof st>, string][] = [
-			[{ bookmarkEdit: { ...edit, id: null } }, "New bookmark"],
+			[{ bookmarkEdit: { ...edit, id: null } }, "Add bookmark"], // (as its title reads: it said "New": app check)
 			[{ bookmarkEdit: edit }, 'Edit bookmark "big boss"'],
 			[{ groupEdit: { name: "Boss", colour: "", icon: "", plain: false } }, 'Edit group "Boss"'],
 			[{ prompt: { title: "New group", label: "", value: "", onOk: () => {} } }, "New group"],
@@ -132,11 +132,41 @@ describe("pageChanges", () => {
 		expect(pageChanges({ ...st, prompt: { ...a } }, { ...st, prompt: a })).toEqual([]); // (the same one, still open)
 	});
 
+	it("says the side panel's tab and the page of it you picked, in the words their buttons show (app check)", () => {
+		const st = useAppStore.getState();
+		// (the Atlases tab was "Saved atlases", its first page's name)
+		expect(pageChanges({ ...st, tab: "atlases" }, { ...st, tab: "find" })).toEqual(["Opened the Atlases tab"]);
+		const onBookmarks = { ...st, tab: "bookmarks" };
+		expect(pageChanges({ ...onBookmarks, pages: { bookmarks: "route" } }, onBookmarks)).toEqual([
+			"Opened the Route page",
+		]);
+		expect(
+			pageChanges(
+				{ ...onBookmarks, pages: { bookmarks: "bookmarks" } },
+				{ ...onBookmarks, pages: { bookmarks: "route" } },
+			),
+		).toEqual(["Opened the Bookmarks page"]);
+		expect(pageChanges({ ...st, tab: "view", pages: { view: "3d" } }, { ...st, tab: "view" })).toEqual([
+			"Opened the 3D view settings page",
+		]);
+		// a page of another tab asked for (the old Route tab): both; back on a tab still on its page: the tab alone
+		expect(pageChanges({ ...st, tab: "bookmarks", pages: { bookmarks: "route" } }, { ...st, tab: "find" })).toEqual([
+			"Opened the Bookmarks tab",
+			"Opened the Route page",
+		]);
+		const kept = { pages: { bookmarks: "route" } };
+		expect(pageChanges({ ...st, ...kept, tab: "bookmarks" }, { ...st, ...kept, tab: "find" })).toEqual([
+			"Opened the Bookmarks tab",
+		]);
+	});
+
 	it("says a type opened in Find's list, and folded again (they said nothing: app check)", () => {
 		const st = useAppStore.getState();
 		const breach = { label: "Breach", icon: "Breach" };
 		expect(pageChanges({ ...st, listed: breach }, { ...st, listed: null })).toEqual(['Find: opened "Breach"']);
+		// another opened in its place: both, as a dialog in another's place says (it said only the one opened: app check)
 		expect(pageChanges({ ...st, listed: { label: "City", icon: null } }, { ...st, listed: breach })).toEqual([
+			'Find: folded "Breach"',
 			'Find: opened "City"',
 		]);
 		expect(pageChanges({ ...st, listed: null }, { ...st, listed: breach })).toEqual(['Find: folded "Breach"']);

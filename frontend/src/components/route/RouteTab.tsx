@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Section } from "@/components/common/Section";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAppClient } from "@/hooks/app/UseAppClient";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useTypes } from "@/hooks/find/UseTypes";
 import { nextNew, useRoutes } from "@/hooks/map/UseRoutes";
 import { refusedControl, useAppStore, useEditsRefused } from "@/store/AppStore";
@@ -28,6 +30,13 @@ export function RouteTab() {
 	const refused = useEditsRefused();
 	const no = refusedControl(refused);
 	const [nearestOpen, setNearestOpen] = useState(false);
+	// a flight you asked for says where it went (user's rule: every change made through an input; Go there said
+	// nothing: app check)
+	const app = useAppClient();
+	const fly = (x: number, y: number, px: number, where: string) => {
+		logOnPage(app, [`Route: went to ${where}`]);
+		flyTo(x, y, px);
+	};
 
 	return (
 		<div className="flex flex-col gap-5">
@@ -46,7 +55,7 @@ export function RouteTab() {
 						<Button
 							size="xs"
 							variant="outline"
-							onClick={() => flyTo(routes.player?.x ?? 0, routes.player?.y ?? 0, 0.5)}
+							onClick={() => fly(routes.player?.x ?? 0, routes.player?.y ?? 0, 0.5, "your position")}
 							{...no}
 						>
 							Go there
@@ -127,10 +136,10 @@ export function RouteTab() {
 									<button
 										type="button"
 										title={what ? `map #${id} · ${what}` : `map #${id}`}
-										onClick={() => p && flyTo(p[0], p[1], 0.6)}
+										onClick={() => p && fly(p[0], p[1], 0.6, `map #${id}`)}
 										{...no}
 										className={cn(
-											"flex min-h-8 w-full items-center gap-2.5 rounded px-1.5 text-left text-sm hover:bg-accent",
+											"flex min-h-8 w-full items-center gap-2.5 rounded px-1.5 text-left text-sm hover:not-aria-disabled:bg-accent",
 											here && "bg-accent",
 											run && "text-muted-foreground",
 										)}

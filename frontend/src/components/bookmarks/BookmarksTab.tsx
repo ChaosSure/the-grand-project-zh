@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon, EyeIcon, EyeOffIcon, PlayIcon, RouteIcon, Trash2Icon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AppQueryKeys } from "@/api/AppQueryKeys";
 import { GameIcon } from "@/components/common/GameIcon";
 import { RouteProgress } from "@/components/route/RouteProgress";
@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { Bookmark, Bookmarks, SavedRoute } from "@/domain/bookmarks/Bookmarks";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useMeta } from "@/hooks/app/UseMeta";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useBookmarkActions } from "@/hooks/bookmarks/UseBookmarkActions";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { useStartTour } from "@/hooks/bookmarks/UseStartTour";
@@ -87,6 +88,22 @@ export function BookmarksTab() {
 		allIds.every((id) => picked.has(id)) &&
 		groups.every((g) => g.items.length || pickedGroups.has(g.name));
 	const emptyPicked = groups.filter((g) => !g.items.length && pickedGroups.has(g.name)).map((g) => g.name);
+	// the ticks said in the Log tab at every change, as box select's picks are (user's rule: every change made through
+	// an input; they said nothing: app check); none for the tab opening
+	const picksLine =
+		ids.length || emptyPicked.length
+			? `Bookmarks: ${[
+					ids.length ? plural(ids.length, "bookmark") : "",
+					emptyPicked.length ? plural(emptyPicked.length, "empty group") : "",
+				]
+					.filter(Boolean)
+					.join(" and ")} picked`
+			: "Bookmarks: picks let go";
+	const picksSaid = useRef<string | null>(null);
+	useEffect(() => {
+		if (picksSaid.current !== null && picksSaid.current !== picksLine) logOnPage(app, [picksLine]);
+		picksSaid.current = picksLine;
+	}, [app, picksLine]);
 
 	// folding: kept per atlas by the app (user: Fold all was forgotten after a reload), shown at once
 	const queryClient = useQueryClient();
@@ -109,7 +126,13 @@ export function BookmarksTab() {
 		actions.remove(
 			ids,
 			{
-				title: "Delete bookmarks",
+				// what it deletes, one or more (one bookmark asked "Delete bookmarks": app check)
+				title: `Delete ${[
+					ids.length ? (ids.length === 1 ? "bookmark" : "bookmarks") : "",
+					emptyGroups.length ? (emptyGroups.length === 1 ? "empty group" : "empty groups") : "",
+				]
+					.filter(Boolean)
+					.join(" and ")}`,
 				text: name
 					? `Delete "${name}"?`
 					: `Delete ${[
