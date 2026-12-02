@@ -149,7 +149,22 @@ export function useSaidOnBlur<T>(value: T, line: (v: T) => string, same: (a: T, 
 	// the box gone while it still had the focus: no blur comes then (a tab the app switched, the tour's panel gone), so
 	// its value is said as it goes (it was lost: CodeRabbit); after a blur there is nothing left to say
 	const gone = useEffectEvent(() => settle(value));
-	useEffect(() => () => gone(), []);
+	// the page going while the box has the focus (a reload brings no blur and no unmount: the search was lost:
+	// CodeRabbit): its line goes with the page's last ones, and the value counts as said, so a blur after says no more
+	const leaving = useEffectEvent((): string | null => {
+		const was = atFocus.current;
+		if (!was || same(was.v, value)) return null;
+		atFocus.current = { v: value };
+		return line(value);
+	});
+	useEffect(() => {
+		const ask = () => leaving();
+		typedBoxes.add(ask);
+		return () => {
+			typedBoxes.delete(ask);
+			gone();
+		};
+	}, []);
 	return {
 		onFocus: () => {
 			atFocus.current = { v: value };
@@ -165,6 +180,8 @@ export function useSaidOnBlur<T>(value: T, line: (v: T) => string, same: (a: T, 
 let queue: Promise<unknown> = Promise.resolve();
 // the lines said and not sent yet, in their order, each with the check of the atlas it was said in
 let waiting: { lines: string[]; same: () => boolean }[] = [];
+// the typed boxes on the page (useSaidOnBlur), each asked as the page goes for the line of a value not said yet
+const typedBoxes = new Set<() => string | null>();
 
 /** Send lines to the Log tab, after those sent before (a log line never bothers you with an error). The one way the
  * page logs: what the store says (usePageLog) and what a control does that the store doesn't hold (a menu's choice,
@@ -187,11 +204,13 @@ export function logOnPage(app: AppClient, lines: string[]): void {
 		.catch(() => {});
 }
 
-/** The page left (or reloaded): every line still waiting, then `last`, in their order, in one request that outlives
- * the page; the queue's turn never comes then (the page's last lines went out apart, ahead of the ones waiting, which
- * could then be lost: CodeRabbit). A line said in an atlas no longer open is dropped, as in the queue. */
+/** The page left (or reloaded): every line still waiting, then what a focused typed box holds unsaid, then `last`, in
+ * that order, in one request that outlives the page; the queue's turn never comes then (the page's last lines went out
+ * apart, ahead of the ones waiting, which could then be lost: CodeRabbit). A line said in an atlas no longer open is
+ * dropped, as in the queue. */
 export function logOnLeave(app: AppClient, last: string[]): void {
-	const lines = [...waiting.filter((w) => w.same()).flatMap((w) => w.lines), ...last];
+	const typed = [...typedBoxes].map((ask) => ask()).filter((l): l is string => l !== null);
+	const lines = [...waiting.filter((w) => w.same()).flatMap((w) => w.lines), ...typed, ...last];
 	waiting = [];
 	if (lines.length) app.log(lines, { keepalive: true }).catch(() => {});
 }
