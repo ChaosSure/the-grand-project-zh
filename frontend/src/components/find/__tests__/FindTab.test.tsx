@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FindTab } from "@/components/find/FindTab";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
 import { state, types } from "@/test/Fixtures";
 import { renderWithApp, resetStore } from "@/test/RenderWithApp";
@@ -81,6 +82,38 @@ describe("FindTab", () => {
 		await user.keyboard("{Escape}");
 		await user.click(document.body); // (left after: its blur adds nothing)
 		await waitFor(() => expect(said()).toEqual(["Find: search cleared"]));
+	});
+
+	it("a search typed is said when its box goes while it still has the focus: no blur comes then (CodeRabbit)", async () => {
+		const { user, calls, unmount } = renderWithApp(<FindTab />, {
+			"GET /api/types": types,
+			"GET /api/search": found,
+			"POST /api/log": { ok: true },
+		});
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		await user.type(screen.getByLabelText("Find"), "vaal");
+		expect(screen.getByLabelText("Find")).toHaveFocus();
+		unmount(); // (the app switched the side panel's tab: the box goes without a blur)
+		await waitFor(() => expect(said()).toEqual(['Find: searched "vaal"']));
+	});
+
+	it("a box left before it goes says nothing more as it goes (said once, on its blur)", async () => {
+		const { user, calls, unmount } = renderWithApp(<FindTab />, {
+			"GET /api/types": types,
+			"GET /api/search": found,
+			"POST /api/log": { ok: true },
+		});
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		const box = screen.getByLabelText("Find");
+		await user.type(box, "city");
+		await user.click(document.body);
+		await user.click(box); // (focused again, as it was)
+		unmount();
+		// every line said before it has gone out once this one does (one queue)
+		const probe = { log: vi.fn(async () => {}) };
+		logOnPage(probe as never, ["probe"]);
+		await waitFor(() => expect(probe.log).toHaveBeenCalled());
+		expect(said()).toEqual(['Find: searched "city"']);
 	});
 
 	it("the filters change the settings", async () => {

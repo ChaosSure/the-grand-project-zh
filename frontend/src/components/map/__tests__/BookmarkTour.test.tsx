@@ -195,6 +195,18 @@ describe("BookmarkTour", () => {
 		);
 	});
 
+	it("a time typed is said when the tour ends while its box still has the focus: no blur comes then (CodeRabbit)", async () => {
+		const { calls } = renderWithApp(<BookmarkTour />, { ...app, "POST /api/log": { ok: true } });
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		start();
+		await screen.findByRole("toolbar", { name: "Bookmark tour" });
+		const box = screen.getByLabelText("Between maps");
+		fireEvent.focus(box);
+		fireEvent.change(box, { target: { value: "40" } });
+		act(() => useAppStore.getState().setTour(null)); // (ended by the app: its group emptied, say)
+		await waitFor(() => expect(said()).toEqual(["Bookmark tour: 40 s between maps"]));
+	});
+
 	// far apart on the test map (10 atlas units are 11 px on its screen: under TOUR_PAN_DONE_PX)
 	const far = {
 		...app,

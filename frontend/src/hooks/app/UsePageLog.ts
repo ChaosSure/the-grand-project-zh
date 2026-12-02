@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { AppClient } from "@/api/AppClient";
 import { sameAtlas } from "@/api/Http";
 import { useAppClient } from "@/hooks/app/UseAppClient";
@@ -146,15 +146,20 @@ export function findLine(search: string): string {
 export function useSaidOnBlur<T>(value: T, line: (v: T) => string, same: (a: T, b: T) => boolean = Object.is) {
 	const app = useAppClient();
 	const atFocus = useRef<{ v: T } | null>(null);
+	const settle = (now: T) => {
+		const was = atFocus.current;
+		atFocus.current = null;
+		if (was && !same(was.v, now)) logOnPage(app, [line(now)]);
+	};
+	// the box gone while it still had the focus: no blur comes then (a tab the app switched, the tour's panel gone), so
+	// its value is said as it goes (it was lost: CodeRabbit); after a blur there is nothing left to say
+	const gone = useEffectEvent(() => settle(value));
+	useEffect(() => () => gone(), []);
 	return {
 		onFocus: () => {
 			atFocus.current = { v: value };
 		},
-		onBlur: () => {
-			const was = atFocus.current;
-			atFocus.current = null;
-			if (was && !same(was.v, value)) logOnPage(app, [line(value)]);
-		},
+		onBlur: () => settle(value),
 		said: (now: T) => {
 			if (atFocus.current) atFocus.current = { v: now };
 		},
@@ -163,6 +168,8 @@ export function useSaidOnBlur<T>(value: T, line: (v: T) => string, same: (a: T, 
 
 // one request after another for every line the page sends: sent side by side, two could be logged the wrong way round
 let queue: Promise<unknown> = Promise.resolve();
+// the lines said and not sent yet, in their order, each with the check of the atlas it was said in
+let waiting: { lines: string[]; same: () => boolean }[] = [];
 
 /** Send lines to the Log tab, after those sent before (a log line never bothers you with an error). The one way the
  * page logs: what the store says (usePageLog) and what a control does that the store doesn't hold (a menu's choice,
@@ -172,8 +179,26 @@ export function logOnPage(app: AppClient, lines: string[]): void {
 	// sent only while the atlas it was said in is still open, checked in the same step as the send (the request then
 	// carries that atlas, and the app refuses it once another is open); dropped otherwise, never written into the next
 	// atlas's log (it waited in the queue and went out with the atlas of then: CodeRabbit)
-	const same = sameAtlas();
-	queue = queue.then(() => (same() ? app.log(lines) : undefined)).catch(() => {});
+	const said = { lines, same: sameAtlas() };
+	waiting.push(said);
+	queue = queue
+		.then(() => {
+			const at = waiting.indexOf(said);
+			if (at < 0) return; // (the page was left: logOnLeave sent it)
+			waiting.splice(at, 1);
+			// kept alive past the page: one on its way as the page goes isn't cut off
+			return said.same() ? app.log(lines, { keepalive: true }) : undefined;
+		})
+		.catch(() => {});
+}
+
+/** The page left (or reloaded): every line still waiting, then `last`, in their order, in one request that outlives
+ * the page; the queue's turn never comes then (the page's last lines went out apart, ahead of the ones waiting, which
+ * could then be lost: CodeRabbit). A line said in an atlas no longer open is dropped, as in the queue. */
+export function logOnLeave(app: AppClient, last: string[]): void {
+	const lines = [...waiting.filter((w) => w.same()).flatMap((w) => w.lines), ...last];
+	waiting = [];
+	if (lines.length) app.log(lines, { keepalive: true }).catch(() => {});
 }
 
 /** Tell the app what you do on the page, for the Log tab and the log file (user: "every user made change should be
@@ -181,13 +206,14 @@ export function logOnPage(app: AppClient, lines: string[]): void {
 export function usePageLog() {
 	const app = useAppClient();
 	useEffect(() => useAppStore.subscribe((s, before) => logOnPage(app, pageChanges(s, before))), [app]);
-	// the page left or reloaded with a dialog open: its closing said too (user: "hidden after refresh"), sent at once
-	// and kept alive past the page (the queue's turn would never come)
+	// the page left or reloaded: the lines still waiting go, then a dialog still open says it closed (user: "hidden
+	// after refresh")
 	useEffect(() => {
-		const left = () => {
-			const lines = [...openDialogs(useAppStore.getState()).values()].map((n) => `${n}: dialog closed (page left)`);
-			if (lines.length) app.log(lines, { keepalive: true }).catch(() => {});
-		};
+		const left = () =>
+			logOnLeave(
+				app,
+				[...openDialogs(useAppStore.getState()).values()].map((n) => `${n}: dialog closed (page left)`),
+			);
 		window.addEventListener("pagehide", left);
 		return () => window.removeEventListener("pagehide", left);
 	}, [app]);

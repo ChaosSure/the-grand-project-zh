@@ -2,7 +2,7 @@ import { act, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAtlasGen } from "@/api/Http";
-import { findLine, logOnPage, openDialogs, pageChanges, usePageLog } from "@/hooks/app/UsePageLog";
+import { findLine, logOnLeave, logOnPage, openDialogs, pageChanges, usePageLog } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
 import { nodeInfo } from "@/test/Fixtures";
 import { renderWithApp, resetStore } from "@/test/RenderWithApp";
@@ -179,6 +179,31 @@ describe("pageChanges", () => {
 			]),
 		);
 		unmount(); // (its listener goes with it)
+	});
+
+	it("the page left: the lines still waiting go first, with its last ones, in one request that outlives it (CodeRabbit)", async () => {
+		const sent: { lines: string[]; kept?: boolean }[] = [];
+		let release: () => void = () => {};
+		const app = {
+			log: vi.fn((lines: string[], opts?: { keepalive?: boolean }) => {
+				sent.push({ lines, kept: opts?.keepalive });
+				return lines[0] === "held" ? new Promise<void>((r) => (release = r)) : Promise.resolve();
+			}),
+		};
+		logOnPage(app as never, ["held"]); // (on its way)
+		logOnPage(app as never, ["New group: dialog opened"]); // (waiting behind it)
+		await waitFor(() => expect(sent).toHaveLength(1));
+		logOnLeave(app as never, ["New group: dialog closed (page left)"]);
+		// each kept alive past the page: the one on its way isn't cut off, the rest go in their order
+		expect(sent).toEqual([
+			{ lines: ["held"], kept: true },
+			{ lines: ["New group: dialog opened", "New group: dialog closed (page left)"], kept: true },
+		]);
+		// the page stayed after all (back from the browser's cache): the queue sends none of them again
+		release();
+		logOnPage(app as never, ["after"]);
+		await waitFor(() => expect(sent.at(-1)?.lines).toEqual(["after"]));
+		expect(sent).toHaveLength(3);
 	});
 
 	it("a line still waiting when another atlas opens is dropped, never written into its log (CodeRabbit)", async () => {
