@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { AppClient } from "@/api/AppClient";
 import { sameAtlas } from "@/api/Http";
 import { useAppClient } from "@/hooks/app/UseAppClient";
@@ -53,9 +53,19 @@ export function pageChanges(s: AppStoreState, before: AppStoreState): string[] {
 	out.push(...tourChanges(s.tour, before.tour));
 	if (s.routeLit !== before.routeLit)
 		out.push(s.routeLit !== null ? "Saved route lit up" : "Saved route no longer lit");
+	// a type opened in Find's list, or folded (it said nothing: app check); a search is said by its box
+	if (s.listed?.label !== before.listed?.label)
+		out.push(s.listed ? `Find: opened "${s.listed.label}"` : `Find: folded "${before.listed?.label}"`);
 	if (!!s.replay !== !!before.replay) out.push(s.replay ? "Timelapse opened" : "Timelapse closed");
 	else if (s.replay && before.replay && s.replay.playing !== before.replay.playing)
-		out.push(s.replay.playing ? "Timelapse playing" : "Timelapse paused");
+		// (at its end it stopped by itself, or a jump there stopped it: "paused" said someone paused it: app check)
+		out.push(
+			s.replay.playing
+				? "Timelapse playing"
+				: s.replay.pos >= s.replay.plan.n_steps
+					? "Timelapse stopped at its end"
+					: "Timelapse paused",
+		);
 	if (s.error && s.error !== before.error) out.push(`Error shown: ${s.error}`);
 	return out;
 }
@@ -94,6 +104,28 @@ function routeChanges(r: AppStoreState["route"], was: AppStoreState["route"]): s
 export function findLine(search: string): string {
 	const q = search.trim();
 	return q ? `Find: searched "${q}"` : "Find: search cleared";
+}
+
+/** A box whose typed value is said in the Log tab once it loses the focus, if it changed while it had it (user: Find's
+ * search "logs once unfocused instead of in progress"): the one way for every typed box (Find's search, the tour's
+ * time between maps, which said nothing: app check). `said(now)`: the value was said another way meanwhile (a clear
+ * says so at once), so the blur after it says nothing more. */
+export function useSaidOnBlur<T>(value: T, line: (v: T) => string, same: (a: T, b: T) => boolean = Object.is) {
+	const app = useAppClient();
+	const atFocus = useRef<{ v: T } | null>(null);
+	return {
+		onFocus: () => {
+			atFocus.current = { v: value };
+		},
+		onBlur: () => {
+			const was = atFocus.current;
+			atFocus.current = null;
+			if (was && !same(was.v, value)) logOnPage(app, [line(value)]);
+		},
+		said: (now: T) => {
+			if (atFocus.current) atFocus.current = { v: now };
+		},
+	};
 }
 
 // one request after another for every line the page sends: sent side by side, two could be logged the wrong way round

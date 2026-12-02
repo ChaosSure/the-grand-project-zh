@@ -119,8 +119,11 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 		map.jumpTo({ center: geo.toLngLat(cx + (tx - cx) * k, cy + (ty - cy) * k), zoom: cz + (tz - cz) * k });
 	}
 
-	const seek = (p: number) => {
+	// `said`: a step button's line in the Log tab when it moves the timelapse (they said nothing: app check); the
+	// timeline's own moves say none, only that it was clicked and let go (user: "not how it was moved")
+	const seek = (p: number, said?: string) => {
 		if (exporting.current) return; // (a seek moved the export's frames)
+		if (said && p !== useAppStore.getState().replay?.pos) logOnPage(app, [said]);
 		patch({ pos: p, playing: false });
 		moveCamera(p, 1);
 	};
@@ -304,7 +307,7 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 					aria-label="To the start"
 					title="To the start"
 					disabled={busy}
-					onClick={() => seek(0)}
+					onClick={() => seek(0, "Timelapse went to the start")}
 				>
 					<SkipBackIcon />
 				</Button>
@@ -314,7 +317,7 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 					aria-label="Step back"
 					title="Step back"
 					disabled={busy}
-					onClick={() => seek(stepFrom(pos, -1, plan))}
+					onClick={() => seek(stepFrom(pos, -1, plan), "Timelapse stepped back")}
 				>
 					<StepBackIcon />
 				</Button>
@@ -327,7 +330,7 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 					aria-label="Step forward"
 					title="Step forward"
 					disabled={busy}
-					onClick={() => seek(stepFrom(pos, 1, plan))}
+					onClick={() => seek(stepFrom(pos, 1, plan), "Timelapse stepped forward")}
 				>
 					<StepForwardIcon />
 				</Button>
@@ -337,7 +340,7 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 					aria-label="To the end"
 					title="To the end"
 					disabled={busy}
-					onClick={() => seek(plan.n_steps)}
+					onClick={() => seek(plan.n_steps, "Timelapse went to the end")}
 				>
 					<SkipForwardIcon />
 				</Button>

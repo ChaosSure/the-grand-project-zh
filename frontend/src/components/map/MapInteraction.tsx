@@ -6,9 +6,10 @@ import { sameAtlas } from "@/api/Http";
 import type { ItemInfo } from "@/domain/map/ItemInfo";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
-import { findLine, logOnPage } from "@/hooks/app/UsePageLog";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { usePlayer, useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
+import { useClearFind } from "@/hooks/find/UseClearFind";
 import { useAdjustRoute } from "@/hooks/map/UseAdjustRoute";
 import { useLoadRouteGraph, useRouteGraph } from "@/hooks/map/UseGraph";
 import { useMapKeys } from "@/hooks/map/UseMapKeys";
@@ -43,6 +44,7 @@ export function MapInteraction() {
 	const map = useMapLibre();
 	const { geo, meta } = useMapView();
 	const app = useAppClient();
+	const clearFind = useClearFind();
 	const queryClient = useQueryClient();
 	const mode = useAppStore((s) => s.mode);
 	const setMode = useAppStore((s) => s.setMode);
@@ -355,8 +357,7 @@ export function MapInteraction() {
 			// rings (as the search box's x) and box select's picks; before, the selection went first, Find on a second
 			const s = useAppStore.getState();
 			s.select(null);
-			if (s.findText.trim() || s.query.trim()) logOnPage(app, [findLine("")]); // (Find's own line: the store's says none)
-			s.clearFind();
+			clearFind(); // (Find cleared the one way: a search cleared says so)
 			s.setBoxPicked([]);
 			return true;
 		}

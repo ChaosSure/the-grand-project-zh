@@ -443,6 +443,21 @@ def test_your_position_reads_in_words_in_the_log():
     assert settings_change_text({"ui": {"player": None}}, set()) == "your position forgotten"
 
 
+def test_resizing_the_side_panel_writes_no_log_line(session):
+    """User's rule: resizing a part of the page isn't logged (the side panel's edge wrote "Changed: side panel width
+    460", even for a click that changed nothing: app check); the rest of a change still is."""
+    from grand_project.app.session import settings_change_text
+
+    assert settings_change_text({"ui": {"side_width": 460}}, set()) == ""
+    assert settings_change_text({"ui": {"side_width": 460, "side": "left"}}, set()) == "side left"
+    n = len(session.events.log_lines)
+    session.set_ui_settings({"ui": {"side_width": 460}})
+    assert len(session.events.log_lines) == n
+    assert session.settings["ui"]["side_width"] == 460  # (kept all the same)
+    session.set_ui_settings({"ui": {"side": "left"}})
+    assert list(session.events.log_lines)[-1].endswith("Changed: side left")
+
+
 def test_doubtful_saved_on_goes_off_now_that_it_has_no_button():
     from grand_project.app.session import AtlasSession
 

@@ -1,12 +1,12 @@
 import { XIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { GameIcon } from "@/components/common/GameIcon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useAppClient } from "@/hooks/app/UseAppClient";
-import { findLine, logOnPage } from "@/hooks/app/UsePageLog";
+import { findLine, useSaidOnBlur } from "@/hooks/app/UsePageLog";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
+import { useClearFind } from "@/hooks/find/UseClearFind";
 import { useListType } from "@/hooks/find/UseListType";
 import { useSearch } from "@/hooks/find/UseSearch";
 import { useAppStore } from "@/store/AppStore";
@@ -21,7 +21,7 @@ export function FindTab() {
 	const setQuery = useAppStore((s) => s.setQuery);
 	const listed = useAppStore((s) => s.listed);
 	const listType = useAppStore((s) => s.listType);
-	const clear = useAppStore((s) => s.clearFind);
+	const clear = useClearFind();
 	const setResults = useAppStore((s) => s.setResults);
 	const flyTo = useAppStore((s) => s.flyTo);
 	const setGoto = useAppStore((s) => s.setGoto);
@@ -29,20 +29,12 @@ export function FindTab() {
 	const list = useListType(listed?.label ?? null);
 	const settings = useSettings();
 	const update = useUpdateSettings();
-	// the search as its box got the focus: said in the Log tab once the box loses it, if changed (user: once unfocused,
-	// not while typing); the x says it was cleared
-	const app = useAppClient();
-	const focusedWith = useRef<string | null>(null);
-	const unfocused = () => {
-		const was = focusedWith.current;
-		focusedWith.current = null;
-		if (was !== null && was.trim() !== text.trim()) logOnPage(app, [findLine(text)]);
-	};
+	// the search said in the Log tab once its box loses the focus, if changed (user: once unfocused, not while typing)
+	const typed = useSaidOnBlur(text, findLine, (a, b) => a.trim() === b.trim());
 	// the x, or Esc in the box: cleared, said at once (Esc said nothing: CodeRabbit), and the box's blur says nothing more
 	const clearHere = () => {
-		if (text.trim() || query.trim()) logOnPage(app, [findLine("")]);
-		if (focusedWith.current !== null) focusedWith.current = "";
 		clear();
+		typed.said("");
 	};
 
 	// typing settles for a moment before searching
@@ -99,10 +91,8 @@ export function FindTab() {
 					placeholder="Find: a name, an icon, #12, or x, y"
 					value={text}
 					onChange={(e) => setText(e.target.value)}
-					onFocus={() => {
-						focusedWith.current = text;
-					}}
-					onBlur={unfocused}
+					onFocus={typed.onFocus}
+					onBlur={typed.onBlur}
 					onKeyDown={(e) => e.key === "Escape" && clearHere()}
 					className="poe-search pr-7 pl-6"
 				/>

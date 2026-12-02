@@ -281,6 +281,9 @@ def test_a_timelapse_setting_changed_is_said_in_the_log(viewing):
     s, _kept = viewing
     s.set_replay_settings({"type": "spiral", "per_step": 2})
     assert s.events.log_lines[-1].endswith("Timelapse changed: type spiral, per step 2")
+    # its values as its controls show them (the log said "speed 2" where the panel says 2x: app check)
+    s.set_replay_settings({"speed": 2, "length": 30})
+    assert s.events.log_lines[-1].endswith("Timelapse changed: speed 2x, length 30 s")
 
 
 def test_the_page_says_a_refused_edit_in_the_apps_own_words():

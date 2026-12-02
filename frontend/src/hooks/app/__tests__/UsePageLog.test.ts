@@ -73,10 +73,26 @@ describe("pageChanges", () => {
 		expect(pageChanges({ ...st, replay }, { ...st, replay: null })).toEqual(["Timelapse opened"]);
 		expect(pageChanges({ ...st, replay: { ...replay, pos: 3 } }, { ...st, replay })).toEqual([]); // (playing)
 		expect(pageChanges({ ...st, replay: null }, { ...st, replay })).toEqual(["Timelapse closed"]);
-		// played and paused: inputs too (user's rule); seeking is a drag, not logged
+		// played and paused: inputs too (user's rule); the timeline's moves aren't (its step buttons say theirs)
 		const playing = { ...replay, playing: true };
 		expect(pageChanges({ ...st, replay: playing }, { ...st, replay })).toEqual(["Timelapse playing"]);
 		expect(pageChanges({ ...st, replay }, { ...st, replay: playing })).toEqual(["Timelapse paused"]);
+		// at its end it stopped by itself, or a jump there stopped it: nobody paused it (it said so: app check)
+		const ended = { ...replay, plan: { n_steps: 4 } as never, pos: 4 };
+		expect(pageChanges({ ...st, replay: ended }, { ...st, replay: { ...ended, pos: 3.9, playing: true } })).toEqual([
+			"Timelapse stopped at its end",
+		]);
+	});
+
+	it("says a type opened in Find's list, and folded again (they said nothing: app check)", () => {
+		const st = useAppStore.getState();
+		const breach = { label: "Breach", icon: "Breach" };
+		expect(pageChanges({ ...st, listed: breach }, { ...st, listed: null })).toEqual(['Find: opened "Breach"']);
+		expect(pageChanges({ ...st, listed: { label: "City", icon: null } }, { ...st, listed: breach })).toEqual([
+			'Find: opened "City"',
+		]);
+		expect(pageChanges({ ...st, listed: null }, { ...st, listed: breach })).toEqual(['Find: folded "Breach"']);
+		expect(pageChanges({ ...st, listed: { ...breach } }, { ...st, listed: breach })).toEqual([]); // (the same one)
 	});
 
 	it("Find's line: the search, or that it was cleared (one wording wherever it is said)", () => {
