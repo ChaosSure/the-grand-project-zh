@@ -1,9 +1,19 @@
-import { waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, waitFor } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAtlasGen } from "@/api/Http";
-import { findLine, logOnPage, pageChanges } from "@/hooks/app/UsePageLog";
+import { findLine, logOnPage, openDialogs, pageChanges, usePageLog } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
 import { nodeInfo } from "@/test/Fixtures";
+import { renderWithApp, resetStore } from "@/test/RenderWithApp";
+
+/** The page's Log lines, as the page sends them (usePageLog). */
+function Logger() {
+	usePageLog();
+	return null;
+}
+
+afterEach(resetStore);
 
 describe("pageChanges", () => {
 	it("names what changed on the page", () => {
@@ -84,6 +94,44 @@ describe("pageChanges", () => {
 		]);
 	});
 
+	it("says every dialog's opening and closing, however it closed (user: closing dialogs should log)", () => {
+		const st = useAppStore.getState();
+		const edit = { id: 3, x: 0, y: 0, name: "big boss", group: "Boss", note: "" };
+		const opens: [Partial<typeof st>, string][] = [
+			[{ bookmarkEdit: { ...edit, id: null } }, "New bookmark"],
+			[{ bookmarkEdit: edit }, 'Edit bookmark "big boss"'],
+			[{ groupEdit: { name: "Boss", colour: "", icon: "", plain: false } }, 'Edit group "Boss"'],
+			[{ prompt: { title: "New group", label: "", value: "", onOk: () => {} } }, "New group"],
+			[
+				{ filePick: { title: "Open your screenshot folder", folders: true, onPick: () => {} } as never },
+				"Open your screenshot folder",
+			],
+			[{ sources: [440.4, 199.6] }, "Screenshots of 440, 200"],
+			[{ recheckAtlas: "C:\\atlases\\Crawl\\atlas.json" }, 'Re-check "Crawl"'],
+			[{ deleteAtlas: "/home/me/atlases/Old one/atlas.json" }, 'Remove or delete "Old one"'],
+			[{ keepCopies: true }, "Keep copies of the screenshots"],
+		];
+		for (const [open, name] of opens) {
+			expect(pageChanges({ ...st, ...open }, st)).toEqual([`${name}: dialog opened`]);
+			expect(pageChanges(st, { ...st, ...open })).toEqual([`${name}: dialog closed`]);
+		}
+		// a question asked says what it asks; one dialog in place of another: the one closed, then the one opened
+		const confirm = {
+			title: "Remove bookmark",
+			text: 'Remove the bookmark "big boss"?',
+			yes: "Remove",
+			onYes: () => {},
+		};
+		expect(pageChanges({ ...st, confirm }, st)).toEqual(['Asked: Remove the bookmark "big boss"?']);
+		expect(pageChanges(st, { ...st, confirm })).toEqual(["Remove bookmark: dialog closed"]);
+		const a = { title: "New group", label: "", value: "", onOk: () => {} };
+		expect(pageChanges({ ...st, prompt: { ...a, title: "Move bookmarks" } }, { ...st, prompt: a })).toEqual([
+			"New group: dialog closed",
+			"Move bookmarks: dialog opened",
+		]);
+		expect(pageChanges({ ...st, prompt: { ...a } }, { ...st, prompt: a })).toEqual([]); // (the same one, still open)
+	});
+
 	it("says a type opened in Find's list, and folded again (they said nothing: app check)", () => {
 		const st = useAppStore.getState();
 		const breach = { label: "Breach", icon: "Breach" };
@@ -115,6 +163,22 @@ describe("pageChanges", () => {
 		await waitFor(() => expect(sent).toEqual([["first"]])); // (the second waits for the first)
 		release();
 		await waitFor(() => expect(sent).toEqual([["first"], ["second"]]));
+	});
+
+	it("the page left or reloaded with a dialog open says it closed, at once (user: hidden after refresh too)", async () => {
+		const { calls, unmount } = renderWithApp(createElement(Logger), { "POST /api/log": { ok: true } });
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		act(() => useAppStore.getState().showSources([10, 20]));
+		await waitFor(() => expect(said()).toEqual(["Screenshots of 10, 20: dialog opened"]));
+		expect([...openDialogs(useAppStore.getState()).values()]).toEqual(["Screenshots of 10, 20"]);
+		act(() => window.dispatchEvent(new Event("pagehide")));
+		await waitFor(() =>
+			expect(said()).toEqual([
+				"Screenshots of 10, 20: dialog opened",
+				"Screenshots of 10, 20: dialog closed (page left)",
+			]),
+		);
+		unmount(); // (its listener goes with it)
 	});
 
 	it("a line still waiting when another atlas opens is dropped, never written into its log (CodeRabbit)", async () => {

@@ -42,11 +42,7 @@ export function pageChanges(s: AppStoreState, before: AppStoreState): string[] {
 	const sel = s.selected;
 	const was = before.selected;
 	if (sel?.kind !== was?.kind || sel?.id !== was?.id) out.push(sel ? `Selected ${sel.title}` : "Selection cleared");
-	if (s.bookmarkEdit && !before.bookmarkEdit)
-		out.push(s.bookmarkEdit.id === null ? "New bookmark: dialog opened" : `Editing bookmark "${s.bookmarkEdit.name}"`);
-	if (s.prompt && !before.prompt) out.push(`${s.prompt.title}: dialog opened`);
-	if (s.filePick && !before.filePick) out.push(`${s.filePick.title}: dialog opened`);
-	if (s.confirm && !before.confirm) out.push(`Asked: ${s.confirm.text}`);
+	out.push(...dialogChanges(s, before));
 	out.push(...routeChanges(s.route, before.route));
 	// the map extras too (they left no line: user's rule, every change in the log, one way for all)
 	out.push(...boxChanges(s.boxPicked, before.boxPicked));
@@ -67,6 +63,43 @@ export function pageChanges(s: AppStoreState, before: AppStoreState): string[] {
 					: "Timelapse paused",
 		);
 	if (s.error && s.error !== before.error) out.push(`Error shown: ${s.error}`);
+	return out;
+}
+
+/** The dialogs the page holds that are open, each by what the log calls it (as its title reads). The one place every
+ * dialog's opening and closing is said, however it closed: its buttons, Esc, a click outside, another atlas opened,
+ * the page left (user: "closing dialogs should log yes, whether they were closed manually, esc closed, hidden after
+ * refresh whatever"). The app's own questions say their answers themselves. */
+export function openDialogs(s: AppStoreState): Map<string, string> {
+	const open = new Map<string, string>();
+	const b = s.bookmarkEdit;
+	if (b) open.set("bookmark", b.route ? "Save route" : b.id === null ? "New bookmark" : `Edit bookmark "${b.name}"`);
+	if (s.groupEdit) open.set("group", `Edit group "${s.groupEdit.name}"`);
+	if (s.prompt) open.set("prompt", s.prompt.title);
+	if (s.filePick) open.set("files", s.filePick.title);
+	if (s.confirm) open.set("confirm", s.confirm.title);
+	if (s.sources) open.set("sources", `Screenshots of ${s.sources[0].toFixed(0)}, ${s.sources[1].toFixed(0)}`);
+	if (s.recheckAtlas) open.set("recheck", `Re-check "${atlasName(s.recheckAtlas)}"`);
+	if (s.deleteAtlas) open.set("delete", `Remove or delete "${atlasName(s.deleteAtlas)}"`);
+	if (s.keepCopies) open.set("keep", "Keep copies of the screenshots");
+	return open;
+}
+
+/** A saved atlas by its folder's name (the name it gets unless renamed), from its atlas file's path. */
+function atlasName(json: string): string {
+	const parts = json.split(/[\\/]/).filter(Boolean);
+	return parts.at(-2) ?? parts.at(-1) ?? json;
+}
+
+/** The dialogs that closed and opened between two store states (a question asked says what it asks). */
+function dialogChanges(s: AppStoreState, before: AppStoreState): string[] {
+	const now = openDialogs(s);
+	const was = openDialogs(before);
+	const out: string[] = [];
+	for (const [k, name] of was) if (now.get(k) !== name) out.push(`${name}: dialog closed`);
+	for (const [k, name] of now)
+		if (was.get(k) !== name)
+			out.push(k === "confirm" && s.confirm ? `Asked: ${s.confirm.text}` : `${name}: dialog opened`);
 	return out;
 }
 
@@ -148,4 +181,14 @@ export function logOnPage(app: AppClient, lines: string[]): void {
 export function usePageLog() {
 	const app = useAppClient();
 	useEffect(() => useAppStore.subscribe((s, before) => logOnPage(app, pageChanges(s, before))), [app]);
+	// the page left or reloaded with a dialog open: its closing said too (user: "hidden after refresh"), sent at once
+	// and kept alive past the page (the queue's turn would never come)
+	useEffect(() => {
+		const left = () => {
+			const lines = [...openDialogs(useAppStore.getState()).values()].map((n) => `${n}: dialog closed (page left)`);
+			if (lines.length) app.log(lines, { keepalive: true }).catch(() => {});
+		};
+		window.addEventListener("pagehide", left);
+		return () => window.removeEventListener("pagehide", left);
+	}, [app]);
 }

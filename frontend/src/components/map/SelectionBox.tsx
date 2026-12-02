@@ -455,10 +455,8 @@ function Contents({
 	const screenshots = (
 		<Button
 			size="xs"
-			onClick={() => {
-				showSources([info.x, info.y]);
-				logOnPage(app, [`Screenshots of ${info.title} shown`]);
-			}}
+			// (its dialog says it opened, and closed: the one place every dialog is said, pageChanges)
+			onClick={() => showSources([info.x, info.y])}
 		>
 			<ImagesIcon className="text-blue-400" aria-hidden />
 			Screenshots
