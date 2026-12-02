@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon, EyeIcon, EyeOffIcon, PlayIcon, RouteIcon, Trash2Icon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppQueryKeys } from "@/api/AppQueryKeys";
 import { GameIcon } from "@/components/common/GameIcon";
 import { RouteProgress } from "@/components/route/RouteProgress";
@@ -20,6 +20,9 @@ import { cn } from "@/utils/Cn";
 import { plural } from "@/utils/Format";
 import { LookMark } from "./LookPicker";
 import { SavedRouteMenu } from "./SavedRouteMenu";
+
+// the picks gone, in the Log tab's words (box select's say the same)
+const PICKS_LET_GO = "Bookmarks: picks let go";
 
 /** A row's pen or bin: shown while the row is pointed at or in focus (user: hidden until hovered is fine); always on
  * a touch screen (can-hover, Theme.css). */
@@ -98,12 +101,18 @@ export function BookmarksTab() {
 				]
 					.filter(Boolean)
 					.join(" and ")} picked`
-			: "Bookmarks: picks let go";
+			: PICKS_LET_GO;
 	const picksSaid = useRef<string | null>(null);
 	useEffect(() => {
 		if (picksSaid.current !== null && picksSaid.current !== picksLine) logOnPage(app, [picksLine]);
 		picksSaid.current = picksLine;
 	}, [app, picksLine]);
+	// the list gone (another tab or page): its picks go with it, and that is said too (the Log's last word on them
+	// stayed "picked": app check)
+	const listGone = useEffectEvent(() => {
+		if (picksSaid.current !== null && picksSaid.current !== PICKS_LET_GO) logOnPage(app, [PICKS_LET_GO]);
+	});
+	useEffect(() => () => listGone(), []);
 
 	// folding: kept per atlas by the app (user: Fold all was forgotten after a reload), shown at once
 	const queryClient = useQueryClient();

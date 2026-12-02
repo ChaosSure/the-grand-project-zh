@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/Http";
 import { BookmarksTab } from "@/components/bookmarks/BookmarksTab";
+import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useAppStore } from "@/store/AppStore";
 import { bookmarks, state } from "@/test/Fixtures";
 import { renderWithApp, resetStore } from "@/test/RenderWithApp";
@@ -57,6 +58,32 @@ describe("BookmarksTab", () => {
 		await user.click(tick);
 		await user.click(tick);
 		await waitFor(() => expect(said()).toEqual(["Bookmarks: 1 bookmark picked", "Bookmarks: picks let go"]));
+	});
+
+	it("picks still ticked when the list goes (another tab or page) are said let go with it (app check)", async () => {
+		const { user, calls, unmount } = renderWithApp(<BookmarksTab />, {
+			"GET /api/bookmarks": bookmarks,
+			"POST /api/log": { ok: true },
+		});
+		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
+		await user.click(await screen.findByRole("checkbox", { name: "Pick big boss" }));
+		await waitFor(() => expect(said()).toEqual(["Bookmarks: 1 bookmark picked"]));
+		unmount();
+		await waitFor(() => expect(said()).toEqual(["Bookmarks: 1 bookmark picked", "Bookmarks: picks let go"]));
+	});
+
+	it("a list gone with nothing picked says nothing", async () => {
+		const { calls, unmount } = renderWithApp(<BookmarksTab />, {
+			"GET /api/bookmarks": bookmarks,
+			"POST /api/log": { ok: true },
+		});
+		await screen.findByRole("checkbox", { name: "Pick big boss" });
+		unmount();
+		// every line said before it has gone out once this one does (one queue)
+		const probe = { log: vi.fn(async () => {}) };
+		logOnPage(probe as never, ["probe"]);
+		await waitFor(() => expect(probe.log).toHaveBeenCalled());
+		expect(calls.some((c) => c.path === "/api/log")).toBe(false);
 	});
 
 	it("Add bookmark waits for a click on the map", async () => {
