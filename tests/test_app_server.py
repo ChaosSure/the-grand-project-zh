@@ -445,3 +445,23 @@ def test_screenshots_of_a_map_over_http(app):
     assert plain and all("clear" not in f for f in plain)
     st, _h, body = call(srv, f"/api/sources?x={x}&y={y}&map=one")
     assert st == 400 and json.loads(body)["error"] == "map must be a number"
+
+
+@pytest.mark.parametrize("ask", ["sources", "info"])
+def test_a_maps_screenshots_read_across_an_atlas_switch_are_refused_never_a_mix(app, monkeypatch, ask):
+    # (its node from one atlas, the screenshots from the next: refused, as every read of more than one part is)
+    srv, pts = app
+    s = srv.session
+    real = getattr(s, ask)
+
+    def switching(*args):
+        out = real(*args)
+        with s._lock:
+            s._switch(s.atlas, s.path)  # another atlas opened while it was read
+        return out
+
+    monkeypatch.setattr(s, ask, switching)
+    x, y = pts[1]
+    url = f"/api/sources?x={x}&y={y}&map=1" if ask == "sources" else "/api/info?kind=node&id=1"
+    st, _h, body = call(srv, url)
+    assert st == 409 and json.loads(body)["stale"]

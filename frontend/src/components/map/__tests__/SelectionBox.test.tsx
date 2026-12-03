@@ -413,6 +413,7 @@ describe("SelectionBox", () => {
 
 	it("deleting a map you added says it goes for good", () => {
 		expect(deleteMapText({ ...map, added: true })).toBe("Delete map #12? You added it: it goes for good.");
+		expect(deleteMapText(map)).toMatch(/^Delete map #12\? \(Kept in the atlas/);
 	});
 
 	it("a map added by hand: its screenshots counted as any map's, none found it (user: Screenshots: 4/7)", async () => {
@@ -424,6 +425,5 @@ describe("SelectionBox", () => {
 		expect(screen.getByRole("region", { name: "Details" })).toHaveTextContent(
 			"Seen: in 0 of 3 screenshots, added by you",
 		);
-		expect(deleteMapText(map)).toMatch(/^Delete map #12\? \(Kept in the atlas/);
 	});
 });
