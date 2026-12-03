@@ -75,6 +75,30 @@ def test_open_shows_the_cached_map_image_and_its_tiles(session, tmp_path):
     assert session.terrain_tile(info["zmax"], 0, 0) is None  # the world's corner: no ground
 
 
+def test_the_opening_line_counts_the_maps_as_the_top_bar_does(session, tmp_path):
+    # (it said every map the check ever listed, removed ones too: 14135 where the top bar said 9063; user's rule)
+    path, _pts, _img = make_atlas(tmp_path)
+    session.open_atlas(path)
+    line = next(ln for ln in session.events.log_lines if "opened atlas" in ln)
+    assert line.endswith(": 1 screenshots, 15 maps") and session.atlas_summary()["maps"] == 15
+
+
+def test_an_atlas_whose_maps_cant_be_counted_opens_as_before(session, tmp_path, monkeypatch):
+    # (its model fails after the switch and says why; the opening line just leaves its maps out)
+    import grand_project.app.session as sm
+
+    def broken(atlas):
+        raise RuntimeError("bad atlas file")
+
+    path, _pts, _img = make_atlas(tmp_path)
+    monkeypatch.setattr(sm, "view_model", broken)
+    with pytest.raises(RuntimeError):
+        session.open_atlas(path)
+    assert session.path == path and session.parts.payload()["parts"]["model"]["state"] == "failed"
+    opened = f"opened atlas {path.parent.name} ({path}): 1 screenshots"
+    assert any(ln.endswith(opened) for ln in session.events.log_lines)
+
+
 def test_vector_tiles_hold_the_maps_where_they_are(session, tmp_path):
     path, pts, _img = make_atlas(tmp_path)
     session.open_atlas(path)

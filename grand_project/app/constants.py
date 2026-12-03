@@ -196,6 +196,10 @@ WEAK_NCC = 0.45  # ... AND terrain agreement below this
 
 
 ATLAS_THUMB = (112, 84)  # px: an atlas's thumbnail on its card in the Saved atlases tab
+# how the cards' numbers (maps, icons, screenshots) are counted: as the top bar counts them (app.model.atlas_counts).
+# A card counted another way is counted again from its file: 1 (before v1.32, unmarked) took the atlas-wide check's
+# own count, without the maps deleted or added by hand since
+ATLAS_CARD_COUNTING = 2
 
 
 # game icon -> (poe2db name, BGR colour, other names it can be searched by).  Names follow

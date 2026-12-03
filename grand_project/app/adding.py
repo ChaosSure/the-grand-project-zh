@@ -48,7 +48,7 @@ from .constants import (
     WEAK_NCC,
 )
 from .icons import icon_label
-from .model import view_model
+from .model import atlas_counts, view_model
 
 LOG = atlas_log.get("app")
 
@@ -497,30 +497,16 @@ class AddingMixin:
             return self.events.ask(question, preview=preview)
 
     # ------------------------------------------------------------------ the worker
-    def _tally(self) -> dict[str, int]:
-        """Count what the atlas shows (for the log's before / after of a job).
-
-        Returns:
-            {"maps", "paths", "icons", "landmarks"} (removed ones left out).
-        """
-        V = self.V
-        return {
-            "maps": sum(1 for n in V["nodes"] if n.get("status") != "removed"),
-            "paths": len(V["paths"]),
-            "icons": len(V["icons"]),
-            "landmarks": sum(1 for lm in V["landmarks"] if not str(lm.get("status", "")).startswith("removed")),
-        }
-
     def _log_job(self, mode, paths: list, before: dict[str, int], took: float) -> None:
         """Log what a job did: how long it took and how the atlas changed (user: the log said little).
 
         Args:
             mode: The job kind.
             paths: Its screenshots.
-            before: _tally() before it ran.
+            before: atlas_counts of the model before it ran.
             took: Seconds.
         """
-        after = self._tally()
+        after = atlas_counts(self.V)  # (as the top bar counts them)
         changes = [
             f"{k} {after[k]}" + (f" ({after[k] - before[k]:+d})" if after[k] != before[k] else "") for k in after
         ]
@@ -561,7 +547,7 @@ class AddingMixin:
                         names = ", ".join(Path(p).name for p in paths[:3])
                         more = f" and {len(paths) - 3} more" if len(paths) > 3 else ""
                         self.events.log(f"{what}: {len(paths)} screenshot(s) ({names}{more})")
-                    before, t0 = self._tally(), time.monotonic()
+                    before, t0 = atlas_counts(self.V), time.monotonic()
                     self.run_job(paths, mode)
                     self._log_job(mode, paths, before, time.monotonic() - t0)
             except Exception as e:
@@ -689,7 +675,7 @@ class AddingMixin:
                 lines: list[str] = []
                 added, refused = builder.place_frames(self.atlas, frames, log=lines.append)
                 for ln in lines:
-                    if ln.strip().startswith(("MERGED", "first", "NOT ADDED", "final")) or "==" in ln:
+                    if ln.strip().startswith(("MERGED", "first", "NOT ADDED")) or "==" in ln:
                         self.events.log(ln)
             else:
                 added, refused = self._place_watched(frames)

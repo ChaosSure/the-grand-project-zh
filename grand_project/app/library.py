@@ -25,7 +25,8 @@ from grand_project import builder, core
 from grand_project import fileio as atlas_io
 from grand_project import logs as atlas_log
 
-from .constants import ATLAS_THUMB, FS_LIST_MAX
+from .constants import ATLAS_CARD_COUNTING, ATLAS_THUMB, FS_LIST_MAX
+from .model import atlas_counts, view_model_of
 
 LOG = atlas_log.get("app")
 
@@ -76,7 +77,10 @@ def make_thumb(canvas: np.ndarray) -> np.ndarray:
 
 
 def atlas_numbers(data: dict) -> dict:
-    """Count a saved atlas's maps, icons and screenshots.
+    """Count a saved atlas's maps, icons and screenshots, as the top bar counts them once it is open.
+
+    What its map shows (atlas_counts), never every sighting across screenshots: the cards said 6062 icons where the
+    top bar said 3762 (user), then 9064 maps for its 9063, the check's own count without a map deleted by hand.
 
     Args:
         data: The atlas JSON.
@@ -84,15 +88,8 @@ def atlas_numbers(data: dict) -> dict:
     Returns:
         {"maps", "icons", "shots"}.
     """
-    final = data.get("final") or {}
-    st = final.get("stats", {})
-    return {
-        "maps": int(st.get("nodes_kept", 0)),
-        # the icons after the atlas-wide check (what the map shows), not every sighting of them in every screenshot:
-        # the cards said 6062 where the top bar said 3762 (user)
-        "icons": len(final["icons"]) if final.get("icons") is not None else len(data.get("icons", [])),
-        "shots": len(data.get("frames", [])),
-    }
+    counts = atlas_counts(view_model_of(data))
+    return {"maps": counts["maps"], "icons": counts["icons"], "shots": len(data["frames"])}
 
 
 def atlas_data_paths(json_path) -> list[Path]:
@@ -196,7 +193,7 @@ class LibraryMixin:
             return L
 
     def remember_atlas(self, json_path, name: str | None = None) -> None:
-        """Add an atlas to the known atlases (with the open atlas's numbers) and save the settings.
+        """Add an atlas to the known atlases and save the settings (the open atlas's numbers: note_numbers).
 
         Args:
             json_path: The atlas file.
@@ -204,16 +201,28 @@ class LibraryMixin:
         """
         with ATLAS_LIST_LOCK:
             L = self.known_atlases()
-            entry = next((a for a in L if same_file(a["json"], json_path)), None)
-            if entry is None:
-                entry = {"name": name or Path(json_path).parent.name, "json": str(Path(json_path).resolve())}
-                L.append(entry)
-            if self.atlas is not None and self.path is not None and same_file(json_path, self.path):
-                entry["numbers"] = atlas_numbers(
-                    {"final": self.atlas.final, "icons": self.atlas.icons, "frames": self.atlas.frames}
-                )
+            if not any(same_file(a["json"], json_path) for a in L):
+                L.append({"name": name or Path(json_path).parent.name, "json": str(Path(json_path).resolve())})
             self.save_settings()
         self.events.publish("atlases", None)
+
+    def note_numbers(self) -> None:
+        """Give the open atlas's card the numbers the top bar shows (call under the lock, as its model changes).
+
+        Taken when the atlas was opened, its card kept them while screenshots were added or maps deleted: the one
+        count can't differ between them (user's rule, atlas_counts). Saved with the settings when they change, so a
+        card shows them once the atlas is closed too. The page reads the cards again with every new model.
+        """
+        s = self.atlas_summary()
+        if s is None:
+            return
+        numbers = {k: s[k] for k in ("maps", "icons", "shots")}
+        with ATLAS_LIST_LOCK:
+            entry = next((a for a in self.known_atlases() if same_file(a["json"], s["path"])), None)
+            if entry is None or (entry.get("numbers") == numbers and entry.get("counted") == ATLAS_CARD_COUNTING):
+                return
+            entry["numbers"], entry["counted"] = numbers, ATLAS_CARD_COUNTING
+            self.save_settings()
 
     def atlases_payload(self) -> list[dict]:
         """Return the Saved atlases cards (numbers missing are read in the background).
@@ -224,13 +233,14 @@ class LibraryMixin:
         out = []
         missing = []
         for a in self.known_atlases():
-            if "numbers" not in a:
+            counted = a.get("counted") == ATLAS_CARD_COUNTING  # (counted another way: counted again, never shown)
+            if not counted:
                 missing.append(a["json"])
             out.append(
                 {
                     "name": a["name"],
                     "json": a["json"],
-                    "numbers": a.get("numbers"),
+                    "numbers": a.get("numbers") if counted else None,
                     "open": bool(self.path) and same_file(a["json"], self.path),
                     "thumb": thumb_file(a["json"]).exists(),
                 }
@@ -263,8 +273,10 @@ class LibraryMixin:
                 LOG.warning(f"could not read atlas {jp} for its card", exc_info=True)
             with ATLAS_LIST_LOCK:
                 for a in self.known_atlases():
-                    if a["json"] == jp and "numbers" not in a:  # (newer counts saved meanwhile stay: CodeRabbit)
+                    # (newer counts saved meanwhile stay: CodeRabbit; the open atlas's, note_numbers)
+                    if a["json"] == jp and a.get("counted") != ATLAS_CARD_COUNTING:
                         a["numbers"] = numbers or {"maps": 0, "icons": 0, "shots": 0}
+                        a["counted"] = ATLAS_CARD_COUNTING
         with ATLAS_LIST_LOCK:
             self.save_settings()
         self.events.publish("atlases", None)

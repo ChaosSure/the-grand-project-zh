@@ -42,9 +42,18 @@ def test_card_picture_is_the_map_image_shrunk_and_centred(shape):
 
 
 def test_atlas_numbers_count_what_the_map_shows():
-    data = {"final": {"stats": {"nodes_kept": 12}, "icons": [{}, {}]}, "icons": [{}] * 9, "frames": [{}] * 4}
-    assert library.atlas_numbers(data) == {"maps": 12, "icons": 2, "shots": 4}
-    assert library.atlas_numbers({"icons": [{}] * 3}) == {"maps": 0, "icons": 3, "shots": 0}  # not checked yet
+    # as the top bar counts them once it is open, never the check's own count: its saved stats said 4 maps where the
+    # map shows 3, one deleted by hand since (user's rule: one count everywhere, no duplicates)
+    nodes = [{"id": i, "x": 300.0 * i, "y": 0.0, "status": "confirmed"} for i in range(4)]
+    nodes.append({"id": 4, "x": 2000.0, "y": 0.0, "status": "removed"})  # (a duplicate joined: never a map)
+    icons = [{"name": "Breach", "x": 0.0, "y": -20.0}, {"name": "Ritual", "x": 900.0, "y": -20.0}]
+    final = {"nodes": nodes, "paths": [], "landmarks": [], "icons": icons, "stats": {"nodes_kept": 4}}
+    data = {"final": final, "map_edits": [{"x": 0.0, "y": 0.0, "op": "remove"}], "frames": [{}] * 4}
+    assert library.atlas_numbers(data) == {"maps": 3, "icons": 1, "shots": 4}  # (its Breach went with it)
+    # not checked yet (made before the check existed): its own map nodes, as the map shows them
+    raw = [{"id": i, "x": 300.0 * i, "y": 0.0, "frames": [0], "tower": False} for i in range(2)]
+    old = {"nodes": raw, "edges": [], "landmarks": [], "frames": [{}], "icons": [{"name": "Breach", "x": 0, "y": 0}]}
+    assert library.atlas_numbers(old) == {"maps": 2, "icons": 1, "shots": 1}
 
 
 def test_atlas_data_paths_never_hold_the_screenshots(tmp_path):
@@ -121,8 +130,38 @@ def test_cards_read_the_numbers_of_atlases_not_opened(session, tmp_path):
     session.remember_atlas(path)
     assert "numbers" not in session.known_atlases()[0]
     session._read_numbers([str(path)])  # what the card reader does in the background
-    numbers = session.known_atlases()[0]["numbers"]
-    assert numbers["shots"] == 1 and numbers["maps"] >= 0
+    assert session.known_atlases()[0]["numbers"] == {"maps": 15, "icons": 0, "shots": 1}  # (its removed one left out)
+
+
+def test_cards_counted_another_way_are_counted_again(session, tmp_path, monkeypatch):
+    # (numbers kept from before every count was the same one: never shown again, counted again from the file)
+    (tmp_path / "one").mkdir()
+    path, _pts, _img = make_atlas(tmp_path / "one")
+    session.remember_atlas(path)
+    session.known_atlases()[0]["numbers"] = {"maps": 16, "icons": 0, "shots": 1}  # (the removed map counted too)
+    reads = []
+    monkeypatch.setattr(session, "_read_numbers", reads.append)  # (the reader, started in the background)
+    assert session.atlases_payload()[0]["numbers"] is None and reads == [[str(path)]]
+    type(session)._read_numbers(session, [str(path)])
+    assert session.atlases_payload()[0]["numbers"] == {"maps": 15, "icons": 0, "shots": 1}
+    assert len(reads) == 1  # (counted: not read again)
+
+
+def test_the_open_atlass_card_says_what_the_top_bar_says(session, tmp_path, app_settings):
+    # (its card kept the numbers of when it was opened, counted the check's way: no maps at all here)
+    path, pts, _img = make_atlas(tmp_path)
+    session.open_atlas(path)
+
+    def card() -> dict:
+        return next(a for a in session.atlases_payload() if a["open"])["numbers"]
+
+    top = session.atlas_summary()
+    assert card() == {"maps": top["maps"], "icons": top["icons"], "shots": top["shots"]}
+    assert top["maps"] == 15
+    session.edit_map(*pts[3], "remove")  # a map deleted by hand: the top bar says 14...
+    assert session.atlas_summary()["maps"] == 14 and card()["maps"] == 14  # ...and its card, at once
+    saved = json.loads(app_settings.read_text(encoding="utf-8"))["atlases"]
+    assert saved[0]["numbers"]["maps"] == 14  # (kept for when it isn't the open one)
 
 
 def test_card_picture_written_from_the_map_image(session, tmp_path):
