@@ -259,10 +259,10 @@ class LibraryMixin:
             jp: The atlas file.
 
         Returns:
-            ATLAS_CARD_RETRY_S, doubled with each failure in a row, at most ATLAS_CARD_RETRY_MAX_S.
+            ATLAS_CARD_RETRY_S, doubled with each failure in a row, at most ATLAS_CARD_RETRY_MAX_S (kept as it is, not
+            worked out from the count of failures: a power of 2 of it overflowed after ~1025, CodeRabbit).
         """
-        tries = self.__dict__.setdefault("_atl_failed", {}).get(jp, (0.0, 1))[1]
-        return min(ATLAS_CARD_RETRY_S * 2 ** (tries - 1), ATLAS_CARD_RETRY_MAX_S)
+        return self.__dict__.setdefault("_atl_failed", {}).get(jp, (0.0, ATLAS_CARD_RETRY_S))[1]
 
     def _claim_card_reads(self, paths: list[str]) -> list[str]:
         """Pick the cards to read now among those still to count, and mark them being read (under ATLAS_LIST_LOCK):
@@ -275,7 +275,7 @@ class LibraryMixin:
             The ones to read now.
         """
         reading = self.__dict__.setdefault("_atl_reading", set())
-        failed = self.__dict__.setdefault("_atl_failed", {})  # path -> (when its file couldn't be read, tries in a row)
+        failed = self.__dict__.setdefault("_atl_failed", {})  # path -> (when its file couldn't be read, its wait)
         now = time.monotonic()
         todo = [j for j in paths if j not in reading and (j not in failed or now - failed[j][0] >= self._card_wait(j))]
         reading.update(todo)
@@ -318,7 +318,9 @@ class LibraryMixin:
                 if numbers is None:
                     # read again later, by a timer of its own (a file being saved): zeros kept as its count, it was
                     # never read again (CodeRabbit); not at once, the wait doubling (a broken file)
-                    failed[jp] = (time.monotonic(), failed.get(jp, (0.0, 0))[1] + 1)
+                    last = failed.get(jp)
+                    wait = ATLAS_CARD_RETRY_S if last is None else min(last[1] * 2, ATLAS_CARD_RETRY_MAX_S)
+                    failed[jp] = (time.monotonic(), wait)
                     retry = threading.Timer(self._card_wait(jp), self._retry_cards)
                     retry.daemon = True
                     retry.start()

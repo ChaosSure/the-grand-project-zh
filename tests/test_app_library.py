@@ -372,3 +372,30 @@ def test_a_failed_card_is_read_again_by_itself_on_an_idle_page(session, tmp_path
     at_once[1].fn()  # its wait over: read, and the page told
     assert session.known_atlases()[0]["numbers"] == {"maps": 15, "icons": 0, "shots": 1}
     assert "atlases" in published and len(at_once) == 2  # (and no timer more)
+
+
+def test_a_card_that_stays_unreadable_waits_at_most_the_cap_never_an_error(session, tmp_path, monkeypatch, at_once):
+    # (its wait was a power of 2 of its failures: past ~1025, 3.5 days, it overflowed, and the retry timer and the
+    # cards' list failed with it: CodeRabbit)
+    (tmp_path / "one").mkdir()
+    path, _pts, _img = make_atlas(tmp_path / "one")
+    session.remember_atlas(path)
+
+    def broken(p):
+        raise ValueError("not an atlas")
+
+    clock = [1000.0]
+    monkeypatch.setattr(library.atlas_io, "read_json", broken)
+    monkeypatch.setattr(library, "time", types.SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(session, "save_settings", lambda: None)  # (1100 reads: no file written each time)
+    session.atlases_payload()
+    for _ in range(1100):
+        clock[0] += at_once[-1].delay
+        at_once[-1].fn()
+    expected, wait = [], library.ATLAS_CARD_RETRY_S
+    for _ in range(8):
+        expected.append(wait)
+        wait = min(wait * 2, library.ATLAS_CARD_RETRY_MAX_S)
+    waits = [t.delay for t in at_once]
+    assert len(waits) == 1101 and waits[:8] == expected and set(waits[8:]) == {library.ATLAS_CARD_RETRY_MAX_S}
+    assert session.atlases_payload()[0]["numbers"] is None  # (the cards' list still answers)
