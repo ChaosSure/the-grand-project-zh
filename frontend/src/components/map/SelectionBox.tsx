@@ -271,7 +271,9 @@ function Details({ ref, info, top }: { ref: React.Ref<HTMLElement>; info: ItemIn
 			<div className="poe-tip-body flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain text-left">
 				{node ? (
 					<>
-						{row("Seen", info.seen ? `in ${info.seen[0]} of ${info.seen[1]} screenshots` : "added by you")}
+						{/* (the box's "Screenshots: 4/7": the one split, user) */}
+						{info.seen &&
+							row("Seen", `in ${info.seen[0]} of ${info.seen[1]} screenshots${info.added ? ", added by you" : ""}`)}
 						{row("Detected last", info.detected ? `v${info.detected}` : "not re-checked yet")}
 						{info.state && row("Status", info.state)}
 						{!!info.reason?.length && row("Detection reason", info.reason.map((l) => l.trim()).join("; "))}
@@ -456,7 +458,8 @@ function Contents({
 		<Button
 			size="xs"
 			// (its dialog says it opened, and closed: the one place every dialog is said, pageChanges)
-			onClick={() => showSources([info.x, info.y])}
+			// (a map's: its own screenshots, split into those that show it clearly and the rest of its area)
+			onClick={() => showSources([info.x, info.y], info.kind === "node" ? info.id : null)}
 		>
 			<ImagesIcon className="text-blue-400" aria-hidden />
 			Screenshots
@@ -607,9 +610,14 @@ function Contents({
 							Biome: <b>{info.biome}</b>
 						</div>
 					)}
+					{/* the screenshots that show it clearly / all those of its area (user: "Screenshots: 4/7"), as its
+					    Screenshots window splits them */}
 					{info.seen && (
 						<div className="poe-prop">
-							Screenshots: <b>{info.seen[0]}</b>
+							Screenshots:{" "}
+							<b>
+								{info.seen[0]}/{info.seen[1]}
+							</b>
 						</div>
 					)}
 				</div>

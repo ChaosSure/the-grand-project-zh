@@ -106,7 +106,7 @@ describe("pageChanges", () => {
 				{ filePick: { title: "Open your screenshot folder", folders: true, onPick: () => {} } as never },
 				"Open your screenshot folder",
 			],
-			[{ sources: [440.4, 199.6] }, "Screenshots of 440, 200"],
+			[{ sources: { at: [440.4, 199.6], map: 12 } }, "Screenshots of 440, 200"],
 			[{ recheckAtlas: "C:\\atlases\\Crawl\\atlas.json" }, 'Re-check "Crawl"'],
 			[{ deleteAtlas: "/home/me/atlases/Old one/atlas.json" }, 'Remove or delete "Old one"'],
 			[{ keepCopies: true }, "Keep copies of the screenshots"],

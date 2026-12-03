@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { AppClient } from "@/api/AppClient";
 import { sameAtlas } from "@/api/Http";
 import { useAppClient } from "@/hooks/app/UseAppClient";
+import { sourcesTitle } from "@/logic/ScreenshotGroups";
 import type { MapMode, Tour } from "@/store/AppStore";
 import { type AppStoreState, PAGE_NAMES, TAB_NAMES, useAppStore } from "@/store/AppStore";
 
@@ -73,7 +74,7 @@ export function openDialogs(s: AppStoreState): Map<string, string> {
 	if (s.prompt) open.set("prompt", s.prompt.title);
 	if (s.filePick) open.set("files", s.filePick.title);
 	if (s.confirm) open.set("confirm", s.confirm.title);
-	if (s.sources) open.set("sources", `Screenshots of ${s.sources[0].toFixed(0)}, ${s.sources[1].toFixed(0)}`);
+	if (s.sources) open.set("sources", sourcesTitle(s.sources));
 	if (s.recheckAtlas) open.set("recheck", `Re-check "${atlasName(s.recheckAtlas)}"`);
 	if (s.deleteAtlas) open.set("delete", `Remove or delete "${atlasName(s.deleteAtlas)}"`);
 	if (s.keepCopies) open.set("keep", "Keep copies of the screenshots");

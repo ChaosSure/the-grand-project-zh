@@ -12,7 +12,7 @@ vi.mock("react-map-gl/maplibre", () => import("@/test/ReactMapGlMock"));
 const map = {
 	...nodeInfo,
 	heading: "Map #12",
-	seen: [2, 2] as [number, number],
+	seen: [4, 7] as [number, number],
 	reason: ["confirmed by several screenshots"],
 	detected: "1.31",
 	icons: [
@@ -76,11 +76,13 @@ describe("SelectionBox", () => {
 		expect(box).toHaveTextContent("Delirious Map");
 		expect(screen.getAllByText("Breach")).toHaveLength(1);
 		expect(box).toHaveTextContent("Paths: 2");
+		// the screenshots that show it clearly / all those of its area (user: "Screenshots: 4/7"), its Details the same
+		expect(box).toHaveTextContent("Screenshots: 4/7");
 		expect(screen.queryByRole("region", { name: "Details" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /#13/ })).not.toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Details" }));
 		const details = screen.getByRole("region", { name: "Details" });
-		expect(details).toHaveTextContent("Seen: in 2 of 2 screenshots");
+		expect(details).toHaveTextContent("Seen: in 4 of 7 screenshots");
 		expect(details).toHaveTextContent("Detected last: v1.31");
 		expect(details).toHaveTextContent("Detection reason: confirmed by several screenshots");
 		expect(details).toHaveTextContent("Position: 440, 200");
@@ -105,7 +107,7 @@ describe("SelectionBox", () => {
 		const said = () => calls.filter((c) => c.path === "/api/log").flatMap((c) => (c.body as { lines: string[] }).lines);
 		await waitFor(() => expect(said()).toEqual([`Details of ${map.title} shown`, `Details of ${map.title} hidden`]));
 		// (Screenshots opens its dialog, said where every dialog is: pageChanges)
-		expect(useAppStore.getState().sources).toEqual([map.x, map.y]);
+		expect(useAppStore.getState().sources).toEqual({ at: [map.x, map.y], map: map.id });
 	});
 
 	it("Bookmark, Route here and Screenshots act on it; Delete deletes a plain map after asking (user)", async () => {
@@ -118,7 +120,7 @@ describe("SelectionBox", () => {
 		await user.click(await screen.findByRole("button", { name: "Bookmark" }));
 		expect(useAppStore.getState().bookmarkEdit).toMatchObject({ id: null, x: 440, y: 200, name: "Breach" });
 		await user.click(screen.getByRole("button", { name: "Screenshots" }));
-		expect(useAppStore.getState().sources).toEqual([440, 200]);
+		expect(useAppStore.getState().sources).toEqual({ at: [440, 200], map: 12 });
 		await user.click(screen.getByRole("button", { name: "Delete" }));
 		expect(useAppStore.getState().confirm?.text).toMatch(/^Delete map #12\?/);
 		act(() => useAppStore.getState().confirm?.onYes());
@@ -411,6 +413,17 @@ describe("SelectionBox", () => {
 
 	it("deleting a map you added says it goes for good", () => {
 		expect(deleteMapText({ ...map, added: true })).toBe("Delete map #12? You added it: it goes for good.");
+	});
+
+	it("a map added by hand: its screenshots counted as any map's, none found it (user: Screenshots: 4/7)", async () => {
+		const mine = { ...map, added: true, seen: [0, 3] as [number, number] };
+		const { user } = renderOnMap(<SelectionBox />, on({ "GET /api/info": mine }), fm);
+		act(() => useAppStore.getState().select(mine));
+		expect(await screen.findByRole("dialog", { name: "Selected: Map #12" })).toHaveTextContent("Screenshots: 0/3");
+		await user.click(screen.getByRole("button", { name: "Details" }));
+		expect(screen.getByRole("region", { name: "Details" })).toHaveTextContent(
+			"Seen: in 0 of 3 screenshots, added by you",
+		);
 		expect(deleteMapText(map)).toMatch(/^Delete map #12\? \(Kept in the atlas/);
 	});
 });

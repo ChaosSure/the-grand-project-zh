@@ -433,3 +433,15 @@ def test_the_start_line_names_the_release_in_a_player_release(tmp_path, monkeypa
     assert srv.shown_version() == "release 1.3.1"
     monkeypatch.setattr(rc_paths, "CHANNEL", "internal")
     assert srv.shown_version() == f"v{srv.VERSION}"
+
+
+def test_screenshots_of_a_map_over_http(app):
+    # (with map=: that map's own, which show it clearly; without, the spot's area alone: user's split)
+    srv, pts = app
+    x, y = pts[1]
+    shots = json.loads(call(srv, f"/api/sources?x={x}&y={y}&map=1")[2])
+    assert [set(f) >= {"found", "clear"} for f in shots] == [True]
+    plain = json.loads(call(srv, f"/api/sources?x={x}&y={y}")[2])
+    assert plain and all("clear" not in f for f in plain)
+    st, _h, body = call(srv, f"/api/sources?x={x}&y={y}&map=one")
+    assert st == 400 and json.loads(body)["error"] == "map must be a number"

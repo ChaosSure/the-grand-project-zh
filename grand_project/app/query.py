@@ -206,11 +206,15 @@ class QueryMixin:
             # a map carrying a landmark is shown as that landmark (its lines below the map's)
             name = self.landmark_name(marks[0]) if marks else ""
             out["title"] = (f"{name} (map #{i})" if name else f"Map #{i}") + (f": {icons}" if icons else "")
+            # how many screenshots show it clearly, of those of its area: the same split its Screenshots window lists
+            # (shots_at; the box said detection's count, its window every screenshot of the spot: 5 and 7, user)
+            shots = self.shots_at(n["x"], n["y"], n)
+            clear = sum(s["clear"] for s in shots)
             lines += [
                 (
                     "added by you (no screenshot found it)"
                     if n.get("origin") == "by you"
-                    else f"found in {n['seen']} of {n['could']} screenshot(s) that show it"
+                    else f"seen clearly in {clear} of the {len(shots)} screenshot(s) of its area"
                 ),
                 f"{len(deg)} path(s), {multi} confirmed (traced from both ends or in 2+ shots)",
             ]
@@ -219,17 +223,20 @@ class QueryMixin:
             if n.get("origin") != "by you":  # (one added by you: none found it, so not "confirmed by several")
                 reason.append(
                     {
+                        # (no count of the screenshots that show it here: "Seen" says it, the one split; "1 of 2" said
+                        # the check's own, which leaves out the screenshots' edges)
                         "confirmed": "confirmed by several screenshots",
                         "icon": "confirmed by its icon",
-                        "single": "only one screenshot shows it",
-                        "disputed": "1 of 2 screenshots, kept: a path reaches it",
-                        "doubtful": "doubtful: one screenshot, no icon, no path",
+                        "single": "only one screenshot found it",
+                        "disputed": "only one screenshot found it, kept: a path reaches it",
+                        "doubtful": "doubtful: one screenshot found it, no icon, no path",
                         "removed": "deleted by you" if n.get("why") == "removed by you" else "removed",
                     }.get(n["status"], n["status"])
                 )
-            # the selected box's details (user's design): how many screenshots show it, the version of the last
-            # whole-atlas re-check, its state (from later versions); why it is a map: "reason", below
-            out["seen"] = None if n.get("origin") == "by you" else [n.get("seen", 0), n.get("could", 0)]
+            # the selected box's details (user's design): how many screenshots show it (clearly, of its area: the box's
+            # "Screenshots: 4/7"; a map added by hand too, none found it), the version of the last whole-atlas
+            # re-check, its state (from later versions); why it is a map: "reason", below
+            out["seen"] = [clear, len(shots)]
             out["detected"] = (self.atlas.last_check or {}).get("version")
             if n.get("state"):
                 out["state"] = n["state"]
@@ -747,18 +754,27 @@ class QueryMixin:
         out.sort(key=lambda t: max(abs(t[1] / t[0]["w"] - 0.5), abs(t[2] / t[0]["h"] - 0.5)))
         return out
 
-    def sources(self, x: float, y: float) -> list[dict]:
-        """Return the screenshots that show a spot (Screenshots of this spot).
+    def shots_at(self, x: float, y: float, node: dict | None = None) -> list[dict]:
+        """Find the screenshots that show a spot, best view first, and on a map which of them show it clearly.
+
+        The one split behind a map's screenshots (user's rule, one count everywhere: the selected box's "Screenshots:
+        4/7", its Details and its Screenshots window): the area is every screenshot whose picture covers the spot,
+        detection or not (7); the map shows clearly in those where detection saw it and the game's HUD doesn't cover its
+        spot (4). Detection's own count (5 here) also held the one with the spot under the HUD.
 
         Args:
             x: Atlas x.
             y: Atlas y.
+            node: The map node there (its "frames": the screenshots detection saw it in), or None on a spot with no
+                map.
 
         Returns:
-            [{"name", "w", "h", "px", "py" (the spot in its px), "exists"}].
+            [{"name", "w", "h", "px", "py" (the spot in its px), "exists"}], with "found" and "clear" on a map.
         """
-        return [
-            {
+        found = set(node.get("frames") or []) if node is not None else None
+        out = []
+        for f, px, py in self.frames_at(x, y):
+            shot = {
                 "name": f["name"],
                 "w": f["w"],
                 "h": f["h"],
@@ -766,8 +782,28 @@ class QueryMixin:
                 "py": py,
                 "exists": self.atlas.has_picture(f["path"]),
             }
-            for f, px, py in self.frames_at(x, y)
-        ]
+            if found is not None:
+                shot["found"] = f["name"] in found
+                hud = bool(core.on_hud_mask(np.array([[px, py]]), f["w"], f["h"])[0])
+                shot["clear"] = shot["found"] and not hud
+            out.append(shot)
+        return out
+
+    def sources(self, x: float, y: float, node: int | None = None) -> list[dict]:
+        """Return the screenshots that show a spot (Screenshots of this spot), of a map which show it clearly.
+
+        Args:
+            x: Atlas x.
+            y: Atlas y.
+            node: The map they are asked for (a map node's index; its own spot is taken), or None for a spot on no
+                map (its area alone).
+
+        Returns:
+            As shots_at.
+        """
+        N = self.V["nodes"]
+        n = N[node] if node is not None and 0 <= node < len(N) else None
+        return self.shots_at(n["x"], n["y"], n) if n is not None else self.shots_at(x, y)
 
     def screenshot_jpeg(self, name: str, width: int = 0) -> bytes | None:
         """Return a screenshot of the atlas as JPEG, scaled down to a width.

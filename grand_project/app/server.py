@@ -832,8 +832,9 @@ class Handler(BaseHTTPRequestHandler):
 
     @route("GET", "/api/sources")
     def get_sources(self, q) -> None:
-        """The screenshots that show a spot."""
-        self._json(self.S.sources(_num(q, "x"), _num(q, "y")))
+        """The screenshots that show a spot; with map=, those of that map (which show it clearly, the rest)."""
+        node = _num(q, "map", cast=int) if "map" in q else None
+        self._json(self.S.sources(_num(q, "x"), _num(q, "y"), node))
 
     @route("GET", r"/api/screenshot/(?P<name>[^/]+)")
     def get_screenshot(self, q, name) -> None:

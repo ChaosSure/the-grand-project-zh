@@ -248,3 +248,46 @@ def test_a_rows_picture_is_cut_at_its_map_not_at_the_icon(opened):
     s.V["nodes"][v]["tower"] = True  # on a tower: cut where it is (user)
     row = next(r for r in s.search("vaal")["results"] if r["kind"] == "landmark")
     assert row["at"] is None
+
+
+def test_a_maps_screenshots_split_into_clear_ones_and_the_rest_of_its_area(tmp_path):
+    # (user's split: clear = detection saw the map there and the HUD doesn't cover its spot; the area = every
+    # screenshot of the spot, detection or not. The box said detection's count, its window every screenshot: 5 and 7)
+    import json
+
+    from grand_project import core
+
+    path, pts, _img = make_atlas(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    frame = data["frames"][0]
+    H = core.screen_to_atlas(np.array(frame["M"], float), core.Atlas.frame_R(frame))
+    grid = np.array([[x, y] for y in range(20, 1080, 40) for x in range(20, 1920, 40)], float)
+    on_hud = grid[core.on_hud_mask(grid, frame["w"], frame["h"])]
+    assert len(on_hud)  # (the game's HUD has a place on a 1920 x 1080 screenshot)
+    hx, hy = core.persp(H, on_hud[:1])[0]
+    nodes = data["final"]["nodes"]
+    nodes[1]["frames"] = ["a"]  # detection saw it in "a", nothing over it
+    nodes[2]["frames"] = []  # covered by "a", detection didn't see it there
+    nodes.append({**nodes[1], "id": len(nodes), "x": float(hx), "y": float(hy), "frames": ["a"]})  # under the HUD
+    path.write_text(json.dumps(data), encoding="utf-8")
+    s = AtlasSession(settings={}, worker=False)
+    try:
+        s.open_atlas(path)
+        hud = len(nodes) - 1
+        assert [(f["name"], f["found"], f["clear"]) for f in s.sources(0, 0, 1)] == [("a", True, True)]  # (its spot)
+        assert [(f["found"], f["clear"]) for f in s.sources(0, 0, 2)] == [(False, False)]
+        assert [(f["found"], f["clear"]) for f in s.sources(0, 0, hud)] == [(True, False)]
+        # a spot on no map (or a map no longer there): its area alone
+        x, y = pts[1]
+        assert [set(f) for f in s.sources(x, y)] == [{"name", "w", "h", "px", "py", "exists"}]
+        assert s.sources(x, y, 10**6) == s.sources(x, y)
+        # the box's numbers ("Screenshots: 1/1"), and its details' line, from the same split
+        assert [s.info("node", i)["seen"] for i in (1, 2, hud)] == [[1, 1], [0, 1], [0, 1]]
+        assert "seen clearly in 1 of the 1 screenshot(s) of its area" in s.info("node", 1)["lines"]
+        # a map added by hand: none found it, its area counted as any map's
+        s.edit_map(1500.0, 1000.0, "add")
+        mine = next(i for i, n in enumerate(s.V["nodes"]) if n.get("origin") == "by you")
+        info = s.info("node", mine)
+        assert info["seen"] == [0, len(s.sources(1500.0, 1000.0))] and info["added"]
+    finally:
+        s.shutdown()
