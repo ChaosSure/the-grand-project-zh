@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useSources } from "@/hooks/find/UseSources";
-import { screenshotGroups, sourcesTitle } from "@/logic/ScreenshotGroups";
+import { type ShotRow, screenshotGroups, sourcesTitle } from "@/logic/ScreenshotGroups";
 import { useAppStore } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
 
@@ -14,21 +14,23 @@ export function SourcesDialog() {
 	const spot = useAppStore((s) => s.sources);
 	const close = useAppStore((s) => s.showSources);
 	const sources = useSources(spot);
-	const [k, setK] = useState(0);
+	// the screenshot picked, by its name: kept when a new model moves it to the other list (by its place in the lists,
+	// another one showed without a click: CodeRabbit); none, the first, for another spot
+	const [picked, setPicked] = useState<string | null>(null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: back to the first screenshot for another spot
-	useEffect(() => setK(0), [spot]);
+	useEffect(() => setPicked(null), [spot]);
 
 	if (!spot) return null;
 	const title = sourcesTitle(spot);
 	const groups = screenshotGroups(sources.data ?? [], spot.map !== null);
-	// (picked in the order shown: the first is a clear one of a map, when it has one)
 	const order = groups.flatMap((g) => g.rows);
-	const shot = order[k]?.shot;
-	const pick = (i: number) => {
-		if (i === k) return; // (the one shown: nothing changes, no line; app check)
-		setK(i);
-		const r = order[i];
-		if (r) logOnPage(app, [`${title}: showed ${r.shot.name}${r.why ? ` (${r.why})` : ""}`]);
+	// (none picked, or gone: the first shown, a clear one of a map when it has one)
+	const shown = order.find((r) => r.shot.name === picked) ?? order[0];
+	const shot = shown?.shot;
+	const pick = (r: ShotRow) => {
+		if (r.shot.name === shot?.name) return; // (the one shown: nothing changes, no line; app check)
+		setPicked(r.shot.name);
+		logOnPage(app, [`${title}: showed ${r.shot.name}${r.why ? ` (${r.why})` : ""}`]);
 	};
 	return (
 		<Dialog open onOpenChange={(open) => !open && close(null)}>
@@ -55,7 +57,7 @@ export function SourcesDialog() {
 									<ul>
 										{!g.rows.length && <li className="px-2 py-1 text-muted-foreground">none</li>}
 										{g.rows.map((r) => {
-											const i = order.indexOf(r);
+											const on = r.shot.name === shot?.name;
 											return (
 												<li key={r.shot.name}>
 													<button
@@ -63,10 +65,10 @@ export function SourcesDialog() {
 														className={cn(
 															"flex w-full items-center gap-1.5 px-2 py-1 text-left hover:bg-accent",
 															r.why && "text-muted-foreground",
-															i === k && "bg-accent text-gold",
+															on && "bg-accent text-gold",
 														)}
 														title={r.why ? `${r.shot.name} (${r.why})` : r.shot.name}
-														onClick={() => pick(i)}
+														onClick={() => pick(r)}
 													>
 														<span className="min-w-0 flex-1 truncate">{r.shot.name}</span>
 														{r.why && <span className="shrink-0 text-[11px] text-muted-foreground">{r.why}</span>}

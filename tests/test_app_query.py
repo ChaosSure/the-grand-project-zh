@@ -15,6 +15,12 @@ def opened(tmp_path):
     s = AtlasSession(settings={}, worker=False)
     path, pts, _img = make_atlas(tmp_path)
     s.open_atlas(path)
+    # opening starts the locked-stronghold search, which ends with a model rebuild: waited for, as the server tests
+    # do (a test changed the model before it, and a read of the tiles' source, put in place at its end, missed it)
+    t = getattr(s, "_lock_thread", None)
+    if t:
+        t.join(60)
+        assert not t.is_alive(), "the locked-stronghold search didn't end"
     yield s, path, pts
     s.shutdown()
 
@@ -348,3 +354,25 @@ def test_a_maps_screenshots_say_the_hud_whenever_it_covers_its_spot(tmp_path):
         assert {(f["found"], f["hud"], f["clear"]) for f in s.sources(0, 0, 1)} == {(True, False, True)}
     finally:
         s.shutdown()
+
+
+@pytest.mark.parametrize("ask", ["graph", "pick_path"])
+def test_a_rebuild_while_the_graph_or_a_path_pick_is_read_never_mixes_two_models(opened, monkeypatch, ask):
+    # (they read the session's model part by part: a rebuild with fewer maps in between had a map looked up past its
+    # end, a 500: CodeRabbit)
+    s, _path, pts = opened
+    real = type(s).node_shown
+
+    def rebuilt(self, i, fl, src=None):
+        if s.V["nodes"] and len(s.V["nodes"]) > 1:  # a rebuild lands as the first map is looked at: one map left
+            small = {**s.V, "nodes": s.V["nodes"][:1], "paths": []}
+            s.V = small
+            s._source = s._source.with_(V=small, D={**s.D, "clear": s.D["clear"][:1]})
+        return real(self, i, fl, src)
+
+    monkeypatch.setattr(type(s), "node_shown", rebuilt)
+    if ask == "graph":
+        assert len(s.graph()["nodes"]) > 1  # (the model it began with, whole)
+    else:
+        (ax, ay), (bx, by) = pts[0], pts[1]  # (path 0-1)
+        assert s._pick_path((ax + bx) / 2, (ay + by) / 2, 1.0, s._flags()) == ("path", 0)

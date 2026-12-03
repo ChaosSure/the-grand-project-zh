@@ -231,7 +231,14 @@ class Handler(BaseHTTPRequestHandler):
             StaleAtlas: Another atlas was opened while it was read.
         """
         gen = self.S.generation
-        out = make()
+        try:
+            out = make()
+        except Exception:
+            # (the atlas closed or another opened while it was read, its parts gone from under it: refused as that,
+            # not a 500; with the same atlas open the error is its own: CodeRabbit)
+            if self.S.generation != gen:
+                raise StaleAtlas() from None
+            raise
         if self.S.generation != gen:
             raise StaleAtlas()
         self._resp_gen = gen

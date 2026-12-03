@@ -200,6 +200,9 @@ ATLAS_THUMB = (112, 84)  # px: an atlas's thumbnail on its card in the Saved atl
 # A card counted another way is counted again from its file: 1 (before v1.32, unmarked) took the atlas-wide check's
 # own count, without the maps deleted or added by hand since
 ATLAS_CARD_COUNTING = 2
+# s: a card whose file couldn't be read (being saved, broken) is read again no sooner than this after it failed (it
+# kept zeros as its count for good; read at every refresh of the cards, a broken one would be read over and over)
+ATLAS_CARD_RETRY_S = 30.0
 
 
 # game icon -> (poe2db name, BGR colour, other names it can be searched by).  Names follow

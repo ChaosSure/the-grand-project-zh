@@ -1,9 +1,15 @@
 import type { SourceShot, SourcesSpot } from "@/domain/find/Sources";
 
-/** One list of the Screenshots window: its heading, and its screenshots each with why it is there (or none). */
+/** A screenshot in the Screenshots window's lists, with why it isn't a clear one of its map (or none). */
+export interface ShotRow {
+	shot: SourceShot;
+	why: string | null;
+}
+
+/** One list of the Screenshots window: its heading, and its screenshots. */
 export interface ShotGroup {
 	title: string;
-	rows: { shot: SourceShot; why: string | null }[];
+	rows: ShotRow[];
 }
 
 /** The Screenshots window's lists (user's split). Of a map: those that show it clearly (detection saw it, no HUD over

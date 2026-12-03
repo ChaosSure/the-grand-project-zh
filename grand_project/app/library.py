@@ -16,6 +16,7 @@ import string
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import cv2
@@ -25,7 +26,7 @@ from grand_project import builder, core
 from grand_project import fileio as atlas_io
 from grand_project import logs as atlas_log
 
-from .constants import ATLAS_CARD_COUNTING, ATLAS_THUMB, FS_LIST_MAX
+from .constants import ATLAS_CARD_COUNTING, ATLAS_CARD_RETRY_S, ATLAS_THUMB, FS_LIST_MAX
 from .model import atlas_counts, view_model_of
 
 LOG = atlas_log.get("app")
@@ -245,10 +246,14 @@ class LibraryMixin:
                     "thumb": thumb_file(a["json"]).exists(),
                 }
             )
-        reading = self.__dict__.setdefault("_atl_reading", set())
-        todo = [j for j in missing if j not in reading]
-        if todo:
+        with ATLAS_LIST_LOCK:  # (the reader drops what it couldn't read: it is changed there too)
+            reading = self.__dict__.setdefault("_atl_reading", set())
+            failed = self.__dict__.setdefault("_atl_failed", {})  # path -> when its file couldn't be read
+            now = time.monotonic()
+            due = [j for j in missing if now - failed.get(j, -ATLAS_CARD_RETRY_S) >= ATLAS_CARD_RETRY_S]
+            todo = [j for j in due if j not in reading]
             reading.update(todo)
+        if todo:
             threading.Thread(target=self._read_numbers, args=(todo,), daemon=True).start()
         return out
 
@@ -272,11 +277,16 @@ class LibraryMixin:
             except Exception:
                 LOG.warning(f"could not read atlas {jp} for its card", exc_info=True)
             with ATLAS_LIST_LOCK:
+                if numbers is None:
+                    # read again later (a file being saved): zeros kept as its count, it was never read again
+                    # (CodeRabbit); not at once (a broken file read at every refresh of the cards)
+                    self.__dict__.setdefault("_atl_failed", {})[jp] = time.monotonic()
+                    self.__dict__.setdefault("_atl_reading", set()).discard(jp)
+                    continue
                 for a in self.known_atlases():
                     # (newer counts saved meanwhile stay: CodeRabbit; the open atlas's, note_numbers)
                     if a["json"] == jp and a.get("counted") != ATLAS_CARD_COUNTING:
-                        a["numbers"] = numbers or {"maps": 0, "icons": 0, "shots": 0}
-                        a["counted"] = ATLAS_CARD_COUNTING
+                        a["numbers"], a["counted"] = numbers, ATLAS_CARD_COUNTING
         with ATLAS_LIST_LOCK:
             self.save_settings()
         self.events.publish("atlases", None)

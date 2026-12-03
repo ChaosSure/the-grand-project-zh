@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import types
 
 import numpy as np
 import pytest
@@ -20,6 +21,22 @@ def session():
     s = AtlasSession(settings={}, worker=False)
     yield s
     s.shutdown()
+
+
+class _RunsAtOnce:
+    """A thread that runs its target as it starts, in the test's own thread (the card reader's)."""
+
+    def __init__(self, target, args=(), daemon=None):
+        self.target, self.args = target, args
+
+    def start(self):
+        self.target(*self.args)
+
+
+@pytest.fixture
+def at_once(monkeypatch):
+    """The card reader runs before atlases_payload returns (a thread of its own raced the test's checks)."""
+    monkeypatch.setattr(library, "threading", types.SimpleNamespace(Thread=_RunsAtOnce))
 
 
 def test_same_file_and_card_picture_path(tmp_path):
@@ -133,7 +150,7 @@ def test_cards_read_the_numbers_of_atlases_not_opened(session, tmp_path):
     assert session.known_atlases()[0]["numbers"] == {"maps": 15, "icons": 0, "shots": 1}  # (its removed one left out)
 
 
-def test_cards_counted_another_way_are_counted_again(session, tmp_path, monkeypatch):
+def test_cards_counted_another_way_are_counted_again(session, tmp_path, monkeypatch, at_once):
     # (numbers kept from before every count was the same one: never shown again, counted again from the file)
     (tmp_path / "one").mkdir()
     path, _pts, _img = make_atlas(tmp_path / "one")
@@ -285,3 +302,29 @@ def test_deleting_an_atlas_waits_for_its_background_writes(session, tmp_path, mo
     assert result == [[]]  # (...and then deletes everything)
     session._write_thumb_now(path, canvas)  # (one still waiting afterwards writes nothing)
     assert not (path.parent / "atlas_files").exists()
+
+
+def test_a_card_whose_file_couldnt_be_read_is_read_again_later_never_zeros(session, tmp_path, monkeypatch, at_once):
+    # (a file being saved as it was read: zeros were kept as its count, never read again: CodeRabbit)
+    (tmp_path / "one").mkdir()
+    path, _pts, _img = make_atlas(tmp_path / "one")
+    session.remember_atlas(path)
+    real, busy = library.atlas_io.read_json, [True]
+
+    def read(p):
+        if busy[0]:
+            raise PermissionError("being saved")
+        return real(p)
+
+    clock = [1000.0]
+    monkeypatch.setattr(library.atlas_io, "read_json", read)
+    monkeypatch.setattr(library, "time", types.SimpleNamespace(monotonic=lambda: clock[0]))
+    assert session.atlases_payload()[0]["numbers"] is None
+    assert {"counted", "numbers"}.isdisjoint(session.known_atlases()[0])  # (no zeros kept as its count)
+    busy[0] = False
+    clock[0] += library.ATLAS_CARD_RETRY_S - 1
+    session.atlases_payload()  # (too soon: not read again)
+    assert "counted" not in session.known_atlases()[0]
+    clock[0] += 1
+    session.atlases_payload()  # read again
+    assert session.atlases_payload()[0]["numbers"] == {"maps": 15, "icons": 0, "shots": 1}

@@ -497,11 +497,14 @@ class QueryMixin:
         Returns:
             ("path", index), or None.
         """
-        N = self.V["nodes"]
-        node_ok = [self.node_shown(i, fl) for i in range(len(N))]
+        # one model throughout, the tiles' source taken once (read from the session part by part, a rebuild in
+        # between had its maps looked up in the next model: CodeRabbit)
+        src = self._source
+        N = src.V["nodes"]
+        node_ok = [self.node_shown(i, fl, src) for i in range(len(N))]
         q = np.array([x, y], float)
         best, bd = None, PICK_PATH_PX / max(z, 1e-9)
-        for k, p in enumerate(self.V["paths"]):
+        for k, p in enumerate(src.V["paths"]):
             if not self.path_shown(p, node_ok, fl):
                 continue
             # the line the map draws (its stored line as it is), joined to its maps where its ends stop short: the
@@ -881,10 +884,14 @@ class QueryMixin:
             (count and landmark: the map's tooltip, its rarity and kind.)
         """
         fl = self._flags()
-        N = self.V["nodes"]
-        ok = [self.node_shown(i, fl) for i in range(len(N))]
+        # one model throughout, the tiles' source taken once (read from the session part by part, a rebuild in
+        # between had its maps looked up in the next model: CodeRabbit)
+        src = self._source
+        V, D = src.V, src.D
+        N = V["nodes"]
+        ok = [self.node_shown(i, fl, src) for i in range(len(N))]
         marks: dict[int, int] = {}
-        for k, v in sorted(self.D.get("landmark_node", {}).items(), reverse=True):  # (the first one of a map kept)
+        for k, v in sorted(D.get("landmark_node", {}).items(), reverse=True):  # (the first one of a map kept)
             marks[v] = k
         nodes = []
         for i, n in enumerate(N):
@@ -899,10 +906,10 @@ class QueryMixin:
             }
             node["count"] = len(n.get("icons") or [])
             if i in marks:
-                node["landmark"] = {"kind": self.V["landmarks"][marks[i]]["kind"], "name": self.landmark_name(marks[i])}
+                node["landmark"] = {"kind": V["landmarks"][marks[i]]["kind"], "name": self.landmark_name(marks[i], src)}
             nodes.append(node)
         edges = []
-        for k, p in enumerate(self.V["paths"]):
+        for k, p in enumerate(V["paths"]):
             if self.path_shown(p, ok, fl):
                 e = {"a": p["a"], "b": p["b"], "id": k}  # (id: the hover tip finds a path drawn under the mouse)
                 if len(p.get("line") or []) > 2:

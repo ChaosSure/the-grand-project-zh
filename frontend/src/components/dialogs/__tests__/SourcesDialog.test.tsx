@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiError } from "@/api/Http";
 import { SourcesDialog } from "@/components/dialogs/SourcesDialog";
@@ -118,6 +118,36 @@ describe("SourcesDialog", () => {
 		useAppStore.getState().showSources([0, 0]);
 		renderWithApp(<SourcesDialog />, { "GET /api/sources": shots });
 		expect(await screen.findByRole("dialog")).toHaveClass("grid-rows-[auto_minmax(0,1fr)]");
+	});
+
+	it("the screenshot picked stays shown when a new model moves it to the other list (CodeRabbit)", async () => {
+		const a = {
+			name: "a.png",
+			w: 1920,
+			h: 1080,
+			px: 900,
+			py: 500,
+			exists: true,
+			found: false,
+			hud: false,
+			clear: false,
+		};
+		const b = { name: "b.png", w: 1920, h: 1080, px: 800, py: 400, exists: true, found: true, hud: false, clear: true };
+		let answer = [a, b];
+		useAppStore.getState().showSources([440, 200], 12);
+		const { user, queryClient } = renderWithApp(<SourcesDialog />, {
+			"GET /api/sources": () => answer,
+			"POST /api/log": { ok: true },
+		});
+		await screen.findByRole("img", { name: "b.png" }); // (the first clear one)
+		await user.click(screen.getByRole("button", { name: /a\.png/ }));
+		expect(screen.getByRole("img", { name: "a.png" })).toBeInTheDocument();
+		answer = [{ ...a, found: true, clear: true }, b]; // a new model: it shows the map clearly too
+		await act(() => queryClient.invalidateQueries({ queryKey: ["sources"] }));
+		await waitFor(() =>
+			expect(screen.getByRole("region", { name: "Shows the map clearly" })).toHaveTextContent(/a\.png/),
+		);
+		expect(screen.getByRole("img", { name: "a.png" })).toBeInTheDocument();
 	});
 
 	it("says when no screenshot covers the spot", async () => {

@@ -465,3 +465,25 @@ def test_a_maps_screenshots_read_across_an_atlas_switch_are_refused_never_a_mix(
     url = f"/api/sources?x={x}&y={y}&map=1" if ask == "sources" else "/api/info?kind=node&id=1"
     st, _h, body = call(srv, url)
     assert st == 409 and json.loads(body)["stale"]
+
+
+def test_a_read_that_fails_as_another_atlas_opens_is_refused_as_stale(app, monkeypatch):
+    # (its parts gone from under it, the read raised: a 500, never "the atlas changed": CodeRabbit)
+    srv, _pts = app
+    s = srv.session
+
+    def switch_then_fail(*_args):
+        with s._lock:
+            s._switch(s.atlas, s.path)  # another atlas opened while it was read
+        raise AttributeError("'NoneType' object has no attribute 'frame_R'")
+
+    monkeypatch.setattr(s, "sources", switch_then_fail)
+    st, _h, body = call(srv, "/api/sources?x=1&y=2&map=1")
+    assert st == 409 and json.loads(body)["stale"]
+
+    def bad(*_args):
+        raise ValueError("bad spot")
+
+    monkeypatch.setattr(s, "sources", bad)  # with the same atlas open: its own error
+    st, _h, body = call(srv, "/api/sources?x=1&y=2")
+    assert st == 400 and json.loads(body)["error"] == "bad spot"
