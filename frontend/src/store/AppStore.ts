@@ -5,6 +5,7 @@ import { isStale } from "@/api/Http";
 import type { Ghost } from "@/domain/adding/Ghost";
 import type { SavedRoute } from "@/domain/bookmarks/Bookmarks";
 import type { ResultRow } from "@/domain/find/SearchResult";
+import type { SourcesSpot } from "@/domain/find/Sources";
 import type { ItemInfo } from "@/domain/map/ItemInfo";
 import type { ReplayPlan } from "@/domain/replay/ReplayPlan";
 import type { Point } from "@/logic/Geo";
@@ -252,8 +253,9 @@ export interface AppStoreState {
 	editBookmark: (b: BookmarkEdit | null) => void;
 	groupEdit: GroupEdit | null;
 	editGroup: (g: GroupEdit | null) => void;
-	sources: Point | null;
-	showSources: (p: Point | null) => void;
+	/** The Screenshots window: its spot, and the map there (its own screenshots split: shown clearly, the rest). */
+	sources: SourcesSpot | null;
+	showSources: (at: Point | null, map?: number | null) => void;
 	deleteAtlas: string | null;
 	askDeleteAtlas: (json: string | null) => void;
 	/** The atlas (its .json file) the Re-check prompt asks about. */
@@ -452,7 +454,7 @@ export const useAppStore = create<AppStoreState>()((set) => ({
 	groupEdit: null,
 	editGroup: (groupEdit) => set({ groupEdit }),
 	sources: null,
-	showSources: (sources) => set({ sources }),
+	showSources: (at, map = null) => set({ sources: at ? { at, map } : null }),
 	deleteAtlas: null,
 	askDeleteAtlas: (deleteAtlas) => set({ deleteAtlas }),
 	recheckAtlas: null,

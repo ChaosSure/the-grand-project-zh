@@ -49,8 +49,9 @@ export interface ItemInfo {
 	links?: [number, number][][];
 	/** A map's landmark (a City on it...), changed from the map's menu: a click on a landmark selects its map. */
 	on_landmark?: OnLandmark;
-	/** The selected box's details (a map): the screenshots that show it of those that could (null: added by you), why
-	 * it is a map, the version of the last whole-atlas re-check (null: none), its state, its city biome. */
+	/** The selected box's details (a map): [the screenshots that show it clearly, all those of its area] (the box's
+	 * "Screenshots: 4/7", its Screenshots window's split), why it is a map, the version of the last whole-atlas re-check
+	 * (null: none), its state, its city biome. */
 	seen?: [number, number] | null;
 	reason?: string[];
 	detected?: string | null;

@@ -666,6 +666,27 @@ button[data-state="open"] .poe-hamburger {
 .poe-sep-unique {
 	background-image: url("../assets/poe/itemsseparatorunique.png");
 }
+/* a list's heading in a window (the Screenshots window's "Shows the map clearly"): the game's small capitals in gold, its
+   count in white at the right, a separator under it (user's pick from the mock-ups) */
+.poe-list-head {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 7px 8px 0;
+	color: var(--gold);
+	font-family: var(--game-font);
+	font-size: 14px;
+	font-variant: small-caps;
+	letter-spacing: 0.02em;
+}
+.poe-list-head b {
+	color: #ffffff;
+	font-weight: 400;
+}
+.poe-list-head + .poe-sep {
+	width: 92%;
+	margin: 3px auto 4px;
+}
 
 /* the game's text border (its atlas altar's), round dialogs and boxes: one frame image in nine parts */
 .poe-frame {

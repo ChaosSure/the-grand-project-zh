@@ -12,7 +12,7 @@ export const AppQueryKeys = {
 	bookmarks: ["bookmarks"] as const,
 	graph: ["graph"] as const,
 	recent: ["recent"] as const,
-	sources: (x: number, y: number) => ["sources", x, y] as const,
+	sources: (x: number, y: number, map: number | null) => ["sources", x, y, map] as const,
 	fs: (path: string, files: boolean) => ["fs", path, files] as const,
 	frames: ["frames"] as const,
 	heat: (upto: number | undefined) => ["heat", upto ?? -1] as const,

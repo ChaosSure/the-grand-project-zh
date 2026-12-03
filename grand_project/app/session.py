@@ -45,7 +45,7 @@ from .idle import IdleMixin
 from .keeping import KeepingMixin
 from .library import LibraryMixin
 from .mapimage import MapImageMixin, files_key
-from .model import view_model
+from .model import atlas_counts, view_model
 from .parts import Parts
 from .query import QueryMixin
 from .replay_data import ReplayMixin
@@ -249,6 +249,14 @@ class AtlasSession(
         except Exception as e:
             LOG.exception(f"could not read atlas {p}")
             raise ValueError(f"could not read {p}: {e}") from e
+        # its maps for the opening line, counted as the top bar counts them (atlas_counts: it said every map the
+        # check ever listed, removed ones too: 14135 where the top bar said 9063). Here, while no one else has this
+        # atlas: once it is the open one, a job may change it, and its model is built under the lock for that
+        try:
+            maps = f", {atlas_counts(view_model(atlas))['maps']} maps"
+        except Exception:  # (left out: the model's own build after the switch fails too, and says why)
+            LOG.exception(f"could not count the maps of {p}")
+            maps = ""
         switching = self.path is None or p.resolve() != self.path.resolve()
         # the open atlas's background work stops first (auto-add restarts below; Fix seams' result would be for the
         # atlas object read before, also when the same file is opened again). Not for the app's start (expect_gen):
@@ -279,8 +287,7 @@ class AtlasSession(
             self.set_setting("last_atlas", str(p), save=False)
             if before.scope and before.scope != now.scope:
                 self.events.log(f"switched to atlas {name}", before.scope)
-        maps = len((atlas.final or {}).get("nodes", []))
-        self.events.log(f"opened atlas {name} ({p}): {len(atlas.frames)} screenshots, {maps} maps", now.scope)
+        self.events.log(f"opened atlas {name} ({p}): {len(atlas.frames)} screenshots{maps}", now.scope)
         self.say_update(now.scope)  # (an update just put in place: its line where the Log tab can show it)
         if atlas.frames and atlas.final is None:
             self.events.log("this atlas predates the atlas-wide check: running it now")
@@ -567,8 +574,10 @@ class AtlasSession(
             D["icon_pts"] = icon_rows(V["nodes"], V["icons"], D["icon_node"]) if V["icons"] else np.zeros((0, 2))
             D["footprints"] = [core.footprint(self.atlas, f) for f in self.atlas.frames] if self.atlas else []
             D["landmark_node"] = landmark_nodes(V["nodes"], V["landmarks"], D["locked"])
+            D["clear"] = self.clear_counts(V["nodes"])  # (the screenshots that show each map clearly: Find's 2+)
             self.V, self.D = V, D
             self.model_version += 1
+            self.note_numbers()  # (its Saved atlases card says what the top bar says, in the same locked step)
             # screenshots added while the replay is open: replanned in the same locked step (checked apart, a
             # close between the check and the replan made the rebuild fail after it said the model was ready,
             # CodeRabbit)
@@ -587,14 +596,14 @@ class AtlasSession(
         """
         if self.atlas is None or self.path is None:
             return None
-        N = self.V["nodes"]
+        counts = atlas_counts(self.V)  # (the one count: the Saved atlases card says the same, atlas_numbers)
         return {
             "name": self.path.stem if self.path.stem != "atlas" else self.path.parent.name,
             "path": str(self.path),
-            "maps": sum(1 for n in N if n["status"] != "removed"),
-            "icons": len(self.V["icons"]),
+            "maps": counts["maps"],
+            "icons": counts["icons"],
             "shots": len(self.atlas.frames),
-            "landmarks": sum(1 for lm in self.V["landmarks"] if not lm["status"].startswith("removed")),
+            "landmarks": counts["landmarks"],
             "bookmarks": len(self.atlas.bookmarks),
         }
 

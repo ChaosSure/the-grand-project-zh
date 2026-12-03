@@ -433,3 +433,57 @@ def test_the_start_line_names_the_release_in_a_player_release(tmp_path, monkeypa
     assert srv.shown_version() == "release 1.3.1"
     monkeypatch.setattr(rc_paths, "CHANNEL", "internal")
     assert srv.shown_version() == f"v{srv.VERSION}"
+
+
+def test_screenshots_of_a_map_over_http(app):
+    # (with map=: that map's own, which show it clearly; without, the spot's area alone: user's split)
+    srv, pts = app
+    x, y = pts[1]
+    shots = json.loads(call(srv, f"/api/sources?x={x}&y={y}&map=1")[2])
+    assert [set(f) >= {"found", "clear"} for f in shots] == [True]
+    plain = json.loads(call(srv, f"/api/sources?x={x}&y={y}")[2])
+    assert plain and all("clear" not in f for f in plain)
+    st, _h, body = call(srv, f"/api/sources?x={x}&y={y}&map=one")
+    assert st == 400 and json.loads(body)["error"] == "map must be a number"
+
+
+@pytest.mark.parametrize("ask", ["sources", "info"])
+def test_a_maps_screenshots_read_across_an_atlas_switch_are_refused_never_a_mix(app, monkeypatch, ask):
+    # (its node from one atlas, the screenshots from the next: refused, as every read of more than one part is)
+    srv, pts = app
+    s = srv.session
+    real = getattr(s, ask)
+
+    def switching(*args):
+        out = real(*args)
+        with s._lock:
+            s._switch(s.atlas, s.path)  # another atlas opened while it was read
+        return out
+
+    monkeypatch.setattr(s, ask, switching)
+    x, y = pts[1]
+    url = f"/api/sources?x={x}&y={y}&map=1" if ask == "sources" else "/api/info?kind=node&id=1"
+    st, _h, body = call(srv, url)
+    assert st == 409 and json.loads(body)["stale"]
+
+
+def test_a_read_that_fails_as_another_atlas_opens_is_refused_as_stale(app, monkeypatch):
+    # (its parts gone from under it, the read raised: a 500, never "the atlas changed": CodeRabbit)
+    srv, _pts = app
+    s = srv.session
+
+    def switch_then_fail(*_args):
+        with s._lock:
+            s._switch(s.atlas, s.path)  # another atlas opened while it was read
+        raise AttributeError("'NoneType' object has no attribute 'frame_R'")
+
+    monkeypatch.setattr(s, "sources", switch_then_fail)
+    st, _h, body = call(srv, "/api/sources?x=1&y=2&map=1")
+    assert st == 409 and json.loads(body)["stale"]
+
+    def bad(*_args):
+        raise ValueError("bad spot")
+
+    monkeypatch.setattr(s, "sources", bad)  # with the same atlas open: its own error
+    st, _h, body = call(srv, "/api/sources?x=1&y=2")
+    assert st == 400 and json.loads(body)["error"] == "bad spot"

@@ -52,10 +52,22 @@ describe("MapMenu", () => {
 		expect(useAppStore.getState().bookmarkEdit).toMatchObject({ id: null, x: 1, y: 2, group: "Other" });
 	});
 
-	it("shows the screenshots of the spot", async () => {
+	it("shows the screenshots of the spot: on no map its area alone", async () => {
 		const { user } = menu(null);
 		await user.click(screen.getByRole("menuitem", { name: "Screenshots of this spot" }));
-		expect(useAppStore.getState().sources).toEqual([1, 2]);
+		expect(useAppStore.getState().sources).toEqual({ at: [1, 2], map: null });
+	});
+
+	it("on a map: its own screenshots, from its spot (split into clear and the rest of its area, as its box's: user)", async () => {
+		const { user } = menu({ ...nodeInfo, kind: "node" });
+		await user.click(screen.getByRole("menuitem", { name: "Screenshots of this spot" }));
+		expect(useAppStore.getState().sources).toEqual({ at: [nodeInfo.x, nodeInfo.y], map: nodeInfo.id });
+	});
+
+	it("on a bookmark: the screenshots of its own spot (its pin is drawn above it: app check)", async () => {
+		const { user } = menu(bookmark);
+		await user.click(screen.getByRole("menuitem", { name: "Screenshots of this spot" }));
+		expect(useAppStore.getState().sources).toEqual({ at: [bookmark.x, bookmark.y], map: null });
 	});
 
 	it("on a map: its tip on top of the menu (user: the tip and the menu, a small left-click + gear)", async () => {

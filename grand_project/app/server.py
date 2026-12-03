@@ -216,6 +216,34 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(data, default=_jsonable).encode(), "application/json",
                    {"Cache-Control": "no-store"})  # fmt: skip
 
+    def _json_of_one_atlas(self, make) -> None:
+        """Send what `make()` reads of the open atlas, all of it from one atlas, stamped with it.
+
+        A read that doesn't take the session lock (a job placing screenshots holds it for long) and reads more than
+        one part (the Keep copies prompt's counts, the timelapse's plan, a map's screenshots: its node and the atlas's
+        screenshots): another atlas opened while it was read is refused (the page asks again), never a mix
+        (CodeRabbit; one check for every such read: user's rule, shared systems).
+
+        Args:
+            make: Returns the JSON-able answer.
+
+        Raises:
+            StaleAtlas: Another atlas was opened while it was read.
+        """
+        gen = self.S.generation
+        try:
+            out = make()
+        except Exception:
+            # (the atlas closed or another opened while it was read, its parts gone from under it: refused as that,
+            # not a 500; with the same atlas open the error is its own: CodeRabbit)
+            if self.S.generation != gen:
+                raise StaleAtlas() from None
+            raise
+        if self.S.generation != gen:
+            raise StaleAtlas()
+        self._resp_gen = gen
+        self._json(out)
+
     def _bytes(self, data: bytes | None, ctype: str, cache: bool = True) -> None:
         """Send binary data (204 when None).
 
@@ -596,12 +624,7 @@ class Handler(BaseHTTPRequestHandler):
     @route("GET", "/api/atlas/keep-info")
     def get_keep_info(self, q) -> None:
         """What the "Keep copies" prompt says about the open atlas (its screenshots' copies: app/keeping.py)."""
-        gen = self.S.generation
-        info = self.S.keep_info()
-        if self.S.generation != gen:  # another atlas opened while it was counted: refused, never a mix (CodeRabbit)
-            raise StaleAtlas()
-        self._resp_gen = gen
-        self._json(info)
+        self._json_of_one_atlas(self.S.keep_info)
 
     @route("POST", "/api/atlas/keep")
     def post_keep(self, q) -> None:
@@ -812,8 +835,9 @@ class Handler(BaseHTTPRequestHandler):
 
     @route("GET", "/api/info")
     def get_info(self, q) -> None:
-        """An item's details."""
-        self._json(self.S.info(q.get("kind", [""])[0], _num(q, "id", cast=int)))
+        """An item's details (a map's screenshots counted from its atlas's, one atlas: _json_of_one_atlas)."""
+        kind, i = q.get("kind", [""])[0], _num(q, "id", cast=int)
+        self._json_of_one_atlas(lambda: self.S.info(kind, i))
 
     @route("GET", "/api/search")
     def get_search(self, q) -> None:
@@ -832,8 +856,9 @@ class Handler(BaseHTTPRequestHandler):
 
     @route("GET", "/api/sources")
     def get_sources(self, q) -> None:
-        """The screenshots that show a spot."""
-        self._json(self.S.sources(_num(q, "x"), _num(q, "y")))
+        """The screenshots that show a spot; with map=, those of that map (which show it clearly, the rest)."""
+        x, y, node = _num(q, "x"), _num(q, "y"), (_num(q, "map", cast=int) if "map" in q else None)
+        self._json_of_one_atlas(lambda: self.S.sources(x, y, node))
 
     @route("GET", r"/api/screenshot/(?P<name>[^/]+)")
     def get_screenshot(self, q, name) -> None:
@@ -1064,12 +1089,7 @@ class Handler(BaseHTTPRequestHandler):
     @route("GET", "/api/replay")
     def get_replay(self, q) -> None:
         """The open timelapse's plan, null when none is open (a page loaded meanwhile brings it back)."""
-        gen = self.S.generation
-        plan = self.S.replay_now()
-        if self.S.generation != gen:  # another atlas opened while it was read: refused, never a mix (CodeRabbit)
-            raise StaleAtlas()
-        self._resp_gen = gen
-        self._json(plan)
+        self._json_of_one_atlas(self.S.replay_now)
 
     @route("PATCH", "/api/replay")
     def patch_replay(self, q) -> None:
