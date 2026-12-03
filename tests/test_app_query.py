@@ -291,3 +291,60 @@ def test_a_maps_screenshots_split_into_clear_ones_and_the_rest_of_its_area(tmp_p
         assert info["seen"] == [0, len(s.sources(1500.0, 1000.0))] and info["added"]
     finally:
         s.shutdown()
+
+
+def _hud_atlas(tmp_path):
+    """make_atlas with two screenshots of the same view, and three maps: one both show clearly (#1), one under the HUD
+    in both (found there by detection anyway), one under the HUD detection missed; its Vaal city found in 1 of 1."""
+    import json
+
+    from grand_project import core
+
+    path, pts, _img = make_atlas(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    frame = data["frames"][0]
+    data["frames"].append({**frame, "name": "b", "path": str(tmp_path / "b.png")})
+    H = core.screen_to_atlas(np.array(frame["M"], float), core.Atlas.frame_R(frame))
+    grid = np.array([[x, y] for y in range(20, 1080, 40) for x in range(20, 1920, 40)], float)
+    hx, hy = core.persp(H, grid[core.on_hud_mask(grid, frame["w"], frame["h"])][:1])[0]
+    nodes = data["final"]["nodes"]
+    nodes[1]["frames"] = ["a", "b"]
+    nodes.append({**nodes[1], "id": len(nodes), "x": float(hx), "y": float(hy), "frames": ["a", "b"]})
+    nodes.append({**nodes[1], "id": len(nodes), "x": float(hx) + 1, "y": float(hy), "frames": []})
+    data["final"]["landmarks"][0].update(n=1, could=1)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path, len(nodes) - 2, len(nodes) - 1
+
+
+def test_finds_2_plus_filter_and_a_maps_reasons_count_the_screenshots_that_show_it_clearly(tmp_path):
+    # (app check: Find's "only what 2+ screenshots show" and "confirmed by several screenshots" counted detection's own,
+    # the HUD over the map too, while its box said "Screenshots: 0/2"; one count, user's rule)
+    path, hud, _missed = _hud_atlas(tmp_path)
+    s = AtlasSession(settings={}, worker=False)
+    try:
+        s.open_atlas(path)
+        assert s.D["clear"][1] == 2 and s.D["clear"][hud] == 0
+        assert s.info("node", hud)["seen"] == [0, 2]
+        s.set_ui_settings({"multi_only": True})
+        shown = {n["id"] for n in s.graph()["nodes"]}
+        assert 1 in shown and hud not in shown  # (found in 2, under the HUD in both: shows clearly in none)
+        assert "confirmed by several screenshots" in s.info("node", 1)["reason"]
+        assert "confirmed by detection, though no screenshot shows it clearly" in s.info("node", hud)["reason"]
+        # its city's own line: how often detection found it, not "of" the check's own count ("1 of 1" by "Seen: 1 of 2")
+        lines = s.info("landmark", 0)["lines"]
+        assert "found in 1 screenshot(s)" in lines and not any(" of 1 screenshot" in ln for ln in lines)
+    finally:
+        s.shutdown()
+
+
+def test_a_maps_screenshots_say_the_hud_whenever_it_covers_its_spot(tmp_path):
+    # (app check: detection missed a map under the HUD, and the window said "not found": the HUD is why)
+    path, hud, missed = _hud_atlas(tmp_path)
+    s = AtlasSession(settings={}, worker=False)
+    try:
+        s.open_atlas(path)
+        assert {(f["found"], f["hud"], f["clear"]) for f in s.sources(0, 0, hud)} == {(True, True, False)}
+        assert {(f["found"], f["hud"], f["clear"]) for f in s.sources(0, 0, missed)} == {(False, True, False)}
+        assert {(f["found"], f["hud"], f["clear"]) for f in s.sources(0, 0, 1)} == {(True, False, True)}
+    finally:
+        s.shutdown()

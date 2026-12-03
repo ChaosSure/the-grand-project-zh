@@ -7,15 +7,16 @@ export interface ShotGroup {
 }
 
 /** The Screenshots window's lists (user's split). Of a map: those that show it clearly (detection saw it, no HUD over
- * its spot), then the rest of its area, each saying why it isn't one (2's list, user: no screenshot twice). A spot on
- * no map: its area alone, one count. Each list best view first, as the app sends them. */
+ * its spot), then the rest of its area, each saying why it isn't one: the HUD over it (detection missed it there too,
+ * or saw it under the HUD), else not found (2's list, user: no screenshot twice). A spot on no map: its area alone, one
+ * count. Each list best view first, as the app sends them. */
 export function screenshotGroups(shots: SourceShot[], onMap: boolean): ShotGroup[] {
 	if (!onMap) return [{ title: "Covers the area", rows: shots.map((shot) => ({ shot, why: null })) }];
 	return [
 		{ title: "Shows the map clearly", rows: shots.filter((s) => s.clear).map((shot) => ({ shot, why: null })) },
 		{
 			title: "Also in the area",
-			rows: shots.filter((s) => !s.clear).map((shot) => ({ shot, why: shot.found ? "under the HUD" : "not found" })),
+			rows: shots.filter((s) => !s.clear).map((shot) => ({ shot, why: shot.hud ? "under the HUD" : "not found" })),
 		},
 	];
 }

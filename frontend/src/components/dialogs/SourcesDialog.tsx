@@ -25,13 +25,14 @@ export function SourcesDialog() {
 	const order = groups.flatMap((g) => g.rows);
 	const shot = order[k]?.shot;
 	const pick = (i: number) => {
+		if (i === k) return; // (the one shown: nothing changes, no line; app check)
 		setK(i);
 		const r = order[i];
 		if (r) logOnPage(app, [`${title}: showed ${r.shot.name}${r.why ? ` (${r.why})` : ""}`]);
 	};
 	return (
 		<Dialog open onOpenChange={(open) => !open && close(null)}>
-			<DialogContent className="h-[80vh] sm:max-w-6xl">
+			<DialogContent className="h-[80vh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-6xl">
 				<DialogHeader>
 					<DialogTitle>{title}</DialogTitle>
 				</DialogHeader>
@@ -43,7 +44,7 @@ export function SourcesDialog() {
 				)}
 				{order.length > 0 && (
 					<div className="flex min-h-0 flex-1 gap-3">
-						<div className="w-58 shrink-0 overflow-y-auto rounded border text-sm">
+						<div className="w-72 shrink-0 overflow-y-auto rounded border text-sm">
 							{groups.map((g) => (
 								<section key={g.title} aria-label={g.title}>
 									<div className="poe-list-head">
@@ -64,6 +65,7 @@ export function SourcesDialog() {
 															r.why && "text-muted-foreground",
 															i === k && "bg-accent text-gold",
 														)}
+														title={r.why ? `${r.shot.name} (${r.why})` : r.shot.name}
 														onClick={() => pick(i)}
 													>
 														<span className="min-w-0 flex-1 truncate">{r.shot.name}</span>

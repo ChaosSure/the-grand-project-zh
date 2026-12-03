@@ -114,9 +114,14 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 				) : (
 					<DropdownMenuItem onSelect={() => s.editBookmark(newBookmark(null, at))}>Add bookmark here…</DropdownMenuItem>
 				)}
-				{/* (on a map: its own screenshots, from its spot, as its box's Screenshots; user's split) */}
+				{/* (on a map: its own screenshots, from its spot, as its box's Screenshots; user's split. On a bookmark: its
+				    own spot, as its box's: its pin is drawn above it, the click's spot was off, app check) */}
 				<DropdownMenuItem
-					onSelect={() => (hit?.kind === "node" ? s.showSources([hit.x, hit.y], hit.id) : s.showSources(at))}
+					onSelect={() =>
+						hit?.kind === "node"
+							? s.showSources([hit.x, hit.y], hit.id)
+							: s.showSources(hit?.kind === "bookmark" ? [hit.x, hit.y] : at)
+					}
 				>
 					Screenshots of this spot
 				</DropdownMenuItem>

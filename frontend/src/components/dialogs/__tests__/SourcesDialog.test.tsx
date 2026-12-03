@@ -40,10 +40,10 @@ describe("SourcesDialog", () => {
 	it("a map: those that show it clearly, then the rest of its area with why; it opens on the first clear one (user)", async () => {
 		// (as the app sends them, best view first: the best one has the map under the HUD)
 		const ofMap = [
-			{ name: "hud.png", w: 1920, h: 1080, px: 960, py: 540, exists: true, found: true, clear: false },
-			{ name: "clear1.png", w: 1920, h: 1080, px: 900, py: 500, exists: true, found: true, clear: true },
-			{ name: "missed.png", w: 1920, h: 1080, px: 100, py: 900, exists: true, found: false, clear: false },
-			{ name: "clear2.png", w: 1920, h: 1080, px: 800, py: 400, exists: true, found: true, clear: true },
+			{ name: "hud.png", w: 1920, h: 1080, px: 960, py: 540, exists: true, found: true, hud: true, clear: false },
+			{ name: "clear1.png", w: 1920, h: 1080, px: 900, py: 500, exists: true, found: true, hud: false, clear: true },
+			{ name: "missed.png", w: 1920, h: 1080, px: 100, py: 900, exists: true, found: false, hud: false, clear: false },
+			{ name: "clear2.png", w: 1920, h: 1080, px: 800, py: 400, exists: true, found: true, hud: false, clear: true },
 		];
 		useAppStore.getState().showSources([440, 200], 12);
 		const { user, calls } = renderWithApp(<SourcesDialog />, {
@@ -77,12 +77,47 @@ describe("SourcesDialog", () => {
 
 	it("a map no screenshot shows clearly says so, and opens on the first of its area", async () => {
 		const ofMap = [
-			{ name: "missed.png", w: 1920, h: 1080, px: 100, py: 900, exists: true, found: false, clear: false },
+			{ name: "missed.png", w: 1920, h: 1080, px: 100, py: 900, exists: true, found: false, hud: false, clear: false },
 		];
 		useAppStore.getState().showSources([440, 200], 12);
 		renderWithApp(<SourcesDialog />, { "GET /api/sources": ofMap });
 		expect(await screen.findByRole("img", { name: "missed.png" })).toBeInTheDocument();
 		expect(screen.getByRole("region", { name: "Shows the map clearly" })).toHaveTextContent(/0none$/);
+	});
+
+	const twoShots = [
+		{ name: "clear1.png", w: 1920, h: 1080, px: 900, py: 500, exists: true, found: true, hud: false, clear: true },
+		{ name: "hud.png", w: 1920, h: 1080, px: 960, py: 40, exists: true, found: false, hud: true, clear: false },
+	];
+
+	it("a name is whole on hover, with why (app check: the end that tells them apart was cut)", async () => {
+		useAppStore.getState().showSources([440, 200], 12);
+		renderWithApp(<SourcesDialog />, { "GET /api/sources": twoShots });
+		await screen.findByRole("img", { name: "clear1.png" });
+		expect(screen.getByRole("button", { name: /hud\.png/ })).toHaveAttribute("title", "hud.png (under the HUD)");
+		expect(screen.getByRole("button", { name: "clear1.png" })).toHaveAttribute("title", "clear1.png");
+	});
+
+	it("the one shown picked again writes no line (app check: nothing changes)", async () => {
+		useAppStore.getState().showSources([440, 200], 12);
+		const { user, calls } = renderWithApp(<SourcesDialog />, {
+			"GET /api/sources": twoShots,
+			"POST /api/log": { ok: true },
+		});
+		await screen.findByRole("img", { name: "clear1.png" });
+		await user.click(screen.getByRole("button", { name: "clear1.png" })); // (already shown)
+		await user.click(screen.getByRole("button", { name: /hud\.png/ }));
+		await waitFor(() =>
+			expect(calls.filter((c) => c.path === "/api/log").map((c) => c.body)).toEqual([
+				{ lines: ["Screenshots of 440, 200: showed hud.png (under the HUD)"] },
+			]),
+		);
+	});
+
+	it("the title's row is as tall as the title: the lists and the picture take the rest (app check: empty space)", async () => {
+		useAppStore.getState().showSources([0, 0]);
+		renderWithApp(<SourcesDialog />, { "GET /api/sources": shots });
+		expect(await screen.findByRole("dialog")).toHaveClass("grid-rows-[auto_minmax(0,1fr)]");
 	});
 
 	it("says when no screenshot covers the spot", async () => {

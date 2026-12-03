@@ -64,6 +64,12 @@ describe("MapMenu", () => {
 		expect(useAppStore.getState().sources).toEqual({ at: [nodeInfo.x, nodeInfo.y], map: nodeInfo.id });
 	});
 
+	it("on a bookmark: the screenshots of its own spot (its pin is drawn above it: app check)", async () => {
+		const { user } = menu(bookmark);
+		await user.click(screen.getByRole("menuitem", { name: "Screenshots of this spot" }));
+		expect(useAppStore.getState().sources).toEqual({ at: [bookmark.x, bookmark.y], map: null });
+	});
+
 	it("on a map: its tip on top of the menu (user: the tip and the menu, a small left-click + gear)", async () => {
 		const withIcons = {
 			...nodeInfo,

@@ -1,5 +1,5 @@
 /** A screenshot that shows a spot (px, py: the spot in its pixels). Of a map: found, detection saw the map in it;
- * clear, found and the game's HUD doesn't cover its spot (the map shows clearly in it: user's split). */
+ * hud, the game's HUD covers its spot; clear, found and no HUD over it (the map shows clearly in it: user's split). */
 export interface SourceShot {
 	name: string;
 	w: number;
@@ -8,6 +8,7 @@ export interface SourceShot {
 	py: number;
 	exists: boolean;
 	found?: boolean;
+	hud?: boolean;
 	clear?: boolean;
 }
 

@@ -574,6 +574,7 @@ class AtlasSession(
             D["icon_pts"] = icon_rows(V["nodes"], V["icons"], D["icon_node"]) if V["icons"] else np.zeros((0, 2))
             D["footprints"] = [core.footprint(self.atlas, f) for f in self.atlas.frames] if self.atlas else []
             D["landmark_node"] = landmark_nodes(V["nodes"], V["landmarks"], D["locked"])
+            D["clear"] = self.clear_counts(V["nodes"])  # (the screenshots that show each map clearly: Find's 2+)
             self.V, self.D = V, D
             self.model_version += 1
             self.note_numbers()  # (its Saved atlases card says what the top bar says, in the same locked step)

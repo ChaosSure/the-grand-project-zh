@@ -225,7 +225,11 @@ class QueryMixin:
                     {
                         # (no count of the screenshots that show it here: "Seen" says it, the one split; "1 of 2" said
                         # the check's own, which leaves out the screenshots' edges)
-                        "confirmed": "confirmed by several screenshots",
+                        "confirmed": (
+                            "confirmed by several screenshots"
+                            if clear >= 2
+                            else f"confirmed by detection, though {clear or 'no'} screenshot shows it clearly"
+                        ),
                         "icon": "confirmed by its icon",
                         "single": "only one screenshot found it",
                         "disputed": "only one screenshot found it, kept: a path reaches it",
@@ -389,7 +393,8 @@ class QueryMixin:
             ["added by you"]
             if lm.get("added")
             else [
-                f"found in {n_seen} of {lm.get('could', n_seen)} screenshot(s)",
+                # (not "of" the check's own count: its map's "Seen: 1 of 2" said another, app check)
+                f"found in {n_seen} screenshot(s)",
                 f"confidence {lm.get('conf', 1.0):.2f}, detected by {lm.get('source', 'you')}",
             ]
         )
@@ -493,7 +498,7 @@ class QueryMixin:
             ("path", index), or None.
         """
         N = self.V["nodes"]
-        node_ok = [self.node_shown(n, fl) for n in N]
+        node_ok = [self.node_shown(i, fl) for i in range(len(N))]
         q = np.array([x, y], float)
         best, bd = None, PICK_PATH_PX / max(z, 1e-9)
         for k, p in enumerate(self.V["paths"]):
@@ -747,12 +752,51 @@ class QueryMixin:
         """
         out = []
         for f in self.atlas.frames if self.atlas else []:
-            H = core.screen_to_atlas(np.array(f["M"], float), self.atlas.frame_R(f))
-            p = core.persp(np.linalg.inv(H), [[x, y]])[0]
-            if 0 <= p[0] < f["w"] and 0 <= p[1] < f["h"]:
-                out.append((f, float(p[0]), float(p[1])))
+            sp, inside = self._in_shot(f, [[x, y]])
+            if inside[0]:
+                out.append((f, float(sp[0, 0]), float(sp[0, 1])))
         out.sort(key=lambda t: max(abs(t[1] / t[0]["w"] - 0.5), abs(t[2] / t[0]["h"] - 0.5)))
         return out
+
+    def _in_shot(self, f: dict, pts) -> tuple[np.ndarray, np.ndarray]:
+        """Where atlas points fall in a screenshot: the one test of which screenshots show a spot (frames_at, and
+        clear_counts for every map at once).
+
+        Args:
+            f: A placed screenshot's record.
+            pts: Atlas points, anything numpy reshapes to (n, 2).
+
+        Returns:
+            (their px (n, 2), whether its picture covers each (n,)).
+        """
+        H = core.screen_to_atlas(np.array(f["M"], float), self.atlas.frame_R(f))
+        sp = core.persp(np.linalg.inv(H), np.asarray(pts, float).reshape(-1, 2))
+        return sp, (sp[:, 0] >= 0) & (sp[:, 0] < f["w"]) & (sp[:, 1] >= 0) & (sp[:, 1] < f["h"])
+
+    def clear_counts(self, nodes: list[dict]) -> list[int]:
+        """Count, for every map at once, the screenshots that show it clearly: shots_at's split (found there, its
+        picture covers the spot, no HUD over it).
+
+        Find's "only what 2+ screenshots show" counts these, as the box's "Screenshots: 4/7" does (one count, user's
+        rule: it counted detection's own, the screenshots with the HUD over the map too).
+
+        Args:
+            nodes: The model's map nodes.
+
+        Returns:
+            One count per map node, in their order.
+        """
+        found_in: dict[str, list[int]] = {}
+        for i, n in enumerate(nodes):
+            for name in set(n.get("frames") or []):
+                found_in.setdefault(name, []).append(i)
+        counts = np.zeros(len(nodes), int)
+        for f in self.atlas.frames if self.atlas else []:
+            idx = found_in.get(f["name"])
+            if idx:
+                sp, inside = self._in_shot(f, [[nodes[i]["x"], nodes[i]["y"]] for i in idx])
+                np.add.at(counts, idx, inside & ~_on_hud(f, sp))
+        return counts.tolist()
 
     def shots_at(self, x: float, y: float, node: dict | None = None) -> list[dict]:
         """Find the screenshots that show a spot, best view first, and on a map which of them show it clearly.
@@ -769,7 +813,8 @@ class QueryMixin:
                 map.
 
         Returns:
-            [{"name", "w", "h", "px", "py" (the spot in its px), "exists"}], with "found" and "clear" on a map.
+            [{"name", "w", "h", "px", "py" (the spot in its px), "exists"}]; on a map also "found", "hud" (the HUD
+            over its spot) and "clear".
         """
         found = set(node.get("frames") or []) if node is not None else None
         out = []
@@ -783,9 +828,9 @@ class QueryMixin:
                 "exists": self.atlas.has_picture(f["path"]),
             }
             if found is not None:
-                shot["found"] = f["name"] in found
-                hud = bool(core.on_hud_mask(np.array([[px, py]]), f["w"], f["h"])[0])
-                shot["clear"] = shot["found"] and not hud
+                # (the HUD said too when detection missed it: it is why, app check)
+                shot["found"], shot["hud"] = f["name"] in found, bool(_on_hud(f, np.array([[px, py]]))[0])
+                shot["clear"] = shot["found"] and not shot["hud"]
             out.append(shot)
         return out
 
@@ -837,7 +882,7 @@ class QueryMixin:
         """
         fl = self._flags()
         N = self.V["nodes"]
-        ok = [self.node_shown(n, fl) for n in N]
+        ok = [self.node_shown(i, fl) for i in range(len(N))]
         marks: dict[int, int] = {}
         for k, v in sorted(self.D.get("landmark_node", {}).items(), reverse=True):  # (the first one of a map kept)
             marks[v] = k
@@ -864,6 +909,19 @@ class QueryMixin:
                     e["line"] = p["line"]
                 edges.append(e)
         return {"nodes": nodes, "edges": edges}
+
+
+def _on_hud(f: dict, sp: np.ndarray) -> np.ndarray:
+    """Tell which screen points of a screenshot the game's HUD covers (a map there doesn't show clearly).
+
+    Args:
+        f: A placed screenshot's record.
+        sp: Points in its px, (n, 2).
+
+    Returns:
+        (n,) bool.
+    """
+    return core.on_hud_mask(sp, f["w"], f["h"])
 
 
 def _pkind(label: str) -> str:
