@@ -26,7 +26,7 @@ from grand_project import builder, core
 from grand_project import fileio as atlas_io
 from grand_project import logs as atlas_log
 
-from .constants import ATLAS_CARD_COUNTING, ATLAS_CARD_RETRY_S, ATLAS_THUMB, FS_LIST_MAX
+from .constants import ATLAS_CARD_COUNTING, ATLAS_CARD_RETRY_MAX_S, ATLAS_CARD_RETRY_S, ATLAS_THUMB, FS_LIST_MAX
 from .model import atlas_counts, view_model_of
 
 LOG = atlas_log.get("app")
@@ -246,16 +246,52 @@ class LibraryMixin:
                     "thumb": thumb_file(a["json"]).exists(),
                 }
             )
-        with ATLAS_LIST_LOCK:  # (the reader drops what it couldn't read: it is changed there too)
-            reading = self.__dict__.setdefault("_atl_reading", set())
-            failed = self.__dict__.setdefault("_atl_failed", {})  # path -> when its file couldn't be read
-            now = time.monotonic()
-            due = [j for j in missing if now - failed.get(j, -ATLAS_CARD_RETRY_S) >= ATLAS_CARD_RETRY_S]
-            todo = [j for j in due if j not in reading]
-            reading.update(todo)
+        with ATLAS_LIST_LOCK:
+            todo = self._claim_card_reads(missing)
         if todo:
             threading.Thread(target=self._read_numbers, args=(todo,), daemon=True).start()
         return out
+
+    def _card_wait(self, jp: str) -> float:
+        """How long a card whose file couldn't be read waits before it is read again (under ATLAS_LIST_LOCK).
+
+        Args:
+            jp: The atlas file.
+
+        Returns:
+            ATLAS_CARD_RETRY_S, doubled with each failure in a row, at most ATLAS_CARD_RETRY_MAX_S.
+        """
+        tries = self.__dict__.setdefault("_atl_failed", {}).get(jp, (0.0, 1))[1]
+        return min(ATLAS_CARD_RETRY_S * 2 ** (tries - 1), ATLAS_CARD_RETRY_MAX_S)
+
+    def _claim_card_reads(self, paths: list[str]) -> list[str]:
+        """Pick the cards to read now among those still to count, and mark them being read (under ATLAS_LIST_LOCK):
+        none read already, a failed one only once its wait is over (the page's refresh and the retry timer alike).
+
+        Args:
+            paths: Atlas files whose cards lack their numbers.
+
+        Returns:
+            The ones to read now.
+        """
+        reading = self.__dict__.setdefault("_atl_reading", set())
+        failed = self.__dict__.setdefault("_atl_failed", {})  # path -> (when its file couldn't be read, tries in a row)
+        now = time.monotonic()
+        todo = [j for j in paths if j not in reading and (j not in failed or now - failed[j][0] >= self._card_wait(j))]
+        reading.update(todo)
+        return todo
+
+    def _retry_cards(self) -> None:
+        """Read again the cards whose files couldn't be read, their wait over (a timer: an idle page asks for the cards
+        no more, and they stayed blank until something else did: CodeRabbit)."""
+        if getattr(self, "_closing", False):
+            return
+        with ATLAS_LIST_LOCK:
+            todo = self._claim_card_reads(
+                [a["json"] for a in self.known_atlases() if a.get("counted") != ATLAS_CARD_COUNTING]
+            )
+        if todo:
+            self._read_numbers(todo)
 
     def _read_numbers(self, paths: list[str]) -> None:
         """Read the numbers (and make the card picture) of atlases not opened since cards existed (background).
@@ -277,12 +313,17 @@ class LibraryMixin:
             except Exception:
                 LOG.warning(f"could not read atlas {jp} for its card", exc_info=True)
             with ATLAS_LIST_LOCK:
+                self.__dict__.setdefault("_atl_reading", set()).discard(jp)
+                failed = self.__dict__.setdefault("_atl_failed", {})
                 if numbers is None:
-                    # read again later (a file being saved): zeros kept as its count, it was never read again
-                    # (CodeRabbit); not at once (a broken file read at every refresh of the cards)
-                    self.__dict__.setdefault("_atl_failed", {})[jp] = time.monotonic()
-                    self.__dict__.setdefault("_atl_reading", set()).discard(jp)
+                    # read again later, by a timer of its own (a file being saved): zeros kept as its count, it was
+                    # never read again (CodeRabbit); not at once, the wait doubling (a broken file)
+                    failed[jp] = (time.monotonic(), failed.get(jp, (0.0, 0))[1] + 1)
+                    retry = threading.Timer(self._card_wait(jp), self._retry_cards)
+                    retry.daemon = True
+                    retry.start()
                     continue
+                failed.pop(jp, None)
                 for a in self.known_atlases():
                     # (newer counts saved meanwhile stay: CodeRabbit; the open atlas's, note_numbers)
                     if a["json"] == jp and a.get("counted") != ATLAS_CARD_COUNTING:

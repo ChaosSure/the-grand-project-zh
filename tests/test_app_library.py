@@ -35,8 +35,20 @@ class _RunsAtOnce:
 
 @pytest.fixture
 def at_once(monkeypatch):
-    """The card reader runs before atlases_payload returns (a thread of its own raced the test's checks)."""
-    monkeypatch.setattr(library, "threading", types.SimpleNamespace(Thread=_RunsAtOnce))
+    """The card reader runs before atlases_payload returns (a thread of its own raced the test's checks); its retry
+    timers are kept, unstarted, for the test to run (returned)."""
+    timers = []
+
+    class Later:
+        def __init__(self, delay, fn):
+            self.delay, self.fn, self.daemon = delay, fn, False
+            timers.append(self)
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(library, "threading", types.SimpleNamespace(Thread=_RunsAtOnce, Timer=Later))
+    return timers
 
 
 def test_same_file_and_card_picture_path(tmp_path):
@@ -328,3 +340,35 @@ def test_a_card_whose_file_couldnt_be_read_is_read_again_later_never_zeros(sessi
     clock[0] += 1
     session.atlases_payload()  # read again
     assert session.atlases_payload()[0]["numbers"] == {"maps": 15, "icons": 0, "shots": 1}
+
+
+def test_a_failed_card_is_read_again_by_itself_on_an_idle_page(session, tmp_path, monkeypatch, at_once):
+    # (only a refresh of the cards read it again, and an idle page asks for none: it stayed blank, CodeRabbit)
+    (tmp_path / "one").mkdir()
+    path, _pts, _img = make_atlas(tmp_path / "one")
+    session.remember_atlas(path)
+    real, busy = library.atlas_io.read_json, [True]
+
+    def read(p):
+        if busy[0]:
+            raise PermissionError("being saved")
+        return real(p)
+
+    clock = [1000.0]
+    monkeypatch.setattr(library.atlas_io, "read_json", read)
+    monkeypatch.setattr(library, "time", types.SimpleNamespace(monotonic=lambda: clock[0]))
+    session.atlases_payload()  # its file read: it fails
+    assert [t.delay for t in at_once] == [library.ATLAS_CARD_RETRY_S]  # read again by a timer of its own
+    clock[0] += library.ATLAS_CARD_RETRY_S
+    at_once[0].fn()  # still being saved: the wait doubles (a broken file isn't read every half minute)
+    assert [t.delay for t in at_once] == [library.ATLAS_CARD_RETRY_S, 2 * library.ATLAS_CARD_RETRY_S]
+    busy[0] = False
+    published = []
+    monkeypatch.setattr(session.events, "publish", lambda kind, data=None: published.append(kind))
+    clock[0] += 2 * library.ATLAS_CARD_RETRY_S - 1
+    at_once[1].fn()  # (too soon: not read)
+    assert "counted" not in session.known_atlases()[0] and not published
+    clock[0] += 1
+    at_once[1].fn()  # its wait over: read, and the page told
+    assert session.known_atlases()[0]["numbers"] == {"maps": 15, "icons": 0, "shots": 1}
+    assert "atlases" in published and len(at_once) == 2  # (and no timer more)
