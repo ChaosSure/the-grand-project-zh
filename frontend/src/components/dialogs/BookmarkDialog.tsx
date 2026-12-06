@@ -9,10 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useMeta } from "@/hooks/app/UseMeta";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /** Adds or edits a bookmark: name, group, note, and its look (a colour and an icon; none: its group's). */
 export function BookmarkDialog() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const edit = useAppStore((s) => s.bookmarkEdit);
 	const close = useAppStore((s) => s.editBookmark);
@@ -75,7 +77,9 @@ export function BookmarkDialog() {
 		<Dialog open onOpenChange={(open) => !open && close(null)}>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
-					<DialogTitle>{edit.route ? "Save route" : edit.id === null ? "Add bookmark" : "Edit bookmark"}</DialogTitle>
+					<DialogTitle>
+						{edit.route ? t("Save route") : edit.id === null ? t("Add bookmark") : t("Edit bookmark")}
+					</DialogTitle>
 				</DialogHeader>
 				<form
 					className="flex flex-col gap-3"
@@ -85,15 +89,15 @@ export function BookmarkDialog() {
 					}}
 				>
 					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="bm-name">Name</Label>
+						<Label htmlFor="bm-name">{t("Name")}</Label>
 						<Input id="bm-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
 					</div>
 					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="bm-group">Group</Label>
+						<Label htmlFor="bm-group">{t("Group")}</Label>
 						<ComboInput id="bm-group" value={group} onChange={setGroup} options={options} />
 					</div>
 					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="bm-note">Note</Label>
+						<Label htmlFor="bm-note">{t("Note")}</Label>
 						<Textarea id="bm-note" value={note} onChange={(e) => setNote(e.target.value)} />
 					</div>
 					<LookPicker
@@ -106,14 +110,14 @@ export function BookmarkDialog() {
 						fallback={fallback}
 					/>
 					<p className="text-xs text-muted-foreground">
-						at {edit.x.toFixed(0)}, {edit.y.toFixed(0)}
+						{t("at")} {edit.x.toFixed(0)}, {edit.y.toFixed(0)}
 					</p>
 					{error && <p className="text-destructive">{error}</p>}
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={() => close(null)}>
-							Cancel
+							{t("Cancel")}
 						</Button>
-						<Button type="submit">Save</Button>
+						<Button type="submit">{t("Save")}</Button>
 					</DialogFooter>
 				</form>
 			</DialogContent>

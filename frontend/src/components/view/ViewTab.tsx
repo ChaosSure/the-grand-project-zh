@@ -9,6 +9,7 @@ import type { Background } from "@/domain/app/UiSettings";
 import { useMeta } from "@/hooks/app/UseMeta";
 import { usePreviewSettings, useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useFrames } from "@/hooks/replay/UseFrames";
+import { useTranslation } from "@/i18n/Locale";
 import { cityColours, landmarkColours, styleColour } from "@/logic/Colours";
 import { PAGE_NAMES, useAppStore } from "@/store/AppStore";
 import { ColourSwatch } from "./ColourSwatch";
@@ -31,6 +32,7 @@ function radioKeys(e: KeyboardEvent<HTMLDivElement>) {
 }
 
 export function ViewTab() {
+	const { t } = useTranslation();
 	const meta = useMeta().data;
 	const settings = useSettings();
 	const update = useUpdateSettings();
@@ -51,8 +53,8 @@ export function ViewTab() {
 	const lockNote = lock && (
 		<p className="mb-2 text-xs text-gold">
 			{replay === "recording"
-				? "View settings are locked while the timelapse records."
-				: "View settings are locked while the timelapse is open (Colour by still works); close it to change them."}
+				? t("View settings are locked while the timelapse records.")
+				: t("View settings are locked while the timelapse is open (Colour by still works); close it to change them.")}
 		</p>
 	);
 	const frames = useFrames(tint !== "off");
@@ -133,7 +135,7 @@ export function ViewTab() {
 	// tilted 3D view uses
 	const tabs = (
 		<PagePicker
-			label="View settings"
+			label={t("View settings")}
 			pages={[
 				["2d", PAGE_NAMES["2d"]],
 				["3d", PAGE_NAMES["3d"]],
@@ -152,7 +154,9 @@ export function ViewTab() {
 				<div {...panel} className="flex flex-col">
 					{lockNote}
 					{!tilted && (
-						<p className="mb-2 text-xs text-gold">These apply in the 3D view (the 3D button, or right-drag to tilt).</p>
+						<p className="mb-2 text-xs text-gold">
+							{t("These apply in the 3D view (the 3D button, or right-drag to tilt).")}
+						</p>
 					)}
 					<RevealWhileUsed layer="Paths" view="3d">
 						<Section
@@ -190,14 +194,14 @@ export function ViewTab() {
 								<Switch
 									checked={st.d3_beams !== false}
 									onCheckedChange={(v) => set({ d3_beams: v === true })}
-									aria-label="beams over halls and towers"
+									aria-label={t("beams over halls and towers")}
 								/>
-								beams over halls and towers
+								{t("beams over halls and towers")}
 							</Label>
 						</Section>
 					</RevealWhileUsed>
 					<p className="mt-3 text-xs text-muted-foreground">
-						Reach and fade: in times the distance from the camera to the middle of the view.
+						{t("Reach and fade: in times the distance from the camera to the middle of the view.")}
 					</p>
 					<Button
 						size="sm"
@@ -206,7 +210,7 @@ export function ViewTab() {
 						disabled={lock}
 						onClick={() => update.mutate({ style: { reset: true } })}
 					>
-						Reset styles
+						{t("Reset styles")}
 					</Button>
 				</div>
 			</div>
@@ -221,7 +225,7 @@ export function ViewTab() {
 					{...fold("Background", bg === "picture" ? "Picture" : bg === "vector" ? "Vector" : "Off")}
 					locked={lock}
 				>
-					<div className="flex gap-1.5" role="radiogroup" aria-label="Background" onKeyDown={radioKeys}>
+					<div className="flex gap-1.5" role="radiogroup" aria-label={t("Background")} onKeyDown={radioKeys}>
 						{(["picture", "vector", "none"] as Background[]).map((b) => (
 							<Button
 								key={b}
@@ -232,14 +236,14 @@ export function ViewTab() {
 								variant={bg === b ? (b === "none" ? "destructive" : "default") : "outline"}
 								onClick={() => update.mutate({ ui: { background: b } })}
 							>
-								{b === "picture" ? "Picture" : b === "vector" ? "Vector" : "Off"}
+								{b === "picture" ? t("Picture") : b === "vector" ? t("Vector") : t("Off")}
 							</Button>
 						))}
 					</div>
 				</Section>
 
 				<Section {...fold("Side panel", (settings.ui.side ?? "left") === "left" ? "Left" : "Right")}>
-					<div className="flex gap-1.5" role="radiogroup" aria-label="Side panel" onKeyDown={radioKeys}>
+					<div className="flex gap-1.5" role="radiogroup" aria-label={t("Side panel")} onKeyDown={radioKeys}>
 						{(["left", "right"] as const).map((side) => (
 							<Button
 								key={side}
@@ -249,12 +253,12 @@ export function ViewTab() {
 								variant={(settings.ui.side ?? "left") === side ? "default" : "outline"}
 								onClick={() => update.mutate({ ui: { side } })}
 							>
-								{side === "left" ? "Left" : "Right"}
+								{side === "left" ? t("Left") : t("Right")}
 							</Button>
 						))}
 					</div>
 					<p className="text-xs text-muted-foreground">
-						Drag the panel's edge to resize it (double-click: back to normal).
+						{t("Drag the panel's edge to resize it (double-click: back to normal).")}
 					</p>
 				</Section>
 
@@ -266,21 +270,21 @@ export function ViewTab() {
 						<PathPreview st={st} meta={meta} />
 						<div className="flex flex-wrap items-center gap-3">
 							<ColourSwatch
-								label="colour"
+								label={t("colour")}
 								value={styleColour(st, "path_col", meta.colours.path_multi)}
 								onChange={(c) => set({ path_col: c })}
 							/>
 							<ColourSwatch
-								label="1 shot"
+								label={t("1 shot")}
 								value={styleColour(st, "path_col1", meta.colours.path_single)}
 								onChange={(c) => set({ path_col1: c })}
 							/>
 						</div>
 						{choice("style", st.path_style, ["solid", "dashed", "dotted"], (v) => set({ path_style: v }))}
 						<div className="flex items-center gap-2">
-							<span className="w-24 text-xs text-muted-foreground">width (0 = auto)</span>
+							<span className="w-24 text-xs text-muted-foreground">{t("width (0 = auto)")}</span>
 							<SettingSlider
-								label="path width"
+								label={t("path width")}
 								min={0}
 								max={8}
 								step={1}
@@ -292,10 +296,10 @@ export function ViewTab() {
 							/>
 						</div>
 						<div className="flex items-center gap-2">
-							<span className="w-24 text-xs text-muted-foreground">drawn by at least</span>
+							<span className="w-24 text-xs text-muted-foreground">{t("drawn by at least")}</span>
 							{/* live while dragged (the page hides paths by their share), saved when let go */}
 							<SettingSlider
-								label="drawn by at least"
+								label={t("drawn by at least")}
 								min={0}
 								max={100}
 								step={5}
@@ -306,7 +310,7 @@ export function ViewTab() {
 								valueWidth="w-10"
 							/>
 						</div>
-						<p className="text-xs text-muted-foreground">of the screenshots that show both maps</p>
+						<p className="text-xs text-muted-foreground">{t("of the screenshots that show both maps")}</p>
 					</Section>
 				</RevealWhileUsed>
 
@@ -328,7 +332,7 @@ export function ViewTab() {
 					<Section {...fold("Maps", `${st.map_style} · ${times(Number(st.map_size) || 1)}`)} locked={lock}>
 						<MapPreview st={st} meta={meta} />
 						<ColourSwatch
-							label="colour"
+							label={t("colour")}
 							value={styleColour(st, "map_col", meta.colours.node.confirmed)}
 							onChange={(c) => set({ map_col: c })}
 						/>
@@ -337,15 +341,15 @@ export function ViewTab() {
 						{choice("fill", st.map_fill ?? "solid", ["solid", "bordered"], (v) => set({ map_fill: v }))}
 						{st.map_fill === "bordered" && (
 							<ColourSwatch
-								label="border"
+								label={t("border")}
 								value={styleColour(st, "map_border", styleColour(st, "map_col", meta.colours.node.confirmed))}
 								onChange={(c) => set({ map_border: c })}
 							/>
 						)}
 						<div className="flex items-center gap-2">
-							<span className="w-24 text-xs text-muted-foreground">size</span>
+							<span className="w-24 text-xs text-muted-foreground">{t("size")}</span>
 							<SettingSlider
-								label="map size"
+								label={t("map size")}
 								min={0.5}
 								max={2.5}
 								step={0.1}
@@ -380,7 +384,12 @@ export function ViewTab() {
 				<Section {...fold("City biomes and landmarks", "colours")} locked={lock}>
 					<div className="grid grid-cols-2 gap-2">
 						{Object.entries(cityColours(meta, st)).map(([k, c]) => (
-							<ColourSwatch key={k} label={`${k} biome`} value={c} onChange={(v) => set({ [`city_col_${k}`]: v })} />
+							<ColourSwatch
+								key={k}
+								label={t("{1} biome", k)}
+								value={c}
+								onChange={(v) => set({ [`city_col_${k}`]: v })}
+							/>
 						))}
 						{Object.entries(landmarkColours(meta, st))
 							.filter(([k]) => k !== "Locked stronghold")
@@ -393,7 +402,7 @@ export function ViewTab() {
 				<Section {...fold("Colour by", tint)} locked={replay === "recording"}>
 					{choice("colour by", tint, meta.colour_by, (v) => set({ age_tint: v }))}
 					{choice("colours", st.colour_spread, meta.colour_spreads, (v) => set({ colour_spread: v }))}
-					<p className="text-xs text-muted-foreground">colours: for oldest to newest and times seen</p>
+					<p className="text-xs text-muted-foreground">{t("colours: for oldest to newest and times seen")}</p>
 					{tint === "by session" && frames.data && (
 						<div className="flex flex-col gap-1">
 							{frames.data.legend.map((l) => (
@@ -413,8 +422,8 @@ export function ViewTab() {
 								}}
 							/>
 							<div className="flex w-56 justify-between text-xs text-muted-foreground">
-								<span>{tint === "times seen" ? "seen 1x" : frames.data.oldest}</span>
-								<span>{tint === "times seen" ? `${frames.data.heat_top}x` : frames.data.newest}</span>
+								<span>{tint === "times seen" ? t("seen 1x") : frames.data.oldest}</span>
+								<span>{tint === "times seen" ? t("{1}x", frames.data.heat_top) : frames.data.newest}</span>
 							</div>
 						</div>
 					)}
@@ -427,7 +436,7 @@ export function ViewTab() {
 					disabled={lock}
 					onClick={() => update.mutate({ style: { reset: true } })}
 				>
-					Reset styles
+					{t("Reset styles")}
 				</Button>
 			</div>
 		</div>

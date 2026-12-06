@@ -9,6 +9,7 @@ import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useMeta } from "@/hooks/app/UseMeta";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /** How many rows a list shows at most (more: narrow the search). */
@@ -65,13 +66,14 @@ function Crop({ r }: { r: ResultRow }) {
  * each, its name and where it is, its map's icons grouped with their counts. A click goes there and selects it.
  */
 export function ResultRows({ rows }: { rows: ResultRow[] }) {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const flyTo = useAppStore((s) => s.flyTo);
 	const showError = useAppStore((s) => s.showError);
 	const selectLoaded = useAppStore((s) => s.selectLoaded);
-	if (!rows.length) return <p className="px-2 py-1 text-xs text-muted-foreground">Nothing found.</p>;
+	if (!rows.length) return <p className="px-2 py-1 text-xs text-muted-foreground">{t("Nothing found.")}</p>;
 	return (
-		<ul className="flex flex-col" aria-label="Results">
+		<ul className="flex flex-col" aria-label={t("Results")}>
 			{rows.slice(0, ROWS_MAX).map((r) => {
 				const groups = iconGroups(r.icons ?? []);
 				return (
@@ -93,8 +95,10 @@ export function ResultRows({ rows }: { rows: ResultRow[] }) {
 							<span className="flex min-w-0 flex-1 flex-col">
 								<span className="flex items-center gap-1 truncate">
 									{r.icon && <IconPicture name={r.icon} size={16} />}
-									<span className="truncate">{r.label}</span>
-									{r.bookmarked && <BookmarkIcon className="size-3.5 shrink-0 text-gold" aria-label="bookmarked" />}
+									<span className="truncate">{r.kind === "bookmark" ? r.label : t(r.label)}</span>
+									{r.bookmarked && (
+										<BookmarkIcon className="size-3.5 shrink-0 text-gold" aria-label={t("bookmarked")} />
+									)}
 								</span>
 								{r.note && <span className="truncate text-xs text-muted-foreground">{r.note}</span>}
 							</span>
@@ -116,7 +120,9 @@ export function ResultRows({ rows }: { rows: ResultRow[] }) {
 				);
 			})}
 			{rows.length > ROWS_MAX && (
-				<li className="px-2 py-1 text-xs text-muted-foreground">{rows.length - ROWS_MAX} more: narrow the search</li>
+				<li className="px-2 py-1 text-xs text-muted-foreground">
+					{rows.length - ROWS_MAX} {t("more: narrow the search")}
+				</li>
 			)}
 		</ul>
 	);
@@ -136,6 +142,7 @@ export function BookmarkAll({
 	/** What the rows are, in the question ("results"; box select: "maps"). */
 	what?: string;
 }) {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const groups = useBookmarks(true).data?.groups ?? [];
 	const categories = useMeta().data?.categories ?? [];
@@ -154,8 +161,8 @@ export function BookmarkAll({
 				// atlas too: resetAtlas)
 				const same = sameAtlas();
 				ask({
-					title: "Bookmark all",
-					label: `Bookmark all ${items.length} ${what} into group:`,
+					title: t("Bookmark all"),
+					label: t("Bookmark all {1} {2} into group:", items.length, what),
 					value: name,
 					options: [...new Set([...groups.map((g) => g.name), ...categories])],
 					onOk: (group) =>
@@ -173,7 +180,7 @@ export function BookmarkAll({
 				});
 			}}
 		>
-			Bookmark all
+			{t("Bookmark all")}
 		</Button>
 	);
 }

@@ -330,6 +330,29 @@ CITY_COL = {
 
 POTENTIAL_TYPES = ("Potential city map", "Potential stronghold map")
 
+# Keep the saved English labels, and let Find also match the players' Chinese names.
+SEARCH_CHINESE_ALIASES = {
+    "Hall": "殿堂 主母殿 主母殿堂 圣母殿 聖母殿 长老殿堂 長老殿堂",
+    "Tower": "高塔 先驱高塔 先驅高塔",
+    "City": "城市 城塞 城寨",
+    "Vaal city": "瓦尔城市 瓦爾城市",
+    "Ezomyte city": "艾兹麦城市 艾茲麥城市",
+    "Faridun city": "法瑞登城市 法瑞登城塞",
+    "Breach stronghold": "裂隙要塞 裂痕要塞 裂隙 虫巢 蟲巢",
+    "Deadly boss map": "强力首领地图 強力首領地圖",
+    "Hideout": "藏身处 藏身處",
+    "Potential city map": "疑似城市地图 疑似城市地圖",
+    "Potential stronghold map": "疑似要塞地图 疑似要塞地圖",
+    "Breach": "裂隙 裂痕",
+    "Ritual": "祭祀 祭坛 祭壇 儀式 仪式",
+    "Delirium": "迷雾 迷霧 譫妄",
+    "Expedition": "探险 探險 远征 遠征 炸坟 炸墳",
+    "Abyss": "深渊 深淵",
+    "Essence": "精华 精華 精髓",
+    "Strongbox": "保险箱 保險箱",
+    "Shrine": "神龛 神龕",
+}
+
 
 LANDMARK_KINDS = ("City", "Hall", "Tower", "Breach stronghold", "Locked stronghold", "Deadly boss map")
 

@@ -26,6 +26,7 @@ import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useGeo } from "@/hooks/map/UseGeo";
 import { useCloseTimelapse } from "@/hooks/replay/UseCloseTimelapse";
 import { useFrames } from "@/hooks/replay/UseFrames";
+import { useTranslation } from "@/i18n/Locale";
 import { cameraTarget, counts, ease, stepFrom, stepsPerSecond } from "@/logic/Replay";
 import {
 	END_HOLD_MS,
@@ -46,6 +47,7 @@ import { Timeline } from "./Timeline";
 /** The timelapse: play the atlas being made, screenshot by screenshot (or swept by area), with the camera following;
  * recorded as a video file. */
 export function ReplayPanel({ meta }: { meta: Meta }) {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const replay = useAppStore((s) => s.replay);
 	const patch = useAppStore((s) => s.patchReplay);
@@ -206,7 +208,7 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 				const cc = counts(plan, p);
 				await onNextRender(map, (canvas) =>
 					ex.draw(canvas, {
-						text: `${cc.when} · screenshots ${cc.shots} / ${plan.step_of.length} · maps ${cc.maps}`,
+						text: t("{1} · screenshots {2} / {3} · maps {4}", cc.when, cc.shots, plan.step_of.length, cc.maps),
 						colour: meta.colours.sessions[cc.session % meta.colours.sessions.length],
 					}),
 				);
@@ -304,8 +306,8 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 				<Button
 					size="icon-sm"
 					variant="outline"
-					aria-label="To the start"
-					title="To the start"
+					aria-label={t("To the start")}
+					title={t("To the start")}
 					disabled={busy}
 					onClick={() => seek(0, "Timelapse went to the start")}
 				>
@@ -314,21 +316,21 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 				<Button
 					size="icon-sm"
 					variant="outline"
-					aria-label="Step back"
-					title="Step back"
+					aria-label={t("Step back")}
+					title={t("Step back")}
 					disabled={busy}
 					onClick={() => seek(stepFrom(pos, -1, plan), "Timelapse stepped back")}
 				>
 					<StepBackIcon />
 				</Button>
-				<Button size="icon-sm" aria-label={replay.playing ? "Pause" : "Play"} disabled={busy} onClick={play}>
+				<Button size="icon-sm" aria-label={replay.playing ? t("Pause") : t("Play")} disabled={busy} onClick={play}>
 					{replay.playing ? <PauseIcon /> : <PlayIcon />}
 				</Button>
 				<Button
 					size="icon-sm"
 					variant="outline"
-					aria-label="Step forward"
-					title="Step forward"
+					aria-label={t("Step forward")}
+					title={t("Step forward")}
 					disabled={busy}
 					onClick={() => seek(stepFrom(pos, 1, plan), "Timelapse stepped forward")}
 				>
@@ -337,8 +339,8 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 				<Button
 					size="icon-sm"
 					variant="outline"
-					aria-label="To the end"
-					title="To the end"
+					aria-label={t("To the end")}
+					title={t("To the end")}
 					disabled={busy}
 					onClick={() => seek(plan.n_steps, "Timelapse went to the end")}
 				>
@@ -349,14 +351,14 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 						className="size-2.5 rounded-full"
 						style={{ background: meta.colours.sessions[c.session % meta.colours.sessions.length] }}
 					/>
-					{c.when} · screenshots {c.shots} / {plan.step_of.length} · maps {c.maps}
+					{c.when} {t("· screenshots")} {c.shots} / {plan.step_of.length} {t("· maps")} {c.maps}
 				</span>
 				<span className="flex-1" />
 				{exportInfo && <span className="text-xs text-gold">{exportInfo}</span>}
 				{replay.recording ? (
 					<Button size="xs" variant="destructive" onClick={stopRecording}>
 						<SquareIcon />
-						{exporting.current ? "Cancel export" : "Stop and save"}
+						{exporting.current ? t("Cancel export") : t("Stop and save")}
 					</Button>
 				) : (
 					// one Export with both kinds (user: the old window exported GIFs, the page only recorded video)
@@ -366,24 +368,24 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 								size="xs"
 								variant="outline"
 								disabled={pending > 0}
-								title={pending > 0 ? "Wait until the settings changed are saved" : undefined}
+								title={pending > 0 ? t("Wait until the settings changed are saved") : undefined}
 							>
 								<DownloadIcon />
-								Export
+								{t("Export")}
 							</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
 							<DropdownMenuItem onSelect={() => void exportReplay("gif")}>
-								GIF ({GIF_FPS} fps, {GIF_WIDTH} px wide, lasts the length setting)
+								GIF ({GIF_FPS} {t("fps,")} {GIF_WIDTH} {t("px wide, lasts the length setting)")}
 							</DropdownMenuItem>
 							<DropdownMenuItem onSelect={() => void exportReplay("video")}>
-								Video (.webm, {VIDEO_FPS} fps, lasts the length setting)
+								{t("Video (.webm,")} {VIDEO_FPS} {t("fps, lasts the length setting)")}
 							</DropdownMenuItem>
-							<DropdownMenuItem onSelect={record}>Record the screen as it plays (.webm)</DropdownMenuItem>
+							<DropdownMenuItem onSelect={record}>{t("Record the screen as it plays (.webm)")}</DropdownMenuItem>
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}
-				<Button size="icon-sm" variant="ghost" aria-label="Close the replay" onClick={() => void close()}>
+				<Button size="icon-sm" variant="ghost" aria-label={t("Close the replay")} onClick={() => void close()}>
 					<XIcon />
 				</Button>
 			</div>
@@ -403,13 +405,13 @@ export function ReplayPanel({ meta }: { meta: Meta }) {
 				{num("length (s)", "length", 3, 600)}
 				{num("per step", "per_step", 1, 50)}
 				<div className="flex items-center gap-1.5 text-xs">
-					<span className="text-muted-foreground">speed</span>
+					<span className="text-muted-foreground">{t("speed")}</span>
 					<Select
 						value={String(st.speed)}
 						onValueChange={(v) => void change({ speed: Number(v) })}
 						disabled={replay.recording} // as every other setting here (CodeRabbit)
 					>
-						<SelectTrigger size="sm" aria-label="speed">
+						<SelectTrigger size="sm" aria-label={t("speed")}>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>

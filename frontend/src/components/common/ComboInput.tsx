@@ -1,6 +1,7 @@
 import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { useTranslation } from "@/i18n/Locale";
 
 interface Props {
 	id?: string;
@@ -19,6 +20,7 @@ interface Props {
  * (which would close it). The dialog knew about the list before (self review).
  */
 export function ComboInput({ id, value, onChange, options, placeholder, autoFocus }: Props) {
+	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const [typed, setTyped] = useState(false);
 	const box = useRef<HTMLDivElement>(null);
@@ -75,7 +77,7 @@ export function ComboInput({ id, value, onChange, options, placeholder, autoFocu
 			/>
 			<button
 				type="button"
-				aria-label="Show the choices"
+				aria-label={t("Show the choices")}
 				onClick={() => {
 					setTyped(false);
 					setOpen(!open);

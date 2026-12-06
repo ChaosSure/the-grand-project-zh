@@ -15,6 +15,7 @@ import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { useMapKeys } from "@/hooks/map/UseMapKeys";
 import { mapAlive } from "@/hooks/map/UseMapLibre";
 import { MapViewContext } from "@/hooks/map/UseMapView";
+import { useTranslation } from "@/i18n/Locale";
 import { flightsJump, flyTag } from "@/logic/map/Flight";
 import {
 	clockDeg,
@@ -53,6 +54,7 @@ import { useAppStore } from "@/store/AppStore";
  * so it is left out.
  */
 export function BookmarkTour() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const tour = useAppStore((s) => s.tour);
 	const setTour = useAppStore((s) => s.setTour);
@@ -145,7 +147,7 @@ export function BookmarkTour() {
 	return (
 		<div
 			role="toolbar"
-			aria-label="Bookmark tour"
+			aria-label={t("Bookmark tour")}
 			className="absolute bottom-8 left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-[700px] -translate-x-1/2 flex-col items-center gap-1.5"
 		>
 			<TourPanel
@@ -236,6 +238,7 @@ function TourPanel(p: {
 	onPlay: () => void;
 	onEnd: () => void;
 }) {
+	const { t } = useTranslation();
 	const setSecs = useAppStore((s) => s.setTourSecs);
 	const id = useId();
 	// what is typed, used as it changes when it is a number (kept within range); back to the setting on leaving the box
@@ -258,15 +261,15 @@ function TourPanel(p: {
 				className="poe-btn inline-flex items-center justify-center gap-1 whitespace-nowrap"
 				// (as wide for Pause as for Play: nothing moves when its word changes)
 				style={{ gridColumn: 1, gridRow: 4, height: 30, ["--btn-h" as string]: "30px", minWidth: 96 }}
-				aria-label={p.playing ? "Pause" : "Play"}
+				aria-label={p.playing ? t("Pause") : t("Play")}
 				title={
 					p.n < 2
-						? "One stop: none to go on to"
+						? t("One stop: none to go on to")
 						: p.playing
-							? "Pause"
+							? t("Pause")
 							: p.at === p.n - 1
-								? "Go round the group again, from its first stop"
-								: "Go on by itself to the group's last stop"
+								? t("Go round the group again, from its first stop")
+								: t("Go on by itself to the group's last stop")
 				}
 				disabled={p.n < 2}
 				onClick={p.onPlay}
@@ -274,7 +277,7 @@ function TourPanel(p: {
 				<svg viewBox="0 0 24 24" width={11} height={11} fill="currentColor" aria-hidden="true">
 					<path d={p.playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M6 4l14 8-14 8z"} />
 				</svg>
-				{p.playing ? "Pause" : "Play"}
+				{p.playing ? t("Pause") : t("Play")}
 			</button>
 			<span className="poe-tour-seam" style={{ gridColumn: 2 }} aria-hidden="true" />
 			<div
@@ -283,7 +286,7 @@ function TourPanel(p: {
 			>
 				<span className="text-base text-[#f1dfb0]">{p.stop.name}</span>
 				<span className="text-[13px] text-[#7f7f7f]">
-					{p.group} · stop <b className="font-normal text-white">{p.at + 1}</b> of {p.n}
+					{p.group} {t("· stop")} <b className="font-normal text-white">{p.at + 1}</b> {t("of")} {p.n}
 				</span>
 			</div>
 			<span className="poe-tour-seam" style={{ gridColumn: 4 }} aria-hidden="true" />
@@ -292,7 +295,7 @@ function TourPanel(p: {
 				className="poe-tour-text text-sm text-[#9a968c]"
 				style={{ gridColumn: 5, gridRow: 2, alignSelf: "baseline", justifySelf: "end" }}
 			>
-				Between maps
+				{t("Between maps")}
 			</label>
 			<span className="poe-tour-text relative inline-flex" style={{ gridColumn: 6, gridRow: 2, alignSelf: "baseline" }}>
 				<span className="poe-input poe-tour-box w-full">
@@ -322,8 +325,8 @@ function TourPanel(p: {
 				{/* the x on the first box's top-right corner's diagonal, touching the corner (user) */}
 				<button
 					type="button"
-					aria-label="End the tour"
-					title="End the tour (Esc)"
+					aria-label={t("End the tour")}
+					title={t("End the tour (Esc)")}
 					onClick={p.onEnd}
 					className="poe-close absolute"
 					style={{ width: x.size, height: x.size, right: -x.out, top: -x.out }}
@@ -333,11 +336,11 @@ function TourPanel(p: {
 				className="poe-tour-text text-sm text-[#9a968c]"
 				style={{ gridColumn: 5, gridRow: 4, alignSelf: "center", justifySelf: "end" }}
 			>
-				Whole tour
+				{t("Whole tour")}
 			</span>
 			<span className="poe-tour-text inline-flex" style={{ gridColumn: 6, gridRow: 4, alignSelf: "stretch" }}>
 				{/* worked out, not typed: in a softer colour (user) */}
-				<output className="poe-input poe-tour-box w-full text-[#b3a993]" aria-label="Whole tour">
+				<output className="poe-input poe-tour-box w-full text-[#b3a993]" aria-label={t("Whole tour")}>
 					{tourTotal(p.n, p.secs, p.flights)}
 				</output>
 			</span>
@@ -348,6 +351,7 @@ function TourPanel(p: {
 /** The count clock (user's pick): the boss tracker's ring round the stone middle, its teal fill round to the stop shown,
  * a notch between stops (up to TOUR_NOTCHES_MAX), "3/9" in the middle. */
 function TourClock({ at, n, size = 50 }: { at: number; n: number; size?: number }) {
+	const { t } = useTranslation();
 	const deg = clockDeg(at, n);
 	const { middle, notch } = clockLook(size);
 	const mask = `conic-gradient(at ${middle}% ${middle}%, #000 0 ${deg}deg, transparent ${deg}deg 360deg)`;
@@ -357,7 +361,7 @@ function TourClock({ at, n, size = 50 }: { at: number; n: number; size?: number 
 			role="img"
 			className="relative inline-block"
 			style={{ width: size, height: size }}
-			aria-label={`stop ${at + 1} of ${n}`}
+			aria-label={t("stop {1} of {2}", at + 1, n)}
 		>
 			<img src={clockFace} alt="" style={img} />
 			<img src={clockFill} alt="" style={{ ...img, WebkitMaskImage: mask, maskImage: mask }} />
@@ -454,6 +458,7 @@ function useDrumPos(at: number, n: number, stop: Bookmark | undefined): number {
  * the middle, on the rims' thin lines), the others in the plain frame turning away and fading, each clickable; the
  * drum turns with the camera (useDrumPos). */
 function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: (i: number) => void }) {
+	const { t } = useTranslation();
 	const n = stops.length;
 	const pos = useDrumPos(at, n, stops[at]);
 	const s = tourSelector();
@@ -467,8 +472,8 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 				type="button"
 				className="poe-tour-arrow"
 				style={arrows.back}
-				aria-label="Back"
-				title="Back (←)"
+				aria-label={t("Back")}
+				title={t("Back (←)")}
 				onClick={() => onGo(at - 1)}
 			>
 				<img src={arrowBack} alt="" />
@@ -481,7 +486,7 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 						key={d.j}
 						type="button"
 						data-k={d.k.toFixed(2)}
-						aria-label={shown ? stop.name : `Go to ${stop.name}`}
+						aria-label={shown ? stop.name : t("Go to {1}", stop.name)}
 						aria-current={shown ? "step" : undefined}
 						tabIndex={shown ? -1 : undefined}
 						title={stop.name}
@@ -515,8 +520,8 @@ function TourHeader({ stops, at, onGo }: { stops: Bookmark[]; at: number; onGo: 
 				type="button"
 				className="poe-tour-arrow"
 				style={arrows.next}
-				aria-label="Next"
-				title="Next (→)"
+				aria-label={t("Next")}
+				title={t("Next (→)")}
 				onClick={() => onGo(at + 1)}
 			>
 				<img src={arrowNext} alt="" />

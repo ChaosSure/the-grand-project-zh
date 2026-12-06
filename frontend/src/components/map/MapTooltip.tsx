@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import veiled from "@/assets/poe/veileditemsymbol.png";
 import { IconPicture } from "@/components/common/IconPicture";
+import { useTranslation } from "@/i18n/Locale";
 import { kindIcon, kindLine, type MapLandmark, type MapLook, type Rarity } from "@/logic/MapRarity";
 import { cn } from "@/utils/Cn";
 
@@ -100,12 +101,13 @@ export function PathEnd({
 	onClick?: () => void;
 	short?: boolean;
 }) {
+	const { t } = useTranslation();
 	const top = kindIcon(icons);
 	const inner = (
 		<>
 			{top ? <IconPicture name={top} size={18} /> : <span className="inline-block size-[18px]" />}
 			<span className="truncate">
-				{short ? "" : "map "}#{id} <span className="text-[#7f7f7f]">· {kindLine(icons, landmark)}</span>
+				{short ? "" : t("map ")}#{id} <span className="text-[#7f7f7f]">· {kindLine(icons, landmark)}</span>
 			</span>
 		</>
 	);
@@ -155,9 +157,10 @@ export const Separator = ({ rarity }: { rarity: Rarity }) => <div className={cn(
 
 /** How many paths a map has, as the game's grey label and white value (its tip and its selected box). */
 export function PathsCount({ n }: { n: number }) {
+	const { t } = useTranslation();
 	return (
 		<div className="poe-prop">
-			Paths: <b>{n}</b>
+			{t("Paths:")} <b>{n}</b>
 		</div>
 	);
 }

@@ -13,11 +13,13 @@ import {
 import type { AppState } from "@/domain/app/AppState";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /** A question from the app (a weak match, a crowded folder, a screenshot that could not be lined up). The
  * screenshot it is about is shown on the map meanwhile; the dialog stays off it (top). */
 export function QuestionDialog() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const queryClient = useQueryClient();
 	const q = useAppState().data?.questions[0] ?? null;
@@ -39,7 +41,7 @@ export function QuestionDialog() {
 		<Dialog open={!!q} onOpenChange={(open) => !open && answer(false)}>
 			<DialogContent overlay={false} showCloseButton={false} className="top-4 translate-y-0 sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>{q?.labels?.title ?? "Check this screenshot"}</DialogTitle>
+					<DialogTitle>{q?.labels?.title ?? t("Check this screenshot")}</DialogTitle>
 					<DialogDescription className="whitespace-pre-wrap text-foreground">
 						{q?.question}
 						{q?.preview &&
@@ -50,10 +52,10 @@ export function QuestionDialog() {
 				</DialogHeader>
 				<DialogFooter>
 					<Button variant="outline" onClick={() => answer(false)}>
-						{q?.labels?.no ?? "No"}
+						{q?.labels?.no ?? t("No")}
 					</Button>
 					<Button onClick={() => answer(true)} autoFocus>
-						{q?.labels?.yes ?? "Yes"}
+						{q?.labels?.yes ?? t("Yes")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

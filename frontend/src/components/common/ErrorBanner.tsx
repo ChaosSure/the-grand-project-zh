@@ -1,10 +1,12 @@
 import { XIcon } from "lucide-react";
 import { useEffect } from "react";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /** The last error, over the map until closed (or 12 s); a brief one also closes on the next click anywhere. It sits in
  * the notes' column (MapNotes), under them. */
 export function ErrorBanner() {
+	const { t } = useTranslation();
 	const error = useAppStore((s) => s.error);
 	const brief = useAppStore((s) => s.errorBrief);
 	const showError = useAppStore((s) => s.showError);
@@ -34,7 +36,12 @@ export function ErrorBanner() {
 			className="pointer-events-auto flex items-start gap-3 rounded-md border border-destructive/60 poe-grain px-3 py-2 shadow-lg"
 		>
 			<span className="whitespace-pre-wrap">{error}</span>
-			<button type="button" aria-label="Close" className="opacity-70 hover:opacity-100" onClick={() => showError(null)}>
+			<button
+				type="button"
+				aria-label={t("Close")}
+				className="opacity-70 hover:opacity-100"
+				onClick={() => showError(null)}
+			>
 				<XIcon className="size-4" />
 			</button>
 		</div>

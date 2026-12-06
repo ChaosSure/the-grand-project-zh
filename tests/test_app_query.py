@@ -70,6 +70,15 @@ def test_search_scores_each_icon_name_once(opened, monkeypatch):
     assert calls.count(icon_name("Abyss")) == 1
 
 
+def test_search_accepts_chinese_landmarks_and_map_numbers(opened):
+    s, _path, _pts = opened
+    s.V["landmarks"].append({"kind": "Hall", "x": 700.0, "y": 300.0, "status": "kept"})
+    assert s.search("殿堂")["results"][0]["label"] == "Hall"
+    assert s.search("主母殿堂") == s.search("長老殿堂")
+    assert s.search("地图 3") == s.search("地圖 #3") == s.search("#3")
+    assert s.search("瓦爾城市") == s.search("瓦尔城市") == s.search("vaal")
+
+
 def test_search_rows_are_named_as_the_page_names_them(opened):
     s, _path, _pts = opened
     farm = s.search("farm")["results"][0]

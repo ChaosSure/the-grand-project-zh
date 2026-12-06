@@ -6,6 +6,7 @@ import type { Meta } from "@/domain/app/Meta";
 import type { MapInfo } from "@/domain/map/MapInfo";
 import { PART_QUIET_S, useParts } from "@/hooks/app/UseParts";
 import { MapViewContext } from "@/hooks/map/UseMapView";
+import { useTranslation } from "@/i18n/Locale";
 import { Geo } from "@/logic/Geo";
 import { mapStyle } from "@/logic/map/LayerOrder";
 import { useAppStore } from "@/store/AppStore";
@@ -47,6 +48,7 @@ const PART_NAMES: Record<string, string> = { map_image: "Map image", model: "Map
 /** The map: react-map-gl's MapLibre map on the app's tiles, with everything the page draws over them. Made once per
  * grid (the parent remounts it on a new one). */
 export function AtlasMap({ info, meta }: Props) {
+	const { t } = useTranslation();
 	const [geo] = useState(() => new Geo(info));
 	const view = useMemo(() => ({ info, geo, meta }), [info, geo, meta]);
 	const setStoreMap = useAppStore((s) => s.setMap);
@@ -146,35 +148,37 @@ export function AtlasMap({ info, meta }: Props) {
 			)}
 			{!shown && (
 				<div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 poe-grain text-sm text-muted-foreground">
-					<p className="text-foreground">Loading atlas…</p>
+					<p className="text-foreground">{t("Loading atlas…")}</p>
 					{Object.entries(parts).map(([name, p]) =>
 						p ? (
 							<p key={name}>
 								{PART_NAMES[name] ?? name}:{" "}
 								{p.state === "ready"
-									? "ready"
+									? t("ready")
 									: p.state === "building" && p.quiet >= PART_QUIET_S
-										? `no progress for ${Math.round(p.quiet)} s`
+										? t("no progress for {1} s", Math.round(p.quiet))
 										: p.state === "building"
-											? "building…"
-											: "waiting"}
+											? t("building…")
+											: t("waiting")}
 							</p>
 						) : null,
 					)}
-					{ready && <p>Map tiles: loading…</p>}
+					{ready && <p>{t("Map tiles: loading…")}</p>}
 					<Button variant="outline" size="sm" onClick={show}>
-						Show the map anyway
+						{t("Show the map anyway")}
 					</Button>
 				</div>
 			)}
 			{startError && (
 				<div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 poe-grain p-4 text-center text-sm">
-					<p className="text-destructive">The map could not start: {startError}</p>
+					<p className="text-destructive">
+						{t("The map could not start:")} {startError}
+					</p>
 					<p className="text-muted-foreground">
-						It needs WebGL: check that hardware acceleration is on in the browser's settings.
+						{t("It needs WebGL: check that hardware acceleration is on in the browser's settings.")}
 					</p>
 					<Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-						Reload
+						{t("Reload")}
 					</Button>
 				</div>
 			)}
@@ -182,10 +186,14 @@ export function AtlasMap({ info, meta }: Props) {
 				<div className="absolute top-2 left-2 z-10 max-w-md rounded border border-destructive poe-grain p-2 text-xs text-destructive">
 					{failed.map(([name, p]) => (
 						<p key={name}>
-							{PART_NAMES[name] ?? name} could not be made: {p?.error}
+							{PART_NAMES[name] ?? name} {t("could not be made:")} {p?.error}
 						</p>
 					))}
-					{tileError && <p>Map tiles could not load: {tileError}</p>}
+					{tileError && (
+						<p>
+							{t("Map tiles could not load:")} {tileError}
+						</p>
+					)}
 				</div>
 			)}
 		</div>

@@ -5,11 +5,13 @@ import { isStale, sameAtlas } from "@/api/Http";
 import type { AppState } from "@/domain/app/AppState";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 import { baseName, plural } from "@/utils/Format";
 
 /** The File and Atlas menus' flows: open / new / folder / add / place by hand / close, with their questions. */
 export function useAtlasActions() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const queryClient = useQueryClient();
 	const state = useAppState().data;
@@ -32,24 +34,24 @@ export function useAtlasActions() {
 	const askOpenAtlas = useCallback(
 		() =>
 			useAppStore.getState().pickFiles({
-				title: "Open an atlas (its .json file)",
+				title: t("Open an atlas (its .json file)"),
 				folders: false,
 				start: atlasFolder,
 				onPick: ([p]) => p && void openAtlas(p),
 			}),
-		[atlasFolder, openAtlas],
+		[atlasFolder, openAtlas, t],
 	);
 
 	const askNewAtlas = useCallback(
 		() =>
 			useAppStore.getState().pickFiles({
-				title: "New atlas: pick its folder and name",
+				title: t("New atlas: pick its folder and name"),
 				folders: true,
 				save: "atlas.json",
 				start: atlasFolder,
 				onPick: ([p]) => p && void app.newAtlas(p).then(afterOpen).catch(fail),
 			}),
-		[app, atlasFolder, afterOpen, fail],
+		[app, atlasFolder, afterOpen, fail, t],
 	);
 
 	const addScreenshots = useCallback(
@@ -69,9 +71,12 @@ export function useAtlasActions() {
 				const r = await app.openFolder(folder);
 				if ("create" in r) {
 					useAppStore.getState().askConfirm({
-						title: "New atlas",
-						text: `No atlas in this folder yet. Build one from its ${plural(r.create, "screenshot")}? It is saved as atlas.json in the folder.`,
-						yes: "Build it",
+						title: t("New atlas"),
+						text: t(
+							"No atlas in this folder yet. Build one from its {1}? It is saved as atlas.json in the folder.",
+							plural(r.create, "screenshot"),
+						),
+						yes: t("Build it"),
 						onYes: () => void app.createFromFolder(folder).then(afterOpen).catch(fail),
 					});
 					return;
@@ -82,39 +87,39 @@ export function useAtlasActions() {
 				const now = queryClient.getQueryData<AppState>(AppQueryKeys.state)?.atlas?.path;
 				if (r.new.length && now === r.opened)
 					useAppStore.getState().askConfirm({
-						title: "Atlas folder",
-						text: `${plural(r.new.length, "screenshot")} in this folder are not in the atlas yet. Add them now?`,
-						yes: "Add them",
+						title: t("Atlas folder"),
+						text: t("{1} in this folder are not in the atlas yet. Add them now?", plural(r.new.length, "screenshot")),
+						yes: t("Add them"),
 						onYes: () => void addScreenshots(r.new),
 					});
 			} catch (e) {
 				fail(e);
 			}
 		},
-		[app, queryClient, afterOpen, addScreenshots, fail],
+		[app, queryClient, afterOpen, addScreenshots, fail, t],
 	);
 
 	const askOpenFolder = useCallback(
 		() =>
 			useAppStore.getState().pickFiles({
-				title: "Atlas folder (its screenshots, and atlas.json if it has one)",
+				title: t("Atlas folder (its screenshots, and atlas.json if it has one)"),
 				folders: true,
 				start: atlasFolder,
 				onPick: ([p]) => p && void openFolder(p),
 			}),
-		[atlasFolder, openFolder],
+		[atlasFolder, openFolder, t],
 	);
 
 	const askAddScreenshots = useCallback(
 		() =>
 			useAppStore.getState().pickFiles({
-				title: "Add atlas screenshots",
+				title: t("Add atlas screenshots"),
 				folders: false,
 				multiple: true,
 				start: atlasFolder,
 				onPick: (paths) => void addScreenshots(paths),
 			}),
-		[atlasFolder, addScreenshots],
+		[atlasFolder, addScreenshots, t],
 	);
 
 	/** Show a screenshot see-through in the middle of the map, to drag roughly where it belongs. */
@@ -145,12 +150,12 @@ export function useAtlasActions() {
 	const askPlaceByHand = useCallback(
 		() =>
 			useAppStore.getState().pickFiles({
-				title: "Screenshot to place by hand",
+				title: t("Screenshot to place by hand"),
 				folders: false,
 				start: state?.watch.folder || atlasFolder,
 				onPick: ([p]) => p && void startGhost(p),
 			}),
-		[state?.watch.folder, atlasFolder, startGhost],
+		[state?.watch.folder, atlasFolder, startGhost, t],
 	);
 
 	/** Files dropped on the page: copied into the atlas's folder; one is placed by hand, several added. */

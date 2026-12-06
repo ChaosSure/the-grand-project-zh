@@ -5,11 +5,13 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /** Asks for one line of text (a group, a name, a note), or one of a list of choices (a dropdown). With `options`, the
  * text box has them in a dropdown to pick from or type a new one (ComboInput, as Add bookmark's group: user). */
 export function PromptDialog() {
+	const { t } = useTranslation();
 	const prompt = useAppStore((s) => s.prompt);
 	const close = useAppStore((s) => s.ask);
 	const [value, setValue] = useState("");
@@ -57,9 +59,9 @@ export function PromptDialog() {
 					)}
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={() => close(null)}>
-							Cancel
+							{t("Cancel")}
 						</Button>
-						<Button type="submit">OK</Button>
+						<Button type="submit">{t("OK")}</Button>
 					</DialogFooter>
 				</form>
 			</DialogContent>

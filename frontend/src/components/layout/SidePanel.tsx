@@ -20,6 +20,7 @@ import { LayersDock } from "@/components/view/LayersDock";
 import { ViewTab } from "@/components/view/ViewTab";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
+import { useTranslation } from "@/i18n/Locale";
 import { PAGE_NAMES, TAB_NAMES, useAppStore } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
 import { SideReveal } from "./SideReveal";
@@ -42,6 +43,7 @@ const SIDE_DEFAULT = 400;
 
 /** The side panel: its tabs, and the layers ("Show on the map") always at its bottom, as in the old window. */
 export function SidePanel({ debug }: { debug: boolean }) {
+	const { t } = useTranslation();
 	const tab = useAppStore((s) => s.tab);
 	const page = useAppStore((s) => s.pages[s.tab] ?? "");
 	const setTab = useAppStore((s) => s.setTab);
@@ -87,7 +89,7 @@ export function SidePanel({ debug }: { debug: boolean }) {
 				{/* the game's stash tabs, from its own art (Theme.css .poe-tab), standing on a bar from one side of the
 				    panel's frame to the other (user) */}
 				<TabsList
-					aria-label="Side panel"
+					aria-label={t("Side panel")}
 					className="poe-tools poe-side-tabs @container mt-1 mb-[6px] flex h-auto w-auto shrink-0 flex-nowrap justify-start rounded-none bg-transparent"
 				>
 					<span className="poe-bar" aria-hidden="true" />
@@ -104,11 +106,11 @@ export function SidePanel({ debug }: { debug: boolean }) {
 							className={
 								k === "log" ? "poe-tab poe-tab-fixed" : k === "bookmarks" ? "poe-tab poe-tab-squeeze" : "poe-tab"
 							}
-							title={label}
-							aria-label={label}
+							title={t(label)}
+							aria-label={t(label)}
 						>
 							<Icon className="size-4 shrink-0" aria-hidden="true" />
-							{k !== "log" && <span className="hidden min-w-0 truncate @min-[22rem]:inline">{label}</span>}
+							{k !== "log" && <span className="hidden min-w-0 truncate @min-[22rem]:inline">{t(label)}</span>}
 						</TabsTrigger>
 					))}
 				</TabsList>
@@ -122,7 +124,7 @@ export function SidePanel({ debug }: { debug: boolean }) {
 					<TabsContent value="bookmarks">
 						<PagedTab
 							tab="bookmarks"
-							label="Bookmarks pages"
+							label={t("Bookmarks pages")}
 							pages={[
 								["bookmarks", PAGE_NAMES.bookmarks, <BookmarksTab key="b" />],
 								["route", PAGE_NAMES.route, <RouteTab key="r" />],
@@ -132,7 +134,7 @@ export function SidePanel({ debug }: { debug: boolean }) {
 					<TabsContent value="atlases">
 						<PagedTab
 							tab="atlases"
-							label="Atlases pages"
+							label={t("Atlases pages")}
 							pages={[
 								["atlases", PAGE_NAMES.atlases, <AtlasesTab key="a" />],
 								["auto", PAGE_NAMES.auto, <AutoAddTab key="w" />],
@@ -145,7 +147,7 @@ export function SidePanel({ debug }: { debug: boolean }) {
 					<TabsContent value="log" className="h-full">
 						<PagedTab
 							tab="log"
-							label="Log pages"
+							label={t("Log pages")}
 							pages={[
 								["log", PAGE_NAMES.log, <LogTab key="l" />],
 								...(debug ? [["debug", PAGE_NAMES.debug, <DebugTab key="d" />] as [string, string, ReactNode]] : []),
@@ -161,7 +163,7 @@ export function SidePanel({ debug }: { debug: boolean }) {
 			/>
 			<div
 				aria-hidden="true"
-				title="Drag to resize the side panel (double-click: back to normal)"
+				title={t("Drag to resize the side panel (double-click: back to normal)")}
 				onPointerDown={onDown}
 				onPointerMove={onMove}
 				onPointerUp={onUp}

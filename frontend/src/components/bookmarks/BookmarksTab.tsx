@@ -15,6 +15,7 @@ import { useBookmarkActions } from "@/hooks/bookmarks/UseBookmarkActions";
 import { useBookmarks } from "@/hooks/bookmarks/UseBookmarks";
 import { useStartTour } from "@/hooks/bookmarks/UseStartTour";
 import { routeBox, routeTitle } from "@/hooks/map/UseRoutes";
+import { useTranslation } from "@/i18n/Locale";
 import { bookmarkLook, type Look } from "@/logic/BookmarkLook";
 import { useAppStoreCalm } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
@@ -44,6 +45,7 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
 /** Bookmarks by group: show / hide on the map, go to, edit (name, note, look), move, delete; groups made, edited
  * (name and look), hidden. */
 export function BookmarksTab() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const bookmarks = useBookmarks();
 	const standard = useMeta().data?.colours.bookmark ?? "#c8a45c";
@@ -142,21 +144,27 @@ export function BookmarksTab() {
 			ids,
 			{
 				// what it deletes, one or more (one bookmark asked "Delete bookmarks": app check)
-				title: `Delete ${[
-					ids.length ? (ids.length === 1 ? "bookmark" : "bookmarks") : "",
-					emptyGroups.length ? (emptyGroups.length === 1 ? "empty group" : "empty groups") : "",
-				]
-					.filter(Boolean)
-					.join(" and ")}`,
+				title: t(
+					"Delete {1}",
+					[
+						ids.length ? (ids.length === 1 ? "bookmark" : "bookmarks") : "",
+						emptyGroups.length ? (emptyGroups.length === 1 ? "empty group" : "empty groups") : "",
+					]
+						.filter(Boolean)
+						.join(" and "),
+				),
 				text: name
-					? `Delete "${name}"?`
-					: `Delete ${[
-							ids.length ? plural(ids.length, "bookmark") : "",
-							emptyGroups.length ? plural(emptyGroups.length, "empty group") : "",
-						]
-							.filter(Boolean)
-							.join(" and ")}?`,
-				yes: "Delete",
+					? t('Delete "{1}"?', name)
+					: t(
+							"Delete {1}?",
+							[
+								ids.length ? plural(ids.length, "bookmark") : "",
+								emptyGroups.length ? plural(emptyGroups.length, "empty group") : "",
+							]
+								.filter(Boolean)
+								.join(" and "),
+						),
+				yes: t("Delete"),
 			},
 			() => {
 				setPicked((p) => new Set([...p].filter((id) => !ids.includes(id))));
@@ -181,21 +189,21 @@ export function BookmarksTab() {
 					variant={adding ? "outline" : "default"}
 					onClick={() => s.setMode(adding ? { kind: "normal" } : { kind: "bookmark" })}
 				>
-					{adding ? "Cancel adding" : "Add bookmark"}
+					{adding ? t("Cancel adding") : t("Add bookmark")}
 				</Button>
 				<Button
 					size="xs"
 					variant="outline"
 					onClick={() =>
 						s.ask({
-							title: "New group",
-							label: "Group name:",
+							title: t("New group"),
+							label: t("Group name:"),
 							value: "",
 							onOk: (n) => void app.newGroup(n).catch(fail),
 						})
 					}
 				>
-					New group
+					{t("New group")}
 				</Button>
 				<Button
 					size="xs"
@@ -203,8 +211,8 @@ export function BookmarksTab() {
 					disabled={!ids.length}
 					onClick={() =>
 						s.ask({
-							title: "Move bookmarks",
-							label: `Move ${plural(ids.length, "bookmark")} to group:`,
+							title: t("Move bookmarks"),
+							label: t("Move {1} to group:", plural(ids.length, "bookmark")),
 							value: "",
 							// a dropdown of the groups (user: "moveto needs a dropdown"); New group makes another
 							choices: groups.map((g) => g.name),
@@ -216,7 +224,7 @@ export function BookmarksTab() {
 						})
 					}
 				>
-					Move to…
+					{t("Move to…")}
 				</Button>
 				<Button
 					size="xs"
@@ -224,12 +232,14 @@ export function BookmarksTab() {
 					disabled={!ids.length && !emptyPicked.length}
 					onClick={() => remove(ids, undefined, emptyPicked)}
 				>
-					Delete
+					{t("Delete")}
 				</Button>
 			</div>
-			{adding && <p className="text-xs text-gold">Click a map, or a spot, for the new bookmark (Esc cancels).</p>}
+			{adding && (
+				<p className="text-xs text-gold">{t("Click a map, or a spot, for the new bookmark (Esc cancels).")}</p>
+			)}
 			{!groups.length && (
-				<p className="text-muted-foreground">No bookmarks yet. Right-click the map, or Add bookmark.</p>
+				<p className="text-muted-foreground">{t("No bookmarks yet. Right-click the map, or Add bookmark.")}</p>
 			)}
 			{groups.length > 0 && (
 				<div className="flex gap-1.5">
@@ -241,7 +251,7 @@ export function BookmarksTab() {
 							setPickedGroups(everything ? new Set() : new Set(groups.map((g) => g.name)));
 						}}
 					>
-						{everything ? "Select none" : "Select all"}
+						{everything ? t("Select none") : t("Select all")}
 					</Button>
 					<Button
 						size="xs"
@@ -253,7 +263,7 @@ export function BookmarksTab() {
 							)
 						}
 					>
-						Open all
+						{t("Open all")}
 					</Button>
 					<Button
 						size="xs"
@@ -265,14 +275,15 @@ export function BookmarksTab() {
 							)
 						}
 					>
-						Fold all
+						{t("Fold all")}
 					</Button>
 				</div>
 			)}
 			{/* (user: say it where bookmarks are) */}
 			<p className="px-0.5 pb-1 text-xs text-muted-foreground">
-				Shift-drag on the map to pick several maps, then Bookmark all or Un-bookmark all; a click off the maps (or Esc)
-				lets them go.
+				{t(
+					"Shift-drag on the map to pick several maps, then Bookmark all or Un-bookmark all; a click off the maps (or Esc) lets them go.",
+				)}
 			</p>
 			{groups.map((g) => {
 				const folded = !!g.folded;
@@ -282,11 +293,11 @@ export function BookmarksTab() {
 							<Checkbox
 								checked={g.items.length ? g.items.every((b) => picked.has(b.id)) : pickedGroups.has(g.name)}
 								onCheckedChange={(v) => toggleGroupPick(g.name, v === true)}
-								aria-label={`Pick group ${g.name}`}
+								aria-label={t("Pick group {1}", g.name)}
 							/>
 							<button
 								type="button"
-								aria-label={folded ? `Open ${g.name}` : `Fold ${g.name}`}
+								aria-label={folded ? t("Open {1}", g.name) : t("Fold {1}", g.name)}
 								aria-expanded={!folded}
 								onClick={() => fold([g.name], !folded)}
 							>
@@ -295,13 +306,17 @@ export function BookmarksTab() {
 							{/* a group holding routes: the path symbol before its eye too (user); a group with an icon of its
 							    own: that; the others none, the row closing up (user: no empty room) */}
 							{g.items.some((b) => b.route) ? (
-								<RouteIcon className="size-4 shrink-0" style={{ color: g.colour || undefined }} aria-label="Routes" />
+								<RouteIcon
+									className="size-4 shrink-0"
+									style={{ color: g.colour || undefined }}
+									aria-label={t("Routes")}
+								/>
 							) : g.icon ? (
 								<LookMark colour={g.colour || standard} icon={g.icon} plain={g.plain} size={14} />
 							) : null}
 							<button
 								type="button"
-								aria-label={g.hidden ? `Show ${g.name}` : `Hide ${g.name}`}
+								aria-label={g.hidden ? t("Show {1}", g.name) : t("Hide {1}", g.name)}
 								onClick={() => void app.toggleGroup(g.name).catch(fail)}
 							>
 								{g.hidden ? <EyeOffIcon className="size-5 text-muted-foreground" /> : <EyeIcon className="size-5" />}
@@ -317,13 +332,13 @@ export function BookmarksTab() {
 							</button>
 							{/* its tour: the camera from one bookmark to the next (BookmarkTour) */}
 							{g.items.some((b) => !b.route) && (
-								<RowAction label={`Tour ${g.name}`} onClick={() => void startTour(g.name)}>
+								<RowAction label={t("Tour {1}", g.name)} onClick={() => void startTour(g.name)}>
 									<PlayIcon className="size-4" />
 								</RowAction>
 							)}
 							{/* the pen: its name and look (user: icons and colours per group) */}
 							<RowAction
-								label={`Edit ${g.name}`}
+								label={t("Edit {1}", g.name)}
 								onClick={() =>
 									s.editGroup({
 										name: g.name,
@@ -352,21 +367,21 @@ export function BookmarksTab() {
 										<Checkbox
 											checked={picked.has(b.id)}
 											onCheckedChange={(v) => toggle(b.id, v === true)}
-											aria-label={`Pick ${b.name}`}
+											aria-label={t("Pick {1}", b.name)}
 										/>
 										{/* a saved route: a path symbol before its eye, to tell it from a map's bookmark (user); a
 									    bookmark: its sign (banner's #51, liked by the user) in its look, its own or its group's */}
 										{b.route ? (
 											<RouteIcon
 												className={cn("size-3.5 shrink-0", tracking ? "text-route" : "text-gold")}
-												aria-label="Route"
+												aria-label={t("Route")}
 											/>
 										) : (
 											<LookMark {...rowLook(b, g, standard)} size={14} />
 										)}
 										<button
 											type="button"
-											aria-label={b.hidden ? `Show ${b.name}` : `Hide ${b.name}`}
+											aria-label={b.hidden ? t("Show {1}", b.name) : t("Hide {1}", b.name)}
 											onClick={() => actions.toggle(b.id)}
 										>
 											{b.shown ? (
@@ -411,7 +426,7 @@ export function BookmarksTab() {
 										</button>
 										{/* the pen: its name, group, note and look (user: icons and colours per bookmark) */}
 										<RowAction
-											label={`Edit ${b.name}`}
+											label={t("Edit {1}", b.name)}
 											onClick={() =>
 												s.editBookmark({
 													id: b.id,
@@ -429,7 +444,7 @@ export function BookmarksTab() {
 											<GameIcon name="edit" className="size-4" />
 										</RowAction>
 										{/* one at a time, without ticking it first (user: deleting needed the box or the pin) */}
-										<RowAction label={`Delete ${b.name}`} onClick={() => remove([b.id], b.name)}>
+										<RowAction label={t("Delete {1}", b.name)} onClick={() => remove([b.id], b.name)}>
 											<Trash2Icon className="size-3.5 hover:text-destructive" />
 										</RowAction>
 									</div>

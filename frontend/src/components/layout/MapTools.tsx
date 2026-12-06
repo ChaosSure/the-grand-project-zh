@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useAtlasActions } from "@/hooks/atlas/UseAtlasActions";
+import { useTranslation } from "@/i18n/Locale";
 import { type MapMode, refusedControl, useAppStore, useEditsRefused } from "@/store/AppStore";
 
 type Tool = { kind: MapMode["kind"]; label: string; title: string; Icon: LucideIcon; start: () => void };
@@ -20,6 +21,7 @@ type Tool = { kind: MapMode["kind"]; label: string; title: string; Icon: LucideI
  * while the timelapse is open (it takes the map) or with no atlas.
  */
 export function MapTools() {
+	const { t } = useTranslation();
 	const state = useAppState().data;
 	const mode = useAppStore((s) => s.mode);
 	const setMode = useAppStore((s) => s.setMode);
@@ -33,51 +35,51 @@ export function MapTools() {
 	const tools: Tool[] = [
 		{
 			kind: "normal",
-			label: "Select",
-			title: "Select: a click shows what is there",
+			label: t("Select"),
+			title: t("Select: a click shows what is there"),
 			Icon: MousePointer2Icon,
 			start: end,
 		},
 		{
 			kind: "route",
-			label: "Route",
-			title: "Route: click the map it starts from, then the one it goes to",
+			label: t("Route"),
+			title: t("Route: click the map it starts from, then the one it goes to"),
 			Icon: RouteIcon,
 			start: () => setMode({ kind: "route", from: null }),
 		},
 		{
 			kind: "bookmark",
-			label: "Bookmark",
-			title: "Add a bookmark: click a map, or a spot",
+			label: t("Bookmark"),
+			title: t("Add a bookmark: click a map, or a spot"),
 			Icon: MapPinPlusIcon,
 			start: () => setMode({ kind: "bookmark" }),
 		},
 		{
 			kind: "player",
-			label: "I'm here",
-			title: "Set your position: click the map you are on",
+			label: t("I'm here"),
+			title: t("Set your position: click the map you are on"),
 			Icon: NavigationIcon,
 			start: () => setMode({ kind: "player" }),
 		},
 		{
 			kind: "lasso",
 			// (not "City biome": strongholds aren't cities, user)
-			label: "Biome",
-			title: "Biome select: draw around maps, then pick their city type, a Breach stronghold, or none",
+			label: t("Biome"),
+			title: t("Biome select: draw around maps, then pick their city type, a Breach stronghold, or none"),
 			Icon: LassoIcon,
 			start: () => setMode({ kind: "lasso" }),
 		},
 		{
 			kind: "ghost",
-			label: "Place",
-			title: "Place a screenshot by hand",
+			label: t("Place"),
+			title: t("Place a screenshot by hand"),
 			Icon: MoveIcon,
 			start: actions.askPlaceByHand,
 		},
 	];
 
 	return (
-		<div role="toolbar" aria-label="Map tools" className="poe-tools">
+		<div role="toolbar" aria-label={t("Map tools")} className="poe-tools">
 			<span className="poe-bar" aria-hidden="true" />
 			{tools.map((t) => {
 				// (Select is on while no other tool is: route-edit and the debug link are Bookmarks' and Debug's own)

@@ -13,6 +13,7 @@ import {
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useAtlases } from "@/hooks/atlas/UseAtlases";
+import { useTranslation } from "@/i18n/Locale";
 import { recheckLines } from "@/logic/Recheck";
 import { useAppStore } from "@/store/AppStore";
 
@@ -20,6 +21,7 @@ import { useAppStore } from "@/store/AppStore";
  * when the atlas was checked, its screenshots by when and on which version they were detected, how many will be
  * detected again and about how long it takes. An atlas that isn't open is opened first. */
 export function RecheckDialog() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const queryClient = useQueryClient();
 	const json = useAppStore((s) => s.recheckAtlas);
@@ -52,38 +54,49 @@ export function RecheckDialog() {
 		<Dialog open onOpenChange={(o) => !o && close(null)}>
 			<DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Re-check “{name}”?</DialogTitle>
+					<DialogTitle>
+						{t("Re-check “")}
+						{name}”?
+					</DialogTitle>
 					<DialogDescription className="text-foreground">
-						Screenshots an older detector read are detected again, then the whole atlas is cleaned up, and you choose
-						which of the changes to keep.{!open && ` “${name}” is opened first.`}
+						{t(
+							"Screenshots an older detector read are detected again, then the whole atlas is cleaned up, and you choose which of the changes to keep.",
+						)}
+						{!open && ` “${name}” is opened first.`}
 					</DialogDescription>
 				</DialogHeader>
-				{info.isPending && <p className="text-muted-foreground text-sm">Reading the atlas…</p>}
-				{info.isError && <p className="text-destructive text-sm">Couldn't read it: {String(info.error)}</p>}
+				{info.isPending && <p className="text-muted-foreground text-sm">{t("Reading the atlas…")}</p>}
+				{info.isError && (
+					<p className="text-destructive text-sm">
+						{t("Couldn't read it:")} {String(info.error)}
+					</p>
+				)}
 				{lines && info.data && (
 					<div className="flex flex-col gap-2 text-sm">
 						<p>
-							<span className="text-muted-foreground">Last re-checked:</span> {lines.last}
+							<span className="text-muted-foreground">{t("Last re-checked:")}</span> {lines.last}
 						</p>
 						<div>
-							<p className="text-muted-foreground">Its {info.data.shots} screenshots:</p>
+							<p className="text-muted-foreground">
+								{t("Its")} {info.data.shots} {t("screenshots:")}
+							</p>
 							<ul className="ml-4 list-disc">
 								{lines.groups.map((g) => (
 									<li key={g.text}>
 										{g.text}
-										{g.again && <span className="text-amber-500"> · older detector: detected again</span>}
+										{g.again && <span className="text-amber-500"> {t("· older detector: detected again")}</span>}
 									</li>
 								))}
 							</ul>
 							{info.data.missing > 0 && (
 								<p className="text-muted-foreground">
-									{info.data.missing} screenshot file(s) are gone: their old detection is used as it is.
+									{info.data.missing} {t("screenshot file(s) are gone: their old detection is used as it is.")}
 								</p>
 							)}
 						</div>
 						<p>{lines.work}</p>
 						<p>
-							<span className="text-muted-foreground">Takes:</span> {lines.time}
+							<span className="text-muted-foreground">{t("Takes:")}</span> {lines.time}
 						</p>
 						{/* the slim down, packaged with Re-check (user); remembered for every atlas */}
 						<div className="flex items-start gap-2">
@@ -94,24 +107,26 @@ export function RecheckDialog() {
 								onCheckedChange={(on) => updateSettings.mutate({ recheck_slim: on === true })}
 							/>
 							<label htmlFor="recheck-slim">
-								<span className="font-semibold">Slim down:</span> also remove the copies of screenshots that show no
-								spot of the map{" "}
+								<span className="font-semibold">{t("Slim down:")}</span>{" "}
+								{t("also remove the copies of screenshots that show no spot of the map")}{" "}
 								{info.data.slim?.clean === false
-									? "(run Fix seams first: only a clean map of the screenshots as they are now knows, fog included, which ones)"
+									? t(
+											"(run Fix seams first: only a clean map of the screenshots as they are now knows, fog included, which ones)",
+										)
 									: info.data.slim?.count
-										? `(${info.data.slim.count} now, about ${info.data.slim.mb} MB)`
-										: "(none right now)"}
-								. Saves space, but one whose screenshot is gone too can't take a spot back later.
+										? t("({1} now, about {2} MB)", info.data.slim.count, info.data.slim.mb)
+										: t("(none right now)")}
+								{t(". Saves space, but one whose screenshot is gone too can't take a spot back later.")}
 							</label>
 						</div>
 					</div>
 				)}
 				<DialogFooter>
 					<Button variant="outline" onClick={() => close(null)}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button autoFocus onClick={start}>
-						Re-check
+						{t("Re-check")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

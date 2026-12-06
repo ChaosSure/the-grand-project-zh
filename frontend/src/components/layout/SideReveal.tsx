@@ -1,4 +1,5 @@
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
+import { useTranslation } from "@/i18n/Locale";
 import { cn } from "@/utils/Cn";
 
 /**
@@ -7,6 +8,7 @@ import { cn } from "@/utils/Cn";
  * towards the map. Remembered for every atlas.
  */
 export function SideReveal({ className }: { className?: string }) {
+	const { t } = useTranslation();
 	const settings = useSettings();
 	const update = useUpdateSettings();
 	const hidden = !!settings?.ui.side_hidden;
@@ -15,8 +17,8 @@ export function SideReveal({ className }: { className?: string }) {
 	return (
 		<button
 			type="button"
-			aria-label={hidden ? "Show the side panel" : "Hide the side panel"}
-			title={hidden ? "Show the side panel" : "Hide the side panel"}
+			aria-label={hidden ? t("Show the side panel") : t("Hide the side panel")}
+			title={hidden ? t("Show the side panel") : t("Hide the side panel")}
 			aria-pressed={!hidden}
 			onClick={() => update.mutate({ ui: { side_hidden: !hidden } })}
 			className={cn("poe-reveal-side", left ? "rotate-90" : "-rotate-90", className)}

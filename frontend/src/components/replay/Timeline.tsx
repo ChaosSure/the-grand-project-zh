@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { ReplayPlan } from "@/domain/replay/ReplayPlan";
+import { useTranslation } from "@/i18n/Locale";
 import { seekAt } from "@/logic/Replay";
 
 /** The replay's timeline: a band coloured by session, a tick where each batch starts, the head; click or drag to
@@ -18,6 +19,7 @@ export function Timeline({
 	/** Held down (true) or let go (false): the Log tab says that, not each move (user). */
 	onHold?: (held: boolean) => void;
 }) {
+	const { t } = useTranslation();
 	const box = useRef<HTMLDivElement>(null);
 	const holding = useRef(false);
 	const hold = (held: boolean) => {
@@ -47,7 +49,7 @@ export function Timeline({
 			ref={box}
 			role="slider"
 			tabIndex={0}
-			aria-label="Replay position"
+			aria-label={t("Replay position")}
 			aria-valuemin={0}
 			aria-valuemax={plan.n_steps}
 			aria-valuenow={Math.round(pos)}

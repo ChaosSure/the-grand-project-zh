@@ -8,11 +8,13 @@ import { Switch } from "@/components/ui/switch";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useAtlasActions } from "@/hooks/atlas/UseAtlasActions";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStoreCalm } from "@/store/AppStore";
 import { plural } from "@/utils/Format";
 
 /** Auto-add (the watched folder), the screenshots added lately and those waiting for a place. */
 export function AutoAddTab() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const queryClient = useQueryClient();
 	const state = useAppState().data;
@@ -28,24 +30,25 @@ export function AutoAddTab() {
 
 	return (
 		<div className="flex flex-col gap-5">
-			<Section title="Auto-add">
+			<Section title={t("Auto-add")}>
 				<Label className="font-normal">
 					<Switch
 						checked={w.on}
 						disabled={!state.atlas}
 						onCheckedChange={(on) => void app.setWatch(on).then(refresh).catch(fail)}
-						aria-label="Add new screenshots automatically"
+						aria-label={t("Add new screenshots automatically")}
 					/>
-					Add new screenshots automatically
+					{t("Add new screenshots automatically")}
 				</Label>
 				<p className="text-xs break-all text-muted-foreground">
 					{w.folder
 						? `${w.picked ? "watching: " : "watching this atlas's folder: "}${w.folder}`
-						: "open an atlas first"}
+						: t("open an atlas first")}
 				</p>
 				<p className="text-xs text-muted-foreground">
-					Set Steam to save screenshots in this folder while you map: each new one is added. One that might be wrong is
-					shown on the map before it is added.
+					{t(
+						"Set Steam to save screenshots in this folder while you map: each new one is added. One that might be wrong is shown on the map before it is added.",
+					)}
 				</p>
 				<div className="flex flex-wrap gap-1.5">
 					<Button
@@ -54,18 +57,18 @@ export function AutoAddTab() {
 						disabled={!state.atlas}
 						onClick={() =>
 							s.pickFiles({
-								title: "Folder your screenshots are saved to",
+								title: t("Folder your screenshots are saved to"),
 								folders: true,
 								start: w.folder,
 								onPick: ([f]) => f && void app.setWatchFolder(f).then(refresh).catch(fail),
 							})
 						}
 					>
-						Watch another folder…
+						{t("Watch another folder…")}
 					</Button>
 					{w.picked && (
 						<Button size="xs" variant="outline" onClick={() => void app.setWatchFolder(null).then(refresh).catch(fail)}>
-							Atlas folder
+							{t("Atlas folder")}
 						</Button>
 					)}
 				</div>
@@ -73,19 +76,20 @@ export function AutoAddTab() {
 
 			{s.mode.kind === "ghost" && (
 				<div className="rounded border border-gold/60 p-2 text-xs text-gold">
-					{s.mode.ghost.name}: drag it roughly where it belongs, then press Enter or double-click (Esc cancels).
+					{s.mode.ghost.name}
+					{t(": drag it roughly where it belongs, then press Enter or double-click (Esc cancels).")}
 				</div>
 			)}
 
 			<Section
-				title="Recently added"
+				title={t("Recently added")}
 				actions={
 					<Button size="xs" variant="outline" disabled={!state.undo.length || state.busy} onClick={() => askUndo()}>
-						Undo last add
+						{t("Undo last add")}
 					</Button>
 				}
 			>
-				{!state.recent.length && <p className="text-muted-foreground">Nothing added in this session yet.</p>}
+				{!state.recent.length && <p className="text-muted-foreground">{t("Nothing added in this session yet.")}</p>}
 				<ul className="max-h-56 overflow-y-auto rounded border font-mono text-xs">
 					{state.recent.map((name, k) => (
 						<li key={name}>
@@ -99,7 +103,7 @@ export function AutoAddTab() {
 										.catch(fail)
 								}
 							>
-								{k === 0 ? "NEWEST  " : `${String(k).padStart(4)}    `}
+								{k === 0 ? t("NEWEST  ") : `${String(k).padStart(4)}    `}
 								{name}
 							</button>
 						</li>
@@ -107,9 +111,9 @@ export function AutoAddTab() {
 				</ul>
 			</Section>
 
-			<Section title="Waiting for a place">
+			<Section title={t("Waiting for a place")}>
 				{!state.waiting.length ? (
-					<p className="text-muted-foreground">No screenshot is waiting.</p>
+					<p className="text-muted-foreground">{t("No screenshot is waiting.")}</p>
 				) : (
 					<>
 						<ul className="max-h-48 overflow-y-auto rounded border text-xs">
@@ -122,7 +126,7 @@ export function AutoAddTab() {
 									>
 										{wt.name}{" "}
 										<span className="text-muted-foreground">
-											- {wt.tries ? `waiting, tried ${wt.tries}x` : "queued"}
+											- {wt.tries ? t("waiting, tried {1}x", wt.tries) : t("queued")}
 										</span>
 									</button>
 								</li>
@@ -135,10 +139,10 @@ export function AutoAddTab() {
 								disabled={waitPick < 0}
 								onClick={() => void app.retryWaiting([waitPick]).catch(fail)}
 							>
-								Retry
+								{t("Retry")}
 							</Button>
 							<Button size="xs" variant="outline" onClick={() => void app.retryWaiting(null).catch(fail)}>
-								Retry all
+								{t("Retry all")}
 							</Button>
 							<Button
 								size="xs"
@@ -155,10 +159,12 @@ export function AutoAddTab() {
 										.catch(fail)
 								}
 							>
-								Place by hand
+								{t("Place by hand")}
 							</Button>
 						</div>
-						<p className="text-xs text-muted-foreground">{plural(state.waiting.length, "screenshot")} waiting.</p>
+						<p className="text-xs text-muted-foreground">
+							{plural(state.waiting.length, "screenshot")} {t("waiting.")}
+						</p>
 					</>
 				)}
 			</Section>
@@ -168,9 +174,9 @@ export function AutoAddTab() {
 	function askUndo() {
 		const names = state?.undo.at(-1) ?? [];
 		s.askConfirm({
-			title: "Undo last add",
-			text: `Remove the screenshot(s) added last?\n\n${names.join("\n")}`,
-			yes: "Undo",
+			title: t("Undo last add"),
+			text: t("Remove the screenshot(s) added last?\n\n{1}", names.join("\n")),
+			yes: t("Undo"),
 			onYes: () => void app.undo().catch(fail),
 		});
 	}

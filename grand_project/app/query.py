@@ -16,7 +16,7 @@ from grand_project import cities as atlas_cities
 from grand_project import core
 
 from .bookmarks import bm_group
-from .constants import BOOKMARK_PIN_R, ICON_ROW_DY, PICK_PATH_PX, POTENTIAL_TYPES, SAME_SPOT
+from .constants import BOOKMARK_PIN_R, ICON_ROW_DY, PICK_PATH_PX, POTENTIAL_TYPES, SAME_SPOT, SEARCH_CHINESE_ALIASES
 from .icons import icon_aliases, icon_label, icon_name
 
 KINDS = ("node", "path", "landmark", "icon", "bookmark")
@@ -620,10 +620,11 @@ class QueryMixin:
         q = q.strip().lower()
         if not self.atlas or not q:
             return {"results": []}
+        chinese = bool(re.search(r"[\u3400-\u9fff]", q))
         m = re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*", q)
         if m:
             return {"goto": [float(m.group(1)), float(m.group(2))]}
-        m = re.fullmatch(r"#\s*(\d+)|map\s*#?\s*(\d+)", q)
+        m = re.fullmatch(r"#\s*(\d+)|(?:map|地图|地圖)\s*#?\s*(\d+)", q)
         if m:
             n = int(m.group(1) or m.group(2))
             # (not a removed map: it isn't drawn, as every other search leaves them out: self review)
@@ -639,13 +640,24 @@ class QueryMixin:
             add(find_score(q, b["name"], f"{bm_group(b)} {b.get('note', '')}"), ("bookmark", i))
         for i, lm in enumerate(self.V["landmarks"]):
             if not lm["status"].startswith("removed"):
-                add(find_score(q, self.landmark_name(i)), ("landmark", i))
+                name = self.landmark_name(i)
+                aliases = (
+                    " ".join(
+                        SEARCH_CHINESE_ALIASES.get(label, "") for label in dict.fromkeys((lm["kind"], name.rstrip("?")))
+                    )
+                    if chinese
+                    else ""
+                )
+                add(find_score(q, name, aliases), ("landmark", i))
         # each icon name scored once (an atlas has thousands of icons and maps but a few dozen names: self review)
         scores: dict[tuple[str, str], float | None] = {}
 
         def scored(name: str, raw: str) -> float | None:
             if (name, raw) not in scores:
-                scores[name, raw] = find_score(q, name, icon_aliases(raw))
+                aliases = icon_aliases(raw)
+                if chinese:
+                    aliases = f"{aliases} {SEARCH_CHINESE_ALIASES.get(name, '')}"
+                scores[name, raw] = find_score(q, name, aliases)
             return scores[name, raw]
 
         for i, ic in enumerate(self.V["icons"]):
@@ -661,7 +673,10 @@ class QueryMixin:
                     add(score, ("node", v), self.potential_text(v) if potential.get(v, ("", 0))[1] else "")
         for v, (lab, st) in potential.items():
             if st:
-                add(find_score(q, _pkind(lab)) if len(q) >= 4 else None, ("node", v), self.potential_text(v))
+                name = _pkind(lab)
+                aliases = SEARCH_CHINESE_ALIASES.get(name, "") if chinese else ""
+                score = find_score(q, name, aliases) if len(q) >= 4 else None
+                add(score, ("node", v), self.potential_text(v))
         best = sorted(found.items(), key=lambda f: (-f[1][0], f[1][1]))
         return {"results": self._hit_rows([h for h, _f in best], [f[2] for _h, f in best])}
 

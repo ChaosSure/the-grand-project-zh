@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import type { FsEntry } from "@/domain/atlas/FsListing";
 import { useFolder } from "@/hooks/atlas/UseFolder";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
 import { size } from "@/utils/Format";
@@ -28,6 +29,7 @@ const when = (t?: number) =>
  * opens a folder or picks a file.
  */
 export function FileBrowserDialog() {
+	const { t } = useTranslation();
 	const pick = useAppStore((s) => s.filePick);
 	const close = useAppStore((s) => s.pickFiles);
 	const [path, setPath] = useState<string | null>(null);
@@ -97,13 +99,13 @@ export function FileBrowserDialog() {
 					<DialogTitle>{pick.title}</DialogTitle>
 				</DialogHeader>
 				<div className="flex gap-1.5">
-					<Button size="icon-sm" variant="outline" aria-label="Home folder" onClick={() => go("")}>
+					<Button size="icon-sm" variant="outline" aria-label={t("Home folder")} onClick={() => go("")}>
 						<HomeIcon />
 					</Button>
 					<Button
 						size="icon-sm"
 						variant="outline"
-						aria-label="Up one folder"
+						aria-label={t("Up one folder")}
 						disabled={!parentPath}
 						onClick={() => go(parentPath ?? "")}
 					>
@@ -111,7 +113,7 @@ export function FileBrowserDialog() {
 					</Button>
 					<Input
 						ref={box}
-						aria-label="Folder"
+						aria-label={t("Folder")}
 						value={typed}
 						onChange={(e) => {
 							edited.current = true;
@@ -125,9 +127,9 @@ export function FileBrowserDialog() {
 					/>
 				</div>
 				{/* the path as clickable folders, like the Windows and Steam pickers */}
-				<nav className="flex flex-wrap items-center gap-0.5 text-xs" aria-label="Path">
+				<nav className="flex flex-wrap items-center gap-0.5 text-xs" aria-label={t("Path")}>
 					<button type="button" className="rounded px-1 py-0.5 hover:bg-accent" onClick={() => go("drives")}>
-						This PC
+						{t("This PC")}
 					</button>
 					{chain.map((a) => (
 						<span key={a.path} className="flex items-center gap-0.5">
@@ -145,7 +147,7 @@ export function FileBrowserDialog() {
 				{listing.isError && <p className="text-destructive">{listing.error.message}</p>}
 				<div className="flex h-80 gap-2">
 					{/* the folder tree: the folders above, then this folder among the ones next to it */}
-					<ul className="w-56 shrink-0 overflow-y-auto rounded border py-1 text-xs" aria-label="Folders">
+					<ul className="w-56 shrink-0 overflow-y-auto rounded border py-1 text-xs" aria-label={t("Folders")}>
 						{chain.slice(0, -1).map((a, i) => (
 							<li key={a.path}>
 								<button
@@ -203,11 +205,11 @@ export function FileBrowserDialog() {
 					</ul>
 					<div className="flex min-w-0 flex-1 flex-col rounded border text-sm">
 						<div className="grid grid-cols-[1fr_9rem_5rem] gap-2 border-b px-2 py-1 text-xs text-muted-foreground">
-							<span>Name</span>
-							<span>Modified</span>
-							<span className="text-right">Size</span>
+							<span>{t("Name")}</span>
+							<span>{t("Modified")}</span>
+							<span className="text-right">{t("Size")}</span>
 						</div>
-						<ul className="min-h-0 flex-1 overflow-y-auto" aria-label="Files">
+						<ul className="min-h-0 flex-1 overflow-y-auto" aria-label={t("Files")}>
 							{visible.map((e) => {
 								const on = chosen.includes(e.path);
 								return (
@@ -240,14 +242,14 @@ export function FileBrowserDialog() {
 									</li>
 								);
 							})}
-							{!visible.length && listing.data && <li className="px-2 py-1 text-muted-foreground">(empty)</li>}
-							{listing.data?.truncated && <li className="px-2 py-1 text-muted-foreground">(more not listed)</li>}
+							{!visible.length && listing.data && <li className="px-2 py-1 text-muted-foreground">{t("(empty)")}</li>}
+							{listing.data?.truncated && <li className="px-2 py-1 text-muted-foreground">{t("(more not listed)")}</li>}
 						</ul>
 					</div>
 				</div>
 				{pick.save && (
 					<Input
-						aria-label="File name"
+						aria-label={t("File name")}
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 						placeholder={pick.save}
@@ -256,21 +258,21 @@ export function FileBrowserDialog() {
 				<DialogFooter className="items-center">
 					<span className="mr-auto text-xs text-muted-foreground">
 						{pick.folders && !pick.save
-							? `Pick a folder (or open one): ${chosen[0] ?? here}`
+							? t("Pick a folder (or open one): {1}", chosen[0] ?? here)
 							: pick.multiple
-								? `${chosen.length} picked (click to pick several)`
-								: "Click to pick, double-click to open."}
+								? t("{1} picked (click to pick several)", chosen.length)
+								: t("Click to pick, double-click to open.")}
 					</span>
 					{pick.multiple && (
 						<Button variant="outline" onClick={() => setChosen(visible.filter((e) => !e.dir).map((e) => e.path))}>
-							Select all
+							{t("Select all")}
 						</Button>
 					)}
 					<Button variant="outline" onClick={() => close(null)}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button onClick={ok} disabled={!here || (!pick.folders && !pick.save && !chosen.length)}>
-						{pick.save ? "Create" : pick.folders ? "Choose" : "Open"}
+						{pick.save ? t("Create") : pick.folders ? t("Choose") : t("Open")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

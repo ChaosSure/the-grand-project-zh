@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useMeta } from "@/hooks/app/UseMeta";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /**
@@ -14,6 +15,7 @@ import { useAppStore } from "@/store/AppStore";
  * bookmarks without one of their own take.
  */
 export function GroupDialog() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const edit = useAppStore((s) => s.groupEdit);
 	const close = useAppStore((s) => s.editGroup);
@@ -60,7 +62,7 @@ export function GroupDialog() {
 		<Dialog open onOpenChange={(open) => !open && close(null)}>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
-					<DialogTitle>Edit group</DialogTitle>
+					<DialogTitle>{t("Edit group")}</DialogTitle>
 				</DialogHeader>
 				<form
 					className="flex flex-col gap-3"
@@ -70,7 +72,7 @@ export function GroupDialog() {
 					}}
 				>
 					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="group-name">Name</Label>
+						<Label htmlFor="group-name">{t("Name")}</Label>
 						<Input id="group-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
 					</div>
 					<LookPicker
@@ -82,13 +84,15 @@ export function GroupDialog() {
 						onPlain={setPlain}
 						fallback={{ colour: meta?.colours.bookmark ?? "#c8a45c", from: "standard" }}
 					/>
-					<p className="text-xs text-muted-foreground">Its bookmarks without a look of their own take this one.</p>
+					<p className="text-xs text-muted-foreground">
+						{t("Its bookmarks without a look of their own take this one.")}
+					</p>
 					{error && <p className="text-destructive">{error}</p>}
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={() => close(null)}>
-							Cancel
+							{t("Cancel")}
 						</Button>
-						<Button type="submit">Save</Button>
+						<Button type="submit">{t("Save")}</Button>
 					</DialogFooter>
 				</form>
 			</DialogContent>

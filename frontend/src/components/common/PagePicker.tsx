@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useRef } from "react";
+import { useTranslation } from "@/i18n/Locale";
 import { cn } from "@/utils/Cn";
 
 /** The ids that tie a page picker's buttons to the page they show (`base`: from useId). */
@@ -23,6 +24,7 @@ export function PagePicker<K extends string>({
 	idBase: string;
 	className?: string;
 }) {
+	const { t } = useTranslation();
 	const buttons = useRef(new Map<K, HTMLButtonElement>());
 	const keys = (e: KeyboardEvent<HTMLDivElement>) => {
 		const at = pages.findIndex(([k]) => k === value);
@@ -34,7 +36,7 @@ export function PagePicker<K extends string>({
 		buttons.current.get(k)?.focus();
 	};
 	return (
-		<div className={cn("flex gap-4 border-b", className)} role="tablist" aria-label={label} onKeyDown={keys}>
+		<div className={cn("flex gap-4 border-b", className)} role="tablist" aria-label={t(label)} onKeyDown={keys}>
 			{pages.map(([k, text]) => (
 				<button
 					type="button"
@@ -57,7 +59,7 @@ export function PagePicker<K extends string>({
 							: "border-transparent text-muted-foreground hover:text-foreground",
 					)}
 				>
-					{text}
+					{t(text)}
 				</button>
 			))}
 		</div>

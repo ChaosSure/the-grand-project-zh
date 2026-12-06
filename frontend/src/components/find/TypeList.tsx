@@ -9,6 +9,7 @@ import type { AppState } from "@/domain/app/AppState";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useClearFind } from "@/hooks/find/UseClearFind";
 import { useTypes } from "@/hooks/find/UseTypes";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
 import { BookmarkAll, ResultRows } from "./ResultRows";
@@ -19,6 +20,7 @@ import { BookmarkAll, ResultRows } from "./ResultRows";
  * results within the list, as a bookmark group does). A search's results are the first group while it is typed.
  */
 export function TypeList({ onList }: { onList: (label: string, icon: string | null) => void }) {
+	const { t } = useTranslation();
 	const types = useTypes();
 	const settings = useSettings();
 	const update = useUpdateSettings();
@@ -68,10 +70,10 @@ export function TypeList({ onList }: { onList: (label: string, icon: string | nu
 			{types.data?.sections.length ? (
 				<div className="flex gap-2">
 					<Button size="xs" variant="outline" onClick={() => update.mutate({ hidden_types: [] })}>
-						Show all
+						{t("Show all")}
 					</Button>
 					<Button size="xs" variant="outline" onClick={() => update.mutate({ hidden_types: all })}>
-						Hide all
+						{t("Hide all")}
 					</Button>
 				</div>
 			) : null}
@@ -83,13 +85,13 @@ export function TypeList({ onList }: { onList: (label: string, icon: string | nu
 						<div className="sticky -top-1 z-10 flex items-center gap-2 border-b bg-[var(--well)] px-1 py-1">
 							<ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
 							<span className="min-w-0 flex-1 truncate text-sm font-semibold">
-								{title || `Finding "${query.trim()}"…`}
+								{title || t('Finding "{1}"…', query.trim())}
 							</span>
 							{title && <BookmarkAll rows={results} name={query.trim()} />}
 							<button
 								type="button"
-								aria-label="Clear the search"
-								title="Clear the search and the rings on the map (Esc)"
+								aria-label={t("Clear the search")}
+								title={t("Clear the search and the rings on the map (Esc)")}
 								onClick={clear}
 								className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 							>
@@ -99,10 +101,12 @@ export function TypeList({ onList }: { onList: (label: string, icon: string | nu
 						{title && results.length > 0 && <ResultRows rows={results} />}
 					</div>
 				)}
-				{!types.data?.sections.length && !searching && <p className="p-1 text-muted-foreground">Nothing found yet.</p>}
+				{!types.data?.sections.length && !searching && (
+					<p className="p-1 text-muted-foreground">{t("Nothing found yet.")}</p>
+				)}
 				{types.data?.sections.map((sec) => (
 					<div key={sec.title} className="flex flex-col">
-						<div className="px-1 py-1 text-xs font-semibold text-muted-foreground">{sec.title}</div>
+						<div className="px-1 py-1 text-xs font-semibold text-muted-foreground">{t(sec.title)}</div>
 						{sec.rows.map((row) => {
 							const isOpen = open === row.label;
 							const Chevron = isOpen ? ChevronDownIcon : ChevronRightIcon;
@@ -120,7 +124,7 @@ export function TypeList({ onList }: { onList: (label: string, icon: string | nu
 										<Checkbox
 											checked={!hidden.has(row.label)}
 											onCheckedChange={(v) => set(row.label, v === true)}
-											aria-label={`Show ${row.label}`}
+											aria-label={t("Show {1}", t(row.label))}
 										/>
 										<IconPicture name={row.icon} />
 										<button
@@ -133,7 +137,7 @@ export function TypeList({ onList }: { onList: (label: string, icon: string | nu
 												isOpen ? clear() : onList(row.label, sec.title === "Map icons" ? row.icon : null)
 											}
 										>
-											<span className="truncate">{row.label}</span>
+											<span className="truncate">{t(row.label)}</span>
 											<span className="text-muted-foreground">({row.count})</span>
 											<Chevron className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
 										</button>
@@ -141,7 +145,7 @@ export function TypeList({ onList }: { onList: (label: string, icon: string | nu
 									</div>
 									{isOpen && (
 										<div className="pb-1 pl-6">
-											{title ? <ResultRows rows={results} /> : <p className="px-2 py-1 text-xs">Loading…</p>}
+											{title ? <ResultRows rows={results} /> : <p className="px-2 py-1 text-xs">{t("Loading…")}</p>}
 										</div>
 									)}
 								</div>

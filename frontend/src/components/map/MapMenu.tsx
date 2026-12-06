@@ -18,6 +18,7 @@ import { useBookmarkActions } from "@/hooks/bookmarks/UseBookmarkActions";
 import { useDebugMarks } from "@/hooks/debug/UseDebugMarks";
 import { useGoToMap } from "@/hooks/map/UseGoToMap";
 import { useRoutes } from "@/hooks/map/UseRoutes";
+import { useTranslation } from "@/i18n/Locale";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import type { Point } from "@/logic/Geo";
 import { infoLook } from "@/logic/MapRarity";
@@ -39,6 +40,7 @@ interface Props {
 /** The right-click menu: bookmarks, screenshots of the spot, routes, maps deleted or added, landmark and city edits,
  * debug marks. On a map, its tip on top (user: the tip and the right-click menu, a small left-click + gear). */
 export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const s = useAppStoreCalm();
 	const routes = useRoutes();
@@ -60,9 +62,9 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 	const deleteMap = () =>
 		hit?.kind === "node" &&
 		s.askConfirm({
-			title: "Delete map",
+			title: t("Delete map"),
 			text: deleteMapText(hit),
-			yes: "Delete map",
+			yes: t("Delete map"),
 			danger: true,
 			onYes: run(() => app.editMap(hit.x, hit.y, "remove")),
 		});
@@ -92,27 +94,34 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 				{mark ? (
 					!viewOnly && (
 						<>
-							<DropdownMenuItem onSelect={() => s.editBookmark(mark)}>Edit bookmark…</DropdownMenuItem>
+							<DropdownMenuItem onSelect={() => s.editBookmark(mark)}>{t("Edit bookmark…")}</DropdownMenuItem>
 							<DropdownMenuItem
 								variant="destructive"
 								onSelect={() =>
 									bookmarks.remove([mark.id as number], {
-										title: "Remove bookmark",
-										text: `Remove the bookmark "${mark.name}"?`,
-										yes: "Remove",
+										title: t("Remove bookmark"),
+										text: t('Remove the bookmark "{1}"?', mark.name),
+										yes: t("Remove"),
 									})
 								}
 							>
-								Remove bookmark
+								{t("Remove bookmark")}
 							</DropdownMenuItem>
 						</>
 					)
 				) : icon && hit?.bookmark_of && node !== null ? (
-					<DropdownMenuItem onSelect={() => goToMap(node)}>Go to map #{node}</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => goToMap(node)}>
+						{t("Go to map #")}
+						{node}
+					</DropdownMenuItem>
 				) : viewOnly ? null : hit && hit.kind !== "path" ? (
-					<DropdownMenuItem onSelect={() => s.editBookmark(newBookmark(hit, at))}>Bookmark this…</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => s.editBookmark(newBookmark(hit, at))}>
+						{t("Bookmark this…")}
+					</DropdownMenuItem>
 				) : (
-					<DropdownMenuItem onSelect={() => s.editBookmark(newBookmark(null, at))}>Add bookmark here…</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => s.editBookmark(newBookmark(null, at))}>
+						{t("Add bookmark here…")}
+					</DropdownMenuItem>
 				)}
 				{/* (on a map: its own screenshots, from its spot, as its box's Screenshots; user's split. On a bookmark: its
 				    own spot, as its box's: its pin is drawn above it, the click's spot was off, app check) */}
@@ -123,7 +132,7 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 							: s.showSources(hit?.kind === "bookmark" ? [hit.x, hit.y] : at)
 					}
 				>
-					Screenshots of this spot
+					{t("Screenshots of this spot")}
 				</DropdownMenuItem>
 				{/* (not on an icon: its map is where you go and where you are: user; none in the timelapse, as edits:
 				    user, a route or your position there would conflict) */}
@@ -131,18 +140,18 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 					<>
 						<DropdownMenuSeparator />
 						{routes.player?.node === node ? (
-							<DropdownMenuItem onSelect={routes.clearPlayer}>I'm not here</DropdownMenuItem>
+							<DropdownMenuItem onSelect={routes.clearPlayer}>{t("I'm not here")}</DropdownMenuItem>
 						) : (
-							<DropdownMenuItem onSelect={() => routes.setPlayer(node)}>I'm here</DropdownMenuItem>
+							<DropdownMenuItem onSelect={() => routes.setPlayer(node)}>{t("I'm here")}</DropdownMenuItem>
 						)}
-						<DropdownMenuItem onSelect={() => routes.routeTo(node)}>Route here</DropdownMenuItem>
+						<DropdownMenuItem onSelect={() => routes.routeTo(node)}>{t("Route here")}</DropdownMenuItem>
 					</>
 				)}
 				{hit?.kind === "node" && !hit.removed && !viewOnly && (
 					<>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem variant="destructive" onSelect={deleteMap}>
-							Delete map
+							{t("Delete map")}
 						</DropdownMenuItem>
 					</>
 				)}
@@ -151,7 +160,7 @@ export function MapMenu({ x, y, at, hit, meta, debug, onClose }: Props) {
 					<>
 						<DropdownMenuSeparator />
 						<DropdownMenuSub>
-							<DropdownMenuSubTrigger>Add here</DropdownMenuSubTrigger>
+							<DropdownMenuSubTrigger>{t("Add here")}</DropdownMenuSubTrigger>
 							<DropdownMenuSubContent>
 								{addKinds.map((k) => (
 									<DropdownMenuItem
@@ -191,6 +200,7 @@ export function MapEditItems({
 	 * right-click menu has them at its top). */
 	bookmark?: boolean;
 }) {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const queryClient = useQueryClient();
 	const s = useAppStoreCalm();
@@ -207,15 +217,18 @@ export function MapEditItems({
 		lm &&
 		s.askConfirm({
 			title: what,
-			text: `Make this ${lm.title} a normal map? (Kept in the atlas: Layers > Removed shows it; right-click it to bring it back.)`,
-			yes: "Normal map",
+			text: t(
+				"Make this {1} a normal map? (Kept in the atlas: Layers > Removed shows it; right-click it to bring it back.)",
+				lm.title,
+			),
+			yes: t("Normal map"),
 			danger: true,
 			onYes: run(() => app.setLandmark(lm.x, lm.y, "")),
 		});
 	const withNote = (title: string, fn: (note: string) => Promise<unknown>) => () =>
 		s.ask({
-			title: "Debug mark",
-			label: `${title} - note (optional)`,
+			title: t("Debug mark"),
+			label: t("{1} - note (optional)", title),
 			value: "",
 			onOk: (note) => void fn(note).catch(s.showError),
 		});
@@ -227,18 +240,18 @@ export function MapEditItems({
 		<>
 			{mark?.id != null && (
 				<>
-					<DropdownMenuItem onSelect={() => s.editBookmark(mark)}>Edit bookmark…</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => s.editBookmark(mark)}>{t("Edit bookmark…")}</DropdownMenuItem>
 					<DropdownMenuItem
 						variant="destructive"
 						onSelect={() =>
 							bookmarks.remove([mark.id as number], {
-								title: "Remove bookmark",
-								text: `Remove the bookmark "${mark.name}"?`,
-								yes: "Remove",
+								title: t("Remove bookmark"),
+								text: t('Remove the bookmark "{1}"?', mark.name),
+								yes: t("Remove"),
 							})
 						}
 					>
-						Remove bookmark
+						{t("Remove bookmark")}
 					</DropdownMenuItem>
 				</>
 			)}
@@ -246,7 +259,9 @@ export function MapEditItems({
 				<>
 					<DropdownMenuSeparator />
 					<DropdownMenuSub>
-						<DropdownMenuSubTrigger>{hit?.kind === "node" ? "This map is a…" : "Change to"}</DropdownMenuSubTrigger>
+						<DropdownMenuSubTrigger>
+							{hit?.kind === "node" ? t("This map is a…") : t("Change to")}
+						</DropdownMenuSubTrigger>
 						<DropdownMenuSubContent>
 							{meta.landmark_kinds.map((k) => (
 								<DropdownMenuItem key={k} onSelect={run(() => app.setLandmark(lm.x, lm.y, k))}>
@@ -256,23 +271,23 @@ export function MapEditItems({
 							{!removed && (
 								<>
 									<DropdownMenuSeparator />
-									<DropdownMenuItem onSelect={() => deleteLandmark("Normal map")}>Normal map</DropdownMenuItem>
+									<DropdownMenuItem onSelect={() => deleteLandmark("Normal map")}>{t("Normal map")}</DropdownMenuItem>
 								</>
 							)}
 						</DropdownMenuSubContent>
 					</DropdownMenuSub>
 					{removed ? (
 						<DropdownMenuItem onSelect={run(() => app.setLandmark(lm.x, lm.y, lm.landmark_kind ?? "City"))}>
-							Restore landmark
+							{t("Restore landmark")}
 						</DropdownMenuItem>
 					) : (
 						<DropdownMenuItem variant="destructive" onSelect={() => deleteLandmark("Delete landmark")}>
-							Delete landmark
+							{t("Delete landmark")}
 						</DropdownMenuItem>
 					)}
 					{lm.landmark_kind === "City" && !removed && (
 						<DropdownMenuSub>
-							<DropdownMenuSubTrigger>City type</DropdownMenuSubTrigger>
+							<DropdownMenuSubTrigger>{t("City type")}</DropdownMenuSubTrigger>
 							<DropdownMenuSubContent>
 								{meta.city_types.map((t) => (
 									<DropdownMenuItem key={t} onSelect={run(() => app.setCityType(lm.id, t))}>
@@ -281,7 +296,7 @@ export function MapEditItems({
 								))}
 								<DropdownMenuSeparator />
 								<DropdownMenuItem onSelect={run(() => app.setCityType(lm.id, null))}>
-									{lm.city_type ? "Automatic" : "● Automatic"}
+									{lm.city_type ? t("Automatic") : t("● Automatic")}
 								</DropdownMenuItem>
 							</DropdownMenuSubContent>
 						</DropdownMenuSub>
@@ -292,7 +307,7 @@ export function MapEditItems({
 				<>
 					<DropdownMenuSeparator />
 					<DropdownMenuSub>
-						<DropdownMenuSubTrigger>This map is a…</DropdownMenuSubTrigger>
+						<DropdownMenuSubTrigger>{t("This map is a…")}</DropdownMenuSubTrigger>
 						<DropdownMenuSubContent>
 							{meta.landmark_kinds.map((k) => (
 								<DropdownMenuItem key={k} onSelect={run(() => app.setLandmark(hit.x, hit.y, k, "map"))}>
@@ -307,7 +322,7 @@ export function MapEditItems({
 				<>
 					<DropdownMenuSeparator />
 					<DropdownMenuSub>
-						<DropdownMenuSubTrigger>Debug</DropdownMenuSubTrigger>
+						<DropdownMenuSubTrigger>{t("Debug")}</DropdownMenuSubTrigger>
 						<DropdownMenuSubContent className="w-72">
 							{node !== null && (
 								<>
@@ -319,7 +334,7 @@ export function MapEditItems({
 												await refreshDebug();
 											})}
 										>
-											Map: {r}…
+											{t("Map:")} {r}…
 										</DropdownMenuItem>
 									))}
 									<DropdownMenuItem
@@ -327,7 +342,7 @@ export function MapEditItems({
 											s.setMode({ kind: "debug-link", from: node, note }),
 										)}
 									>
-										Missing path from here: click the other map
+										{t("Missing path from here: click the other map")}
 									</DropdownMenuItem>
 									<DropdownMenuSeparator />
 								</>
@@ -341,7 +356,7 @@ export function MapEditItems({
 											await refreshDebug();
 										})}
 									>
-										Path: {r}…
+										{t("Path:")} {r}…
 									</DropdownMenuItem>
 								))}
 							{(reasons["missing map"] ?? []).map((r) => (
@@ -352,7 +367,7 @@ export function MapEditItems({
 										await refreshDebug();
 									})}
 								>
-									Add a map here: {r}…
+									{t("Add a map here:")} {r}…
 								</DropdownMenuItem>
 							))}
 						</DropdownMenuSubContent>
@@ -365,13 +380,14 @@ export function MapEditItems({
 
 /** A right-clicked map's tip, from what the click found (its icons, its landmark, the maps its paths lead to). */
 function MenuPeek({ hit }: { hit: ItemInfo }) {
+	const { t } = useTranslation();
 	const look = infoLook(hit);
 	const icons = hit.icons ?? [];
 	return (
 		look && (
 			<PeekCard
 				look={look}
-				title={`Map #${hit.id}`}
+				title={t("Map #{1}", hit.id)}
 				paths={hit.connected?.length ?? 0}
 				icons={icons.map((i) => i.name)}
 				labels={new Map(icons.map((i) => [i.name, i.label]))}

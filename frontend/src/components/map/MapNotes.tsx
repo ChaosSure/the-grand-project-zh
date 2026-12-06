@@ -2,6 +2,7 @@ import { XIcon } from "lucide-react";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { VIEW_NOTICE } from "@/hooks/app/UseShownSettings";
+import { useTranslation } from "@/i18n/Locale";
 import { modeHint } from "@/logic/ModeHint";
 import { layerOn } from "@/logic/map/AtlasLayers";
 import { useAppStore } from "@/store/AppStore";
@@ -18,6 +19,7 @@ const VIEW_NOTES: Record<string, string> = {
  * use, that bookmarks are hidden while their tab is open, and the last error.
  */
 export function MapNotes() {
+	const { t } = useTranslation();
 	const mode = useAppStore((s) => s.mode);
 	const setMode = useAppStore((s) => s.setMode);
 	const asking = useAppStore((s) => s.lassoAsked); // (Biome select's menu is up: the note would say to draw)
@@ -36,13 +38,13 @@ export function MapNotes() {
 						onClick={() => setMode({ kind: "normal" })}
 					>
 						<XIcon className="size-3.5" />
-						End
+						{t("End")}
 					</button>
 				</div>
 			)}
 			{view && VIEW_NOTES[view] && (
 				<div role="status" className="max-w-xl poe-panel px-4 py-3 text-base shadow-lg">
-					{VIEW_NOTES[view]}
+					{t(VIEW_NOTES[view])}
 				</div>
 			)}
 			{tab === "bookmarks" && settings && !layerOn(settings, "Bookmarks") && (
@@ -50,13 +52,13 @@ export function MapNotes() {
 					role="status"
 					className="pointer-events-auto flex items-center gap-3 poe-panel poe-panel-sm px-3 py-1.5 text-sm shadow"
 				>
-					Bookmarks are currently hidden
+					{t("Bookmarks are currently hidden")}
 					<button
 						type="button"
 						className="text-gold hover:underline"
 						onClick={() => update.mutate({ layers: { Bookmarks: true } })}
 					>
-						Show them
+						{t("Show them")}
 					</button>
 				</div>
 			)}

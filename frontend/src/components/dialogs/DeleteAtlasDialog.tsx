@@ -10,10 +10,12 @@ import {
 } from "@/components/ui/dialog";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAtlases } from "@/hooks/atlas/UseAtlases";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /** What to do with an atlas: stop tracking it (files stay) or delete it and its data (never the screenshots). */
 export function DeleteAtlasDialog() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const json = useAppStore((s) => s.deleteAtlas);
 	const close = useAppStore((s) => s.askDeleteAtlas);
@@ -32,22 +34,25 @@ export function DeleteAtlasDialog() {
 		<Dialog open onOpenChange={(open) => !open && done()}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>What should happen to “{name}”?</DialogTitle>
+					<DialogTitle>
+						{t("What should happen to “")}
+						{name}”?
+					</DialogTitle>
 					<DialogDescription className="break-all">
 						{json}
 						<br />
 						<br />
-						Your screenshots are never deleted.
+						{t("Your screenshots are never deleted.")}
 					</DialogDescription>
 				</DialogHeader>
 				{sure && (
 					<p className="text-destructive">
-						Delete the atlas, its saved detections, map images and undo copies for good? This can't be undone.
+						{t("Delete the atlas, its saved detections, map images and undo copies for good? This can't be undone.")}
 					</p>
 				)}
 				<DialogFooter>
 					<Button variant="outline" onClick={done}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button
 						variant="outline"
@@ -56,7 +61,7 @@ export function DeleteAtlasDialog() {
 							void app.forgetAtlas(json).catch(showError);
 						}}
 					>
-						Stop tracking atlas
+						{t("Stop tracking atlas")}
 					</Button>
 					<Button
 						variant="destructive"
@@ -69,7 +74,7 @@ export function DeleteAtlasDialog() {
 								.catch(showError);
 						}}
 					>
-						{sure ? "Yes, delete it" : "Delete whole atlas and its data"}
+						{sure ? t("Yes, delete it") : t("Delete whole atlas and its data")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

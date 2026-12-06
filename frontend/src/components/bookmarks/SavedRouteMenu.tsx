@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Bookmark, SavedRoute } from "@/domain/bookmarks/Bookmarks";
 import { routeTitle, useRoutes } from "@/hooks/map/UseRoutes";
+import { useTranslation } from "@/i18n/Locale";
 import { TIMELAPSE_OPEN, useAppStore, useEditsRefused } from "@/store/AppStore";
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
 /** A saved route's right-click menu in Bookmarks (user): track it now, or adjust it (on the map: a click adds a map,
  * a right-click takes one off). */
 export function SavedRouteMenu({ x, y, bookmark: b, onClose }: Props) {
+	const { t } = useTranslation();
 	const routes = useRoutes(); // (the map's paths load when the menu opens)
 	const lightRoute = useAppStore((s) => s.lightRoute);
 	const setMode = useAppStore((s) => s.setMode);
@@ -49,10 +51,10 @@ export function SavedRouteMenu({ x, y, bookmark: b, onClose }: Props) {
 									showError("This route's maps aren't on this atlas any more.", true);
 							}}
 						>
-							Start tracking now
+							{t("Start tracking now")}
 						</DropdownMenuItem>
 						<DropdownMenuSeparator />
-						<DropdownMenuItem onSelect={adjust}>Adjust route</DropdownMenuItem>
+						<DropdownMenuItem onSelect={adjust}>{t("Adjust route")}</DropdownMenuItem>
 					</>
 				)}
 			</DropdownMenuContent>

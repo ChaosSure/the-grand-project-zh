@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ChoiceGroup, ChoiceItem, Question } from "@/domain/app/Question";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
 
@@ -11,6 +12,7 @@ import { cn } from "@/utils/Cn";
  * small cards (name, +added / −removed, Keep?) and Apply at the right). A click on a card lists its changes above
  * the row; a click on one of those shows its spot on the map. Answered only by Apply: what is unticked stays. */
 export function ChoicesDialog({ q, onAnswer }: { q: Question; onAnswer: (picked: string[]) => void }) {
+	const { t } = useTranslation();
 	const groups = q.choices?.groups ?? [];
 	const [ticked, setTicked] = useState<Record<string, boolean>>(() =>
 		Object.fromEntries(groups.map((g) => [g.id, g.ticked && g.count > 0])),
@@ -42,7 +44,7 @@ export function ChoicesDialog({ q, onAnswer }: { q: Question; onAnswer: (picked:
 			>
 				<DialogHeader>
 					<DialogTitle className="font-bold text-2xl uppercase tracking-wide">
-						{q.labels?.title ?? "Choose"}
+						{q.labels?.title ?? t("Choose")}
 					</DialogTitle>
 					<DialogDescription className="text-base text-foreground">{q.question}</DialogDescription>
 				</DialogHeader>
@@ -63,7 +65,7 @@ export function ChoicesDialog({ q, onAnswer }: { q: Question; onAnswer: (picked:
 						className="ml-auto h-11 bg-emerald-600 px-8 font-bold text-lg text-white uppercase hover:bg-emerald-500"
 						onClick={apply}
 					>
-						{q.labels?.yes ?? "Apply"}
+						{q.labels?.yes ?? t("Apply")}
 					</Button>
 				</div>
 			</DialogContent>
@@ -79,17 +81,19 @@ const KIND_MARK: Record<string, { mark: string; cls: string }> = {
 
 /** The open card's changes, each named, marked +/−/~ and placed (a click shows it on the map). */
 function ChangeList({ group, onGo }: { group: ChoiceGroup | null; onGo: (it: ChoiceItem) => void }) {
+	const { t } = useTranslation();
 	if (!group || group.count === 0) {
 		return (
 			<p className="min-h-24 text-muted-foreground text-sm">
-				{group ? `${group.name}: no changes.` : "Nothing changed."}
+				{group ? t("{1}: no changes.", group.name) : t("Nothing changed.")}
 			</p>
 		);
 	}
 	return (
 		<div className="min-h-24 overflow-hidden rounded border">
 			<p className="border-b bg-muted/40 px-2 py-1 font-medium text-sm">
-				{group.name}: what changed <span className="text-muted-foreground">(click one to see it on the map)</span>
+				{group.name}
+				{t(": what changed")} <span className="text-muted-foreground">{t("(click one to see it on the map)")}</span>
 			</p>
 			<ul className="max-h-52 overflow-y-auto py-1 text-sm">
 				{group.items.map((it, k) => {
@@ -100,7 +104,7 @@ function ChangeList({ group, onGo }: { group: ChoiceGroup | null; onGo: (it: Cho
 							<button
 								type="button"
 								className="flex w-full gap-2 px-2 text-left hover:bg-accent"
-								title="Show it on the map"
+								title={t("Show it on the map")}
 								onClick={() => onGo(it)}
 							>
 								<span className={cn("w-3 font-bold", m.cls)}>{m.mark}</span>
@@ -113,7 +117,9 @@ function ChangeList({ group, onGo }: { group: ChoiceGroup | null; onGo: (it: Cho
 					);
 				})}
 				{group.count > group.items.length && (
-					<li className="px-2 text-muted-foreground">…and {group.count - group.items.length} more</li>
+					<li className="px-2 text-muted-foreground">
+						{t("…and")} {group.count - group.items.length} {t("more")}
+					</li>
 				)}
 			</ul>
 		</div>
@@ -134,6 +140,7 @@ function GroupCard({
 	selected: boolean;
 	onSelect: () => void;
 }) {
+	const { t } = useTranslation();
 	const none = g.count === 0;
 	const id = `choice-${g.id}`;
 	return (
@@ -149,13 +156,13 @@ function GroupCard({
 					type="button"
 					className="font-bold text-sm uppercase hover:underline"
 					aria-pressed={selected}
-					aria-label={`Show what changed in ${g.name}`}
+					aria-label={t("Show what changed in {1}", g.name)}
 					onClick={onSelect}
 				>
 					{g.name}
 				</button>
 				<label htmlFor={id} className="ml-auto text-muted-foreground text-xs uppercase">
-					Keep?
+					{t("Keep?")}
 				</label>
 				<Checkbox
 					id={id}
@@ -167,7 +174,7 @@ function GroupCard({
 			</div>
 			<button type="button" className="flex gap-2 text-left font-semibold text-sm" onClick={onSelect} tabIndex={-1}>
 				{none ? (
-					<span className="font-normal text-muted-foreground">no changes</span>
+					<span className="font-normal text-muted-foreground">{t("no changes")}</span>
 				) : (
 					<>
 						<span className="text-emerald-500">+{g.added}</span>
@@ -176,7 +183,7 @@ function GroupCard({
 					</>
 				)}
 			</button>
-			{!none && !ticked && <span className="text-muted-foreground text-xs">stays as before</span>}
+			{!none && !ticked && <span className="text-muted-foreground text-xs">{t("stays as before")}</span>}
 		</div>
 	);
 }

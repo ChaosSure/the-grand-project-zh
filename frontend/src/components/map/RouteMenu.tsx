@@ -7,6 +7,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useTranslation } from "@/i18n/Locale";
 import { plural } from "@/utils/Format";
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
 
 /** After the second map of a route (Route in the top bar): track it now, or save it with the bookmarks (user). */
 export function RouteMenu({ x, y, from, to, maps, onChoose }: Props) {
+	const { t } = useTranslation();
 	// picking an item also closes the menu, and closing counts as Cancel: answered once, the first answer stands
 	// (Track now was followed by a Cancel that cleared the route)
 	const answered = useRef(false);
@@ -35,12 +37,14 @@ export function RouteMenu({ x, y, from, to, maps, onChoose }: Props) {
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="start">
 				<DropdownMenuLabel>
-					Map #{from} → map #{to}: {plural(maps, "map")}
+					{t("Map #")}
+					{from} {t("→ map #")}
+					{to}: {plural(maps, "map")}
 				</DropdownMenuLabel>
-				<DropdownMenuItem onSelect={() => answer("track")}>Track now</DropdownMenuItem>
-				<DropdownMenuItem onSelect={() => answer("save")}>Save route…</DropdownMenuItem>
+				<DropdownMenuItem onSelect={() => answer("track")}>{t("Track now")}</DropdownMenuItem>
+				<DropdownMenuItem onSelect={() => answer("save")}>{t("Save route…")}</DropdownMenuItem>
 				<DropdownMenuSeparator />
-				<DropdownMenuItem onSelect={() => answer(null)}>Cancel</DropdownMenuItem>
+				<DropdownMenuItem onSelect={() => answer(null)}>{t("Cancel")}</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

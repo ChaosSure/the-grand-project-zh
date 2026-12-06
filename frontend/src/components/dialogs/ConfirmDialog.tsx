@@ -7,10 +7,12 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /** Asks yes / no before something is done. */
 export function ConfirmDialog() {
+	const { t } = useTranslation();
 	const c = useAppStore((s) => s.confirm);
 	const close = useAppStore((s) => s.askConfirm);
 	if (!c) return null;
@@ -23,7 +25,7 @@ export function ConfirmDialog() {
 				</DialogHeader>
 				<DialogFooter>
 					<Button variant="outline" onClick={() => close(null)}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button
 						variant={c.danger ? "destructive" : "default"}

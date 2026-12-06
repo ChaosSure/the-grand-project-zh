@@ -5,10 +5,12 @@ import type { Style } from "@/domain/app/Style";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useIconArt, useIconRooms } from "@/hooks/app/UseIconArt";
 import { useTypes } from "@/hooks/find/UseTypes";
+import { useTranslation } from "@/i18n/Locale";
 import { styleColour } from "@/logic/Colours";
 
 /** The live preview strips the old window had above the path and map styles (user: they were missing). */
 export function PathPreview({ st, meta }: { st: Style; meta: Meta }) {
+	const { t } = useTranslation();
 	const strong = styleColour(st, "path_col", meta.colours.path_multi);
 	const weak = styleColour(st, "path_col1", meta.colours.path_single);
 	const w = Number(st.path_width) || 2.5;
@@ -17,7 +19,7 @@ export function PathPreview({ st, meta }: { st: Style; meta: Meta }) {
 	const cap = st.path_style === "dotted" ? "round" : "butt";
 	const sw = st.path_style === "dotted" ? 1.6 * w : w;
 	return (
-		<svg viewBox="0 0 240 44" className="h-11 w-full rounded border bg-map" aria-label="Path style preview">
+		<svg viewBox="0 0 240 44" className="h-11 w-full rounded border bg-map" aria-label={t("Path style preview")}>
 			<polyline
 				points="12,30 70,14 128,26"
 				fill="none"
@@ -53,6 +55,7 @@ export function PathPreview({ st, meta }: { st: Style; meta: Meta }) {
  * state's name under it. Bordered: the state's colour as the border round a map with no icon.
  */
 export function MapPreview({ st, meta }: { st: Style; meta: Meta }) {
+	const { t } = useTranslation();
 	const glow = useId();
 	const picked = typeof st.map_col === "string" && st.map_col ? st.map_col : null;
 	const solid = st.map_fill !== "bordered";
@@ -64,7 +67,7 @@ export function MapPreview({ st, meta }: { st: Style; meta: Meta }) {
 		["doubtful", meta.colours.node.doubtful],
 	];
 	return (
-		<svg viewBox="0 0 240 60" className="h-15 w-full rounded border bg-map" aria-label="Map style preview">
+		<svg viewBox="0 0 240 60" className="h-15 w-full rounded border bg-map" aria-label={t("Map style preview")}>
 			{states.map(([name, own], k) => {
 				const cx = 48 + k * 72;
 				const colour = picked ?? own;
@@ -124,6 +127,7 @@ export function MapPreview({ st, meta }: { st: Style; meta: Meta }) {
  * into the distance, turning as it goes, getting thinner and fainter by the taper and its dashes becoming a line.
  */
 export function Path3DPreview({ st, meta }: { st: Style; meta: Meta }) {
+	const { t } = useTranslation();
 	const strong = styleColour(st, "path_col", meta.colours.path_multi);
 	const w = Number(st.path_width) || 3;
 	const taper = Number(st.d3_path_taper ?? 0.35);
@@ -140,7 +144,7 @@ export function Path3DPreview({ st, meta }: { st: Style; meta: Meta }) {
 	});
 	let along = 0; // length so far, at the near scale: the dashes run on along the path
 	return (
-		<svg viewBox="0 0 240 44" className="h-11 w-full rounded border bg-map" aria-label="3D path preview">
+		<svg viewBox="0 0 240 44" className="h-11 w-full rounded border bg-map" aria-label={t("3D path preview")}>
 			<polyline
 				points="14,32 54,14 94,30 132,16"
 				fill="none"
@@ -182,6 +186,7 @@ export function Path3DPreview({ st, meta }: { st: Style; meta: Meta }) {
 
 /** The icon style's preview (user): a few of this atlas's icon types in the chosen style and size. */
 export function IconPreview({ style, size }: { style: string; size: number }) {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const art = useIconArt();
 	const rooms = useIconRooms(style); // (as the map draws them: a type whose ring reaches further, bigger)
@@ -198,7 +203,7 @@ export function IconPreview({ style, size }: { style: string; size: number }) {
 			className="flex w-full items-center justify-center gap-2 overflow-hidden rounded border bg-map"
 			style={{ height: Math.max(44, Math.ceil(px * room) + 12) }}
 			role="img"
-			aria-label="Icon style preview"
+			aria-label={t("Icon style preview")}
 		>
 			{icons.map((n) => (
 				<img

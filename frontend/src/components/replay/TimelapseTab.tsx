@@ -2,6 +2,7 @@ import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { inTimelapseOrder } from "@/hooks/replay/TimelapseOrder";
 import { closeTimelapseNow } from "@/hooks/replay/UseCloseTimelapse";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 
 /**
@@ -10,6 +11,7 @@ import { useAppStore } from "@/store/AppStore";
  * while the timelapse is open under the map, the game's reveal triangle on it pointing the way it goes.
  */
 export function TimelapseTab() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const state = useAppState().data;
 	const replay = useAppStore((s) => s.replay);
@@ -40,11 +42,11 @@ export function TimelapseTab() {
 					className="poe-tab"
 					data-on={open || undefined}
 					aria-pressed={open}
-					title={open ? "Close the timelapse" : "Timelapse: the atlas being made, as a replay"}
+					title={open ? t("Close the timelapse") : t("Timelapse: the atlas being made, as a replay")}
 					onClick={() => void toggle()}
 				>
 					<span className={open ? "poe-reveal-up rotate-180" : "poe-reveal-up"} aria-hidden="true" />
-					Timelapse
+					{t("Timelapse")}
 				</button>
 			</div>
 		</div>

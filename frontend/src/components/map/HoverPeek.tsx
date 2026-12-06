@@ -16,6 +16,7 @@ import { useIconLabels } from "@/hooks/find/UseIconLabels";
 import { useRouteGraph } from "@/hooks/map/UseGraph";
 import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
+import { useTranslation } from "@/i18n/Locale";
 import { bookmarkOnMap } from "@/logic/BookmarkOf";
 import { mapLook } from "@/logic/MapRarity";
 import { collection, EMPTY, line, point } from "@/logic/map/Features";
@@ -43,6 +44,7 @@ const OFF = 14;
  * revealed is found and lit (mapRevealed, by the steps the tiles carry).
  */
 export function HoverPeek() {
+	const { t } = useTranslation();
 	const map = useMapLibre();
 	const { geo, meta } = useMapView();
 	const graph = useRouteGraph(true);
@@ -196,7 +198,7 @@ export function HoverPeek() {
 			<HoverPeekLayer data={lit} />
 			{hover && pathEnds && graph && (
 				<Tip x={hover.x} y={hover.y}>
-					<OneLineHeader mark={<PathMark />}>Path</OneLineHeader>
+					<OneLineHeader mark={<PathMark />}>{t("Path")}</OneLineHeader>
 					<div className="poe-tip-body flex flex-col items-center gap-0.5">
 						{pathEnds.map((n) => (
 							<PathEnd key={n} id={n} icons={graph.iconsOf(n)} landmark={graph.landmarkOf(n)} />
@@ -208,7 +210,7 @@ export function HoverPeek() {
 				<Tip x={hover.x} y={hover.y}>
 					<PeekCard
 						look={look}
-						title={`Map #${hover.id}`}
+						title={t("Map #{1}", hover.id)}
 						paths={neighbours.length}
 						icons={icons}
 						labels={labels}

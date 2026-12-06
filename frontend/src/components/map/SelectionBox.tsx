@@ -29,6 +29,7 @@ import { useInfo } from "@/hooks/find/UseInfo";
 import { useGoToMap } from "@/hooks/map/UseGoToMap";
 import { useMapView } from "@/hooks/map/UseMapView";
 import { useRoutes } from "@/hooks/map/UseRoutes";
+import { useTranslation } from "@/i18n/Locale";
 import { bookmarkOf, newBookmark } from "@/logic/BookmarkOf";
 import { infoLook, type MapLook } from "@/logic/MapRarity";
 import { refusedControl, useAppStore, useEditsRefused } from "@/store/AppStore";
@@ -124,6 +125,7 @@ export function SelectionBox() {
 }
 
 function Box({ info }: { info: ItemInfo }) {
+	const { t } = useTranslation();
 	const { geo } = useMapView();
 	const map = useAppStore((s) => s.map);
 	const box = useRef<HTMLDivElement>(null);
@@ -195,8 +197,8 @@ function Box({ info }: { info: ItemInfo }) {
 	const close = (
 		<button
 			type="button"
-			aria-label="Close"
-			title="Close (Esc)"
+			aria-label={t("Close")}
+			title={t("Close (Esc)")}
 			onClick={() => select(null)}
 			className="poe-close absolute"
 			// (user's mock-up: about 4/10 of the header's height, in its corner over the end's ornament)
@@ -207,7 +209,7 @@ function Box({ info }: { info: ItemInfo }) {
 		<div
 			ref={box}
 			role="dialog"
-			aria-label={`Selected: ${info.heading ?? info.title}`}
+			aria-label={t("Selected: {1}", info.heading ?? info.title)}
 			style={{ visibility: "hidden" }}
 			className="absolute top-0 left-0 z-10 w-max max-w-[min(24rem,calc(100%-1rem))] min-w-64 text-popover-foreground drop-shadow-[0_2px_10px_rgb(0_0_0/0.7)]"
 		>
@@ -215,7 +217,7 @@ function Box({ info }: { info: ItemInfo }) {
 				{look ? (
 					<MapHeader
 						look={look}
-						title={`Map #${info.id}`}
+						title={t("Map #{1}", info.id)}
 						mark={info.bookmark_of ? <BookmarkMark info={info} /> : undefined}
 					>
 						{close}
@@ -236,7 +238,7 @@ function Box({ info }: { info: ItemInfo }) {
 					>
 						<span className="max-w-72 truncate pr-4">
 							{info.kind === "path"
-								? "Path"
+								? t("Path")
 								: info.kind === "bookmark"
 									? (info.name ?? info.title)
 									: (info.heading ?? info.title)}
@@ -259,6 +261,7 @@ function Box({ info }: { info: ItemInfo }) {
 /** The details beside the box (user's list): seen, detected last, status, why it is a map (wrapping), position; for
  * anything else what is known about it. */
 function Details({ ref, info, top }: { ref: React.Ref<HTMLElement>; info: ItemInfo; top: string }) {
+	const { t } = useTranslation();
 	const row = (k: string, v: string) => (
 		<div key={k} className="poe-prop max-w-60 text-left whitespace-normal">
 			{k}: <b>{v}</b>
@@ -266,8 +269,8 @@ function Details({ ref, info, top }: { ref: React.Ref<HTMLElement>; info: ItemIn
 	);
 	const node = info.kind === "node";
 	return (
-		<section ref={ref} aria-label="Details" className="absolute flex w-max flex-col" style={{ top, left: "100%" }}>
-			<OneLineHeader>Details</OneLineHeader>
+		<section ref={ref} aria-label={t("Details")} className="absolute flex w-max flex-col" style={{ top, left: "100%" }}>
+			<OneLineHeader>{t("Details")}</OneLineHeader>
 			<div className="poe-tip-body flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain text-left">
 				{node ? (
 					<>
@@ -282,7 +285,7 @@ function Details({ ref, info, top }: { ref: React.Ref<HTMLElement>; info: ItemIn
 					info.lines.filter((l) => !l.startsWith("position ")).map((l) => row("About", l.trim()))
 				)}
 				{row("Position", `${Math.round(info.x)}, ${Math.round(info.y)}`)}
-				<p className="mt-1 max-w-60 text-xs text-muted-foreground">The gear changes what it is.</p>
+				<p className="mt-1 max-w-60 text-xs text-muted-foreground">{t("The gear changes what it is.")}</p>
 			</div>
 		</section>
 	);
@@ -299,6 +302,7 @@ function Contents({
 	details: boolean;
 	setDetails: (open: boolean) => void;
 }) {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const select = useAppStore((s) => s.select);
 	const editBookmark = useAppStore((s) => s.editBookmark);
@@ -336,11 +340,11 @@ function Contents({
 	if (mark?.id != null) {
 		const id = mark.id;
 		deletes.push({
-			label: "Remove bookmark",
+			label: t("Remove bookmark"),
 			run: () =>
 				bookmarks.remove(
 					[id],
-					{ title: "Remove bookmark", text: `Remove the bookmark "${mark.name}"?`, yes: "Remove" },
+					{ title: t("Remove bookmark"), text: t('Remove the bookmark "{1}"?', mark.name), yes: t("Remove") },
 					// a bookmark pin goes away with it; a bookmarked map stays selected (user)
 					() => info.kind === "bookmark" && clearIf(info),
 				),
@@ -348,12 +352,12 @@ function Contents({
 	}
 	if (info.kind === "landmark" && !info.removed)
 		deletes.push({
-			label: "Delete landmark",
+			label: t("Delete landmark"),
 			run: () =>
 				askConfirm({
-					title: "Delete landmark",
-					text: `Delete this ${info.title}? (Kept in the atlas: Layers > Removed shows it.)`,
-					yes: "Delete",
+					title: t("Delete landmark"),
+					text: t("Delete this {1}? (Kept in the atlas: Layers > Removed shows it.)", info.title),
+					yes: t("Delete"),
 					danger: true,
 					onYes: () =>
 						void app
@@ -365,24 +369,24 @@ function Contents({
 	const lm = info.on_landmark;
 	if (lm)
 		deletes.push({
-			label: `Not a ${lm.landmark_kind}`,
+			label: t("Not a {1}", lm.landmark_kind),
 			run: () =>
 				askConfirm({
-					title: "Normal map",
-					text: `Make this ${lm.title} a normal map? (Kept in the atlas: Layers > Removed shows it.)`,
-					yes: "Normal map",
+					title: t("Normal map"),
+					text: t("Make this {1} a normal map? (Kept in the atlas: Layers > Removed shows it.)", lm.title),
+					yes: t("Normal map"),
 					danger: true,
 					onYes: () => void app.setLandmark(lm.x, lm.y, "").catch(showError),
 				}),
 		});
 	if (info.kind === "node" && !info.removed)
 		deletes.push({
-			label: "Delete map",
+			label: t("Delete map"),
 			run: () =>
 				askConfirm({
-					title: "Delete map",
+					title: t("Delete map"),
 					text: deleteMapText(info),
-					yes: "Delete map",
+					yes: t("Delete map"),
 					danger: true,
 					onYes: () =>
 						void app
@@ -396,9 +400,9 @@ function Contents({
 	const deleteButton = (
 		<button
 			type="button"
-			aria-label="Delete"
+			aria-label={t("Delete")}
 			disabled={!deletes.length && !refused}
-			title={deletes.length ? deletes.map((d) => d.label).join(" / ") : "Nothing here to delete"}
+			title={deletes.length ? deletes.map((d) => d.label).join(" / ") : t("Nothing here to delete")}
 			onClick={deletes.length === 1 ? deletes[0].run : undefined}
 			{...noEdit}
 			className={`${SQUARE} poe-btn-red`}
@@ -413,9 +417,9 @@ function Contents({
 	const dots = (
 		<button
 			type="button"
-			aria-label="Details"
+			aria-label={t("Details")}
 			aria-expanded={details}
-			title={details ? "Hide the details" : "Details: the maps it connects to, how it was found"}
+			title={details ? t("Hide the details") : t("Details: the maps it connects to, how it was found")}
 			onClick={() => {
 				setDetails(!details);
 				// (a panel shown or hidden by a click: its Log tab line, user's rule)
@@ -430,7 +434,7 @@ function Contents({
 	const gear = edits && (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<button type="button" aria-label="Edit" title="Edit: what it is, debug marks" className={SQUARE}>
+				<button type="button" aria-label={t("Edit")} title={t("Edit: what it is, debug marks")} className={SQUARE}>
 					<SettingsIcon className="size-4" aria-hidden />
 				</button>
 			</DropdownMenuTrigger>
@@ -462,7 +466,7 @@ function Contents({
 			onClick={() => showSources([info.x, info.y], info.kind === "node" ? info.id : null)}
 		>
 			<ImagesIcon className="text-blue-400" aria-hidden />
-			Screenshots
+			{t("Screenshots")}
 		</Button>
 	);
 
@@ -509,10 +513,11 @@ function Contents({
 								className="poe-prop whitespace-nowrap hover:text-gold"
 								onClick={() => goToMap(node)}
 							>
-								Icon on map #{node}
+								{t("Icon on map #")}
+								{node}
 							</button>
 						) : (
-							<span className="poe-prop">Icon</span>
+							<span className="poe-prop">{t("Icon")}</span>
 						)}
 					</div>
 					{gear}
@@ -521,14 +526,14 @@ function Contents({
 				<Separator rarity="normal" />
 				<div className="mt-1 grid grid-cols-2 gap-1.5">
 					{info.bookmark_of && node !== null ? (
-						<Button size="xs" title={`Map #${node}: its box edits the bookmark`} onClick={() => goToMap(node)}>
+						<Button size="xs" title={t("Map #{1}: its box edits the bookmark", node)} onClick={() => goToMap(node)}>
 							<MapPinIcon className="text-gold" aria-hidden />
-							Go to map
+							{t("Go to map")}
 						</Button>
 					) : (
 						<Button size="xs" onClick={() => editBookmark(newBookmark(info, [info.x, info.y]))} {...noEdit}>
 							<BookmarkIcon className="text-green-400" aria-hidden />
-							Bookmark
+							{t("Bookmark")}
 						</Button>
 					)}
 					{screenshots}
@@ -547,7 +552,7 @@ function Contents({
 					{del}
 					<div className="flex min-w-0 flex-1 flex-col items-center px-1">
 						<span className="poe-prop whitespace-nowrap">
-							Group: <b>{mark.group}</b>
+							{t("Group:")} <b>{mark.group}</b>
 						</span>
 						{mark.note && (
 							<span className="max-w-60 text-center text-sm whitespace-normal text-[#c8c8c8]">{mark.note}</span>
@@ -560,11 +565,11 @@ function Contents({
 				<div className="mt-1 grid grid-cols-2 gap-1.5">
 					<Button size="xs" onClick={() => editBookmark(mark)} {...noEdit}>
 						<BookmarkIcon className="text-green-400" aria-hidden />
-						Edit bookmark
+						{t("Edit bookmark")}
 					</Button>
 					<Button size="xs" onClick={() => bookmarks.toggle(id)}>
 						{info.hidden ? <EyeIcon aria-hidden /> : <EyeOffIcon aria-hidden />}
-						{info.hidden ? "Show bookmark" : "Hide bookmark"}
+						{info.hidden ? t("Show bookmark") : t("Hide bookmark")}
 					</Button>
 				</div>
 				<div className="mt-1.5 grid">{screenshots}</div>
@@ -607,14 +612,14 @@ function Contents({
 					{icons.length === 0 && <Separator rarity={rarity} />}
 					{info.biome && (
 						<div className="poe-prop">
-							Biome: <b>{info.biome}</b>
+							{t("Biome:")} <b>{info.biome}</b>
 						</div>
 					)}
 					{/* the screenshots that show it clearly / all those of its area (user: "Screenshots: 4/7"), as its
 					    Screenshots window splits them */}
 					{info.seen && (
 						<div className="poe-prop">
-							Screenshots:{" "}
+							{t("Screenshots:")}{" "}
 							<b>
 								{info.seen[0]}/{info.seen[1]}
 							</b>
@@ -631,25 +636,25 @@ function Contents({
 			<div className="mt-2 grid grid-cols-2 gap-1.5">
 				<Button size="xs" onClick={() => editBookmark(mark ?? newBookmark(info, [info.x, info.y]))} {...noEdit}>
 					<BookmarkIcon className="text-green-400" aria-hidden />
-					{mark ? "Edit bookmark" : "Bookmark"}
+					{mark ? t("Edit bookmark") : t("Bookmark")}
 				</Button>
 				{screenshots}
 				{/* (a route and your position refused in the timelapse, as edits are: user, they'd conflict) */}
 				<Button
 					size="xs"
 					disabled={node === null}
-					title={node === null ? undefined : `The fewest maps from where you are to map #${node}`}
+					title={node === null ? undefined : t("The fewest maps from where you are to map #{1}", node)}
 					onClick={() => node !== null && routes.routeTo(node)}
 					{...noEdit}
 				>
 					<RouteIcon className="text-sky-300" aria-hidden />
-					Route here
+					{t("Route here")}
 				</Button>
 				{/* on your own position it takes it back (an "I'm here" by mistake stayed: user) */}
 				{node !== null && routes.player?.node === node ? (
 					<Button size="xs" onClick={routes.clearPlayer} {...noEdit}>
 						<MapPinIcon className="text-gold" aria-hidden />
-						I'm not here
+						{t("I'm not here")}
 					</Button>
 				) : (
 					<Button
@@ -659,7 +664,7 @@ function Contents({
 						{...noEdit}
 					>
 						<MapPinIcon className="text-gold" aria-hidden />
-						I'm here
+						{t("I'm here")}
 					</Button>
 				)}
 				{/* a bookmarked map: its bookmark's own row (user) */}
@@ -670,19 +675,19 @@ function Contents({
 							variant="destructive"
 							onClick={() =>
 								bookmarks.remove([mark.id as number], {
-									title: "Delete bookmark",
-									text: `Delete the bookmark "${mark.name}"?`,
-									yes: "Delete",
+									title: t("Delete bookmark"),
+									text: t('Delete the bookmark "{1}"?', mark.name),
+									yes: t("Delete"),
 								})
 							}
 							{...noEdit}
 						>
 							<BookmarkXIcon aria-hidden />
-							Delete bookmark
+							{t("Delete bookmark")}
 						</Button>
 						<Button size="xs" onClick={() => bookmarks.toggle(mark.id as number)}>
 							{info.bookmark_of?.hidden ? <EyeIcon aria-hidden /> : <EyeOffIcon aria-hidden />}
-							{info.bookmark_of?.hidden ? "Show bookmark" : "Hide bookmark"}
+							{info.bookmark_of?.hidden ? t("Show bookmark") : t("Hide bookmark")}
 						</Button>
 					</>
 				)}

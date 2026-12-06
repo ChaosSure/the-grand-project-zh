@@ -8,6 +8,7 @@ import { useRouteGraph } from "@/hooks/map/UseGraph";
 import { useMapKeys } from "@/hooks/map/UseMapKeys";
 import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
+import { useTranslation } from "@/i18n/Locale";
 import { bookmarksOnMaps } from "@/logic/BookmarkOf";
 import { PICK_BLUE } from "@/logic/map/OverlayLayers";
 import { editsRefused, useAppStore } from "@/store/AppStore";
@@ -33,6 +34,7 @@ export function mapsInBox(at: [number, number][], ids: number[], b: Box): number
  * held, the map doesn't pan (MapPan) and MapLibre's own Shift-drag zoom is off (AtlasMap).
  */
 export function BoxSelect() {
+	const { t } = useTranslation();
 	const map = useMapLibre();
 	const { geo } = useMapView();
 	const graph = useRouteGraph(true);
@@ -113,10 +115,10 @@ export function BoxSelect() {
 			graph
 				? picked.flatMap((id): ResultRow[] => {
 						const p = graph.at(id);
-						return p ? [{ kind: "node", id, label: `Map #${id}`, x: p[0], y: p[1] }] : [];
+						return p ? [{ kind: "node", id, label: t("Map #{1}", id), x: p[0], y: p[1] }] : [];
 					})
 				: [],
-		[graph, picked],
+		[graph, picked, t],
 	);
 	// the bookmarks on the picked maps: Un-bookmark all takes them off (user)
 	const marks = useBookmarks(picked.length > 0).data;
@@ -130,9 +132,12 @@ export function BoxSelect() {
 		bookmarks.remove(
 			onPicked.map((b) => b.id),
 			{
-				title: "Un-bookmark all",
-				text: `Remove the ${onPicked.length === 1 ? "bookmark" : `${onPicked.length} bookmarks`} on the picked maps?`,
-				yes: "Remove",
+				title: t("Un-bookmark all"),
+				text: t(
+					"Remove the {1} on the picked maps?",
+					onPicked.length === 1 ? "bookmark" : `${onPicked.length} bookmarks`,
+				),
+				yes: t("Remove"),
 			},
 			letGo(picked),
 		);
@@ -158,13 +163,14 @@ export function BoxSelect() {
 				// the game's look (user's pick: the framed bar, the atlas hover's grey label and white value)
 				<div
 					role="toolbar"
-					aria-label="Maps picked"
+					aria-label={t("Maps picked")}
 					className="poe-panel poe-panel-sm absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 px-2.5 py-1 shadow-float"
 				>
 					<span className="poe-prop font-game whitespace-nowrap">
-						Picked:{" "}
+						{t("Picked:")}{" "}
 						<b>
-							{picked.length} map{picked.length === 1 ? "" : "s"}
+							{picked.length} {t("map")}
+							{picked.length === 1 ? "" : "s"}
 						</b>
 					</span>
 					{/* bookmarked, the maps picked let go and the bar with them (user: it stayed after) */}
@@ -173,16 +179,16 @@ export function BoxSelect() {
 						<Button
 							size="xs"
 							variant="destructive"
-							title={`Remove the bookmarks on the picked maps (${onPicked.length})`}
+							title={t("Remove the bookmarks on the picked maps ({1})", onPicked.length)}
 							onClick={unBookmark}
 						>
-							Un-bookmark all
+							{t("Un-bookmark all")}
 						</Button>
 					)}
 					<button
 						type="button"
-						aria-label="Let the picked maps go"
-						title="Let them go (Esc)"
+						aria-label={t("Let the picked maps go")}
+						title={t("Let them go (Esc)")}
 						onClick={() => setPicked([])}
 						className="poe-close"
 						style={{ width: 22, height: 22 }}

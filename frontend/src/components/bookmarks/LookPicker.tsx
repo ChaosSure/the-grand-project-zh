@@ -1,6 +1,7 @@
 import { BookmarkIcon, CheckIcon } from "lucide-react";
 import { IconPicture } from "@/components/common/IconPicture";
 import { useTypes } from "@/hooks/find/UseTypes";
+import { useTranslation } from "@/i18n/Locale";
 import { bookmarkLook } from "@/logic/BookmarkLook";
 import { isSymbol, SYMBOLS, symbolPath } from "@/logic/Symbols";
 import { cn } from "@/utils/Cn";
@@ -78,6 +79,7 @@ export function LookPicker({
 	onPlain: (p: boolean) => void;
 	fallback: { colour: string; icon?: string; plain?: boolean; from: string };
 }) {
+	const { t } = useTranslation();
 	const shown = colour || fallback.colour;
 	// a colour picked (or the standard one): with its ring again
 	const pick = (c: string) => {
@@ -113,16 +115,16 @@ export function LookPicker({
 			<div className="flex items-center gap-2 text-xs text-muted-foreground">
 				{/* (as it will be drawn: the map's rule) */}
 				<LookMark {...bookmarkLook({ colour, icon, plain }, fallback)} colour={shown} size={18} />
-				as it shows
+				{t("as it shows")}
 			</div>
 			<div className="flex flex-col gap-1.5">
-				<span className="text-xs font-medium">Colour</span>
-				<div className="flex flex-wrap items-center gap-1.5" title="Colour">
+				<span className="text-xs font-medium">{t("Colour")}</span>
+				<div className="flex flex-wrap items-center gap-1.5" title={t("Colour")}>
 					<button
 						type="button"
 						aria-pressed={!colour && !plain}
-						title={`None: ${fallback.from}`}
-						aria-label={`No colour of its own (${fallback.from})`}
+						title={t("None: {1}", fallback.from)}
+						aria-label={t("No colour of its own ({1})", fallback.from)}
 						onClick={() => pick("")}
 						className={cn(
 							"h-6 rounded-full border px-2 text-xs",
@@ -134,23 +136,23 @@ export function LookPicker({
 					{LOOK_COLOURS.map((c) => swatch(c, c, colour === c && !plain, () => pick(c)))}
 					<label
 						className="flex h-6 cursor-pointer items-center gap-1 rounded-full border px-1.5 text-xs text-muted-foreground hover:text-foreground"
-						title="Any other colour"
+						title={t("Any other colour")}
 					>
 						<input
 							type="color"
 							value={colour || fallback.colour}
 							onChange={(e) => pick(e.target.value)}
-							aria-label="Any other colour"
+							aria-label={t("Any other colour")}
 							className="size-4 cursor-pointer rounded-full border-0 bg-transparent p-0"
 						/>
-						other
+						{t("other")}
 					</label>
 					{/* no colour: a picture without its ring, a symbol and the name in the standard colour */}
 					<button
 						type="button"
 						aria-pressed={plain}
-						aria-label="No colour"
-						title="None: an icon without its coloured ring"
+						aria-label={t("No colour")}
+						title={t("None: an icon without its coloured ring")}
 						onClick={() => {
 							onColour("");
 							onPlain(true);
@@ -160,28 +162,28 @@ export function LookPicker({
 							plain ? "border-gold text-foreground" : "text-muted-foreground hover:text-foreground",
 						)}
 					>
-						none
+						{t("none")}
 					</button>
 				</div>
 			</div>
 			<div className="flex flex-col gap-1.5">
-				<span className="text-xs font-medium">Icon</span>
+				<span className="text-xs font-medium">{t("Icon")}</span>
 				<div
 					className="grid max-h-36 grid-cols-[repeat(auto-fill,minmax(2rem,1fr))] gap-1 overflow-y-auto rounded border p-1"
-					title="Icon"
+					title={t("Icon")}
 				>
 					<button
 						type="button"
 						aria-pressed={!icon}
-						aria-label="No icon"
-						title={`None: ${fallback.icon ? fallback.from : "the bookmark sign"}`}
+						aria-label={t("No icon")}
+						title={t("None: {1}", fallback.icon ? fallback.from : "the bookmark sign")}
 						onClick={() => onIcon("")}
 						className={cn(
 							"flex h-8 items-center justify-center rounded text-xs",
 							!icon ? "bg-accent ring-1 ring-gold" : "text-muted-foreground hover:bg-accent",
 						)}
 					>
-						none
+						{t("none")}
 					</button>
 					{Object.keys(SYMBOLS).map((name) => (
 						<button

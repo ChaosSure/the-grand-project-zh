@@ -69,6 +69,14 @@
 	--hdr-one: 34px;
 }
 
+html[lang="zh-CN"] {
+	--game-font: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+}
+
+html[lang="zh-TW"] {
+	--game-font: "Microsoft JhengHei UI", "PingFang TC", "Noto Sans CJK TC", system-ui, sans-serif;
+}
+
 @theme inline {
 	--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--font-game: var(--game-font);

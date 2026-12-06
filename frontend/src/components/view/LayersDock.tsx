@@ -1,5 +1,6 @@
 import { useMeta } from "@/hooks/app/UseMeta";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
+import { useTranslation } from "@/i18n/Locale";
 import { cityColours, styleColour } from "@/logic/Colours";
 import { useAppStore } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
@@ -13,6 +14,7 @@ const ONLY_3D = new Set(["3D models"]);
  * it), with the colour legend that was the old window's bottom bar. Folds away to one line.
  */
 export function LayersDock() {
+	const { t } = useTranslation();
 	const meta = useMeta().data;
 	const settings = useSettings();
 	const update = useUpdateSettings();
@@ -38,7 +40,7 @@ export function LayersDock() {
 	return (
 		<section
 			className="@container shrink-0 border-t border-[var(--tab-edge)] bg-black/30 px-3 py-2"
-			aria-label="Layers"
+			aria-label={t("Layers")}
 		>
 			<button
 				type="button"
@@ -46,7 +48,7 @@ export function LayersDock() {
 				onClick={() => setOpen(!open)}
 				aria-expanded={open}
 			>
-				Layers
+				{t("Layers")}
 				{/* the game's dropdown button, turned while open */}
 				<span className={cn("poe-drop", !open && "rotate-180")} aria-hidden="true" />
 			</button>
@@ -85,7 +87,7 @@ export function LayersDock() {
 									// the game's buttons (user): green on, grey off
 									className={cn("poe-btn poe-btn-xs truncate", on ? "poe-btn-green" : "text-[#bfb08a]")}
 								>
-									{label}
+									{t(label)}
 								</button>
 							);
 						})}
@@ -94,7 +96,7 @@ export function LayersDock() {
 						{legend.map(([label, colour]) => (
 							<span key={label} className="flex items-center gap-1 text-[11px] text-muted-foreground">
 								<span className="size-2.5 rounded-full" style={{ background: colour }} />
-								{label}
+								{t(label)}
 							</span>
 						))}
 					</div>

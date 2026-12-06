@@ -1,5 +1,6 @@
 import { RouteIcon } from "lucide-react";
 import { mapsLeft, routeDone } from "@/hooks/map/UseRoutes";
+import { useTranslation } from "@/i18n/Locale";
 import { cn } from "@/utils/Cn";
 import { plural } from "@/utils/Format";
 
@@ -8,6 +9,7 @@ import { plural } from "@/utils/Format";
  * many are left, and a bar of how far along it is. `bare`: only the lines and the bar (inside a bookmark's row).
  */
 export function RouteProgress({ path, at, bare = false }: { path: number[]; at: number; bare?: boolean }) {
+	const { t } = useTranslation();
 	const maps = new Set(path).size;
 	const left = mapsLeft(path, at);
 	const done = routeDone(path, at);
@@ -22,7 +24,7 @@ export function RouteProgress({ path, at, bare = false }: { path: number[]; at: 
 			)}
 			<span className="text-xs text-muted-foreground">
 				{bare && `${ends} · `}
-				{plural(maps, "map")} · {left > 1 ? `${left} left` : "last map"}
+				{plural(maps, "map")} · {left > 1 ? t("{1} left", left) : t("last map")}
 			</span>
 			<span
 				className="mt-1 block h-1.5 overflow-hidden rounded bg-border"
@@ -30,7 +32,7 @@ export function RouteProgress({ path, at, bare = false }: { path: number[]; at: 
 				aria-valuemin={0}
 				aria-valuemax={100}
 				aria-valuenow={Math.round(done * 100)}
-				aria-label="How far along the route"
+				aria-label={t("How far along the route")}
 			>
 				<span className="block h-full rounded bg-route" style={{ width: `${done * 100}%` }} />
 			</span>

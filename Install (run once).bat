@@ -1,7 +1,12 @@
 @echo off
-rem Installs the Python packages the app needs (Python 3.11+ from python.org must be installed).
+rem Installs the Python packages in this fork's own environment (requires Python 3.11+).
 cd /d "%~dp0"
-where py >nul 2>nul && (py -m pip install -r requirements.txt) || (python -m pip install -r requirements.txt)
+if not exist ".venv\Scripts\python.exe" (
+    where py >nul 2>nul && (py -m venv .venv) || (python -m venv .venv)
+    if errorlevel 1 goto failed
+)
+".venv\Scripts\python.exe" -m pip install -r requirements.txt
+if errorlevel 1 goto failed
 rem A shortcut with the tablet icon (a .bat can't have its own icon); it stores this folder's full path, so it is
 rem made here rather than shipped. Minimized: no console window flashes when it starts the app.
 set "GP=%~dp0"
@@ -14,3 +19,9 @@ if exist "The Grand Project.lnk" (
     echo Done. Now double-click "Start The Grand Project.bat".
 )
 pause
+exit /b 0
+
+:failed
+echo Installation failed. Check that Python 3.11 or newer is installed and try again.
+pause
+exit /b 1

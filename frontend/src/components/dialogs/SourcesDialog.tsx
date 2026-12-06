@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { logOnPage } from "@/hooks/app/UsePageLog";
 import { useSources } from "@/hooks/find/UseSources";
+import { useTranslation } from "@/i18n/Locale";
 import { type ShotRow, screenshotGroups, sourcesTitle } from "@/logic/ScreenshotGroups";
 import { useAppStore } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
@@ -10,6 +11,7 @@ import { cn } from "@/utils/Cn";
 /** The screenshots that show a spot, best view first, the spot circled on the one picked. Of a map, two lists (user's
  * split): those that show it clearly, then the rest of its area with why; it opens on the first clear one. */
 export function SourcesDialog() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const spot = useAppStore((s) => s.sources);
 	const close = useAppStore((s) => s.showSources);
@@ -38,10 +40,13 @@ export function SourcesDialog() {
 				<DialogHeader>
 					<DialogTitle>{title}</DialogTitle>
 				</DialogHeader>
-				{sources.isSuccess && !order.length && <p className="text-muted-foreground">No screenshot covers that spot.</p>}
+				{sources.isSuccess && !order.length && (
+					<p className="text-muted-foreground">{t("No screenshot covers that spot.")}</p>
+				)}
 				{sources.isError && (
 					<p className="text-destructive">
-						The screenshots could not be listed: {sources.error instanceof Error ? sources.error.message : "error"}
+						{t("The screenshots could not be listed:")}{" "}
+						{sources.error instanceof Error ? sources.error.message : t("error")}
 					</p>
 				)}
 				{order.length > 0 && (
@@ -55,7 +60,7 @@ export function SourcesDialog() {
 									</div>
 									<div className="poe-sep poe-sep-magic" />
 									<ul>
-										{!g.rows.length && <li className="px-2 py-1 text-muted-foreground">none</li>}
+										{!g.rows.length && <li className="px-2 py-1 text-muted-foreground">{t("none")}</li>}
 										{g.rows.map((r) => {
 											const on = r.shot.name === shot?.name;
 											return (
@@ -81,7 +86,11 @@ export function SourcesDialog() {
 							))}
 						</div>
 						<div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden rounded bg-black">
-							{shot && !shot.exists && <p className="text-muted-foreground">missing file: {shot.name}</p>}
+							{shot && !shot.exists && (
+								<p className="text-muted-foreground">
+									{t("missing file:")} {shot.name}
+								</p>
+							)}
 							{shot?.exists && (
 								<div className="relative max-h-full max-w-full" style={{ aspectRatio: `${shot.w} / ${shot.h}` }}>
 									<img

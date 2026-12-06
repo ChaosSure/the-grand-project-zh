@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FullscreenControl, NavigationControl, useControl } from "react-map-gl/maplibre";
 import { useMapLibre } from "@/hooks/map/UseMapLibre";
 import { useMapView } from "@/hooks/map/UseMapView";
+import { useTranslation } from "@/i18n/Locale";
 import { ButtonControl } from "./ButtonControl";
 
 /**
@@ -22,15 +23,21 @@ function MapButton({ text, title, onClick, on }: { text: string; title: string; 
 
 /** Fit the whole atlas (also the 0 key). */
 function FitButton() {
+	const { t } = useTranslation();
 	const map = useMapLibre();
 	const { info } = useMapView();
 	return (
-		<MapButton text="⤢" title="Fit the whole atlas (0)" onClick={() => map.fitBounds(info.bounds, { padding: 30 })} />
+		<MapButton
+			text="⤢"
+			title={t("Fit the whole atlas (0)")}
+			onClick={() => map.fitBounds(info.bounds, { padding: 30 })}
+		/>
 	);
 }
 
 /** The 3D view: tilted to the game's own camera, or flat again. Lit while tilted. */
 function TiltButton() {
+	const { t } = useTranslation();
 	const map = useMapLibre();
 	const tilted = useTiltedNow();
 	const toggle = () =>
@@ -38,7 +45,12 @@ function TiltButton() {
 			map.getPitch() > 1 ? { pitch: 0, bearing: 0, duration: 700 } : { pitch: GAME_PITCH, bearing: 0, duration: 700 },
 		);
 	return (
-		<MapButton text="3D" title="3D view (or right-drag / Ctrl-drag to tilt and turn)" onClick={toggle} on={tilted} />
+		<MapButton
+			text="3D"
+			title={t("3D view (or right-drag / Ctrl-drag to tilt and turn)")}
+			onClick={toggle}
+			on={tilted}
+		/>
 	);
 }
 

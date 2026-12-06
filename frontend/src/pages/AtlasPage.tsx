@@ -26,9 +26,11 @@ import { useMeta } from "@/hooks/app/UseMeta";
 import { usePageLog } from "@/hooks/app/UsePageLog";
 import { useAtlasActions } from "@/hooks/atlas/UseAtlasActions";
 import { useTimelapseBack } from "@/hooks/replay/UseTimelapseBack";
+import { useTranslation } from "@/i18n/Locale";
 
 /** The app's one page: top bar, side panel, the map, the status line, and the dialogs. */
 export function AtlasPage() {
+	const { t } = useTranslation();
 	const connected = useEventStream();
 	usePageLog();
 	const state = useAppState();
@@ -40,14 +42,14 @@ export function AtlasPage() {
 	if (state.isError || meta.isError)
 		return (
 			<div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-				<h1 className="text-lg font-semibold text-gold">The app isn't running</h1>
+				<h1 className="text-lg font-semibold text-gold">{t("The app isn't running")}</h1>
 				<p className="text-muted-foreground">
-					Start it again (python -m grand_project, or the start script), then reload this page.
+					{t("Start it again (python -m grand_project, or the start script), then reload this page.")}
 				</p>
-				<Button onClick={() => window.location.reload()}>Reload</Button>
+				<Button onClick={() => window.location.reload()}>{t("Reload")}</Button>
 			</div>
 		);
-	if (!state.data || !meta.data) return <div className="p-8 text-muted-foreground">Loading…</div>;
+	if (!state.data || !meta.data) return <div className="p-8 text-muted-foreground">{t("Loading…")}</div>;
 	const s = state.data;
 	const map = s.map;
 	// a new map image grid (another atlas, a rebuilt map image) makes a new map
@@ -85,24 +87,26 @@ export function AtlasPage() {
 						) : (
 							<div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
 								{!s.atlas && s.opening ? (
-									<p>Loading atlas {s.opening}…</p>
+									<p>
+										{t("Loading atlas")} {s.opening}…
+									</p>
 								) : s.atlas ? (
 									s.atlas.shots ? (
 										<MapImageWait />
 									) : (
 										<>
-											<p>This atlas has no screenshots yet.</p>
-											<Button onClick={actions.askAddScreenshots}>Add screenshots…</Button>
-											<p className="text-xs">or drop screenshot files here, or turn on Auto-add</p>
+											<p>{t("This atlas has no screenshots yet.")}</p>
+											<Button onClick={actions.askAddScreenshots}>{t("Add screenshots…")}</Button>
+											<p className="text-xs">{t("or drop screenshot files here, or turn on Auto-add")}</p>
 										</>
 									)
 								) : (
 									<>
-										<p>No atlas open.</p>
+										<p>{t("No atlas open.")}</p>
 										<div className="flex gap-2">
-											<Button onClick={actions.askOpenFolder}>Open your screenshot folder…</Button>
+											<Button onClick={actions.askOpenFolder}>{t("Open your screenshot folder…")}</Button>
 											<Button variant="outline" onClick={actions.askNewAtlas}>
-												New atlas…
+												{t("New atlas…")}
 											</Button>
 										</div>
 									</>
@@ -119,7 +123,7 @@ export function AtlasPage() {
 						)}
 						{dragging && (
 							<div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-lg border-2 border-dashed border-gold bg-black/40 text-gold">
-								Drop screenshots: one is placed by hand, several are added
+								{t("Drop screenshots: one is placed by hand, several are added")}
 							</div>
 						)}
 					</div>

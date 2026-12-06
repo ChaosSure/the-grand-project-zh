@@ -9,19 +9,20 @@ import { Switch } from "@/components/ui/switch";
 import type { UpdateStatus } from "@/domain/app/Update";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
+import { translate, useTranslation } from "@/i18n/Locale";
 import { type NotesSpan, notesBlocks, notesWithSkipped } from "@/logic/ReleaseNotes";
 import { useAppStore } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
 
 /** The pill's words and look (user's mockup: "UP TO DATE" with the version on green, "CHECK UPDATE" on red). */
 export function pillOf(u: UpdateStatus | undefined): { label: string; ok: boolean } {
-	if (!u) return { label: "Check update", ok: false };
-	if (u.state === "checking") return { label: "Checking…", ok: false };
-	if (u.state === "downloading") return { label: "Downloading…", ok: false };
-	if (u.state === "restarting") return { label: "Restarting…", ok: false };
-	if (u.available && u.latest) return { label: `Update to ${u.latest.release}`, ok: false };
-	if (u.can && u.latest && u.state !== "error") return { label: "Up to date", ok: true };
-	return { label: "Check update", ok: false };
+	if (!u) return { label: translate("Check update"), ok: false };
+	if (u.state === "checking") return { label: translate("Checking…"), ok: false };
+	if (u.state === "downloading") return { label: translate("Downloading…"), ok: false };
+	if (u.state === "restarting") return { label: translate("Restarting…"), ok: false };
+	if (u.available && u.latest) return { label: translate("Update to {1}", u.latest.release), ok: false };
+	if (u.can && u.latest && u.state !== "error") return { label: translate("Up to date"), ok: true };
+	return { label: translate("Check update"), ok: false };
 }
 
 /**
@@ -30,6 +31,7 @@ export function pillOf(u: UpdateStatus | undefined): { label: string; ok: boolea
  * downloads it, restarts on it, and this page reloads itself), and the once-a-day check at start.
  */
 export function UpdateButton() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const queryClient = useQueryClient();
 	const showError = useAppStore((s) => s.showError);
@@ -62,7 +64,7 @@ export function UpdateButton() {
 			<button
 				type="button"
 				className="flex shrink-0 items-center overflow-hidden rounded-full border text-xs font-semibold tracking-wide whitespace-nowrap uppercase"
-				title={u?.can === false ? u.why : "The update box"}
+				title={u?.can === false ? u.why : t("The update box")}
 				onClick={() => setOpen(true)} // (it opens the box; checking is its button's: user)
 			>
 				<span className="bg-muted px-2 py-0.5 text-foreground">{pill.label}</span>
@@ -88,6 +90,7 @@ function UpdateBox({
 	onCheck: () => void;
 	run: (fn: () => Promise<UpdateStatus>) => void;
 }) {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const busy = u.state === "checking" || u.state === "downloading" || u.state === "restarting";
 	const notes = u.latest ? notesWithSkipped(u.latest) : "";
@@ -97,44 +100,56 @@ function UpdateBox({
 		<Dialog open onOpenChange={(o) => !o && onClose()}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Update</DialogTitle>
+					<DialogTitle>{t("Update")}</DialogTitle>
 				</DialogHeader>
 				<div className="flex flex-col gap-2 text-sm">
 					{/* the release number only (1.3, 1.3.1): the program's own version isn't the players' (user) */}
-					<p>This copy: {u.release ? `release ${u.release}` : `a development copy (program v${u.program})`}</p>
+					<p>
+						{t("This copy:")}{" "}
+						{u.release ? t("release {1}", u.release) : t("a development copy (program v{1})", u.program)}
+					</p>
 					{!u.can && <p className="text-muted-foreground">{u.why}</p>}
-					{u.state === "checking" && <p className="text-muted-foreground">Asking GitHub for the latest release…</p>}
+					{u.state === "checking" && (
+						<p className="text-muted-foreground">{t("Asking GitHub for the latest release…")}</p>
+					)}
 					{u.state === "error" && u.error && <p className="text-destructive">{u.error}</p>}
 					{u.can && u.latest && !u.available && u.state === "idle" && (
-						<p className="text-lime-400">You have the latest release ({u.latest.name}).</p>
+						<p className="text-lime-400">
+							{t("You have the latest release (")}
+							{u.latest.name}).
+						</p>
 					)}
 					{u.available && u.latest && (
 						<>
-							<p className="font-medium text-gold">{u.latest.name} is out.</p>
+							<p className="font-medium text-gold">
+								{u.latest.name} {t("is out.")}
+							</p>
 							{notes && <Notes notes={notes} />}
 							{u.latest.url && (
 								<a className="text-xs text-gold hover:underline" href={u.latest.url} target="_blank" rel="noreferrer">
-									The release on GitHub
+									{t("The release on GitHub")}
 								</a>
 							)}
 						</>
 					)}
 					{u.state === "downloading" && (
 						<p>
-							Downloading… {mb(u.got)}
-							{u.size ? ` of ${mb(u.size)}` : ""}
+							{t("Downloading…")} {mb(u.got)}
+							{u.size ? t(" of {1}", mb(u.size)) : ""}
 						</p>
 					)}
 					{u.state === "restarting" && (
-						<p className="text-gold">Putting the update in place: the app restarts, and this page reloads by itself.</p>
+						<p className="text-gold">
+							{t("Putting the update in place: the app restarts, and this page reloads by itself.")}
+						</p>
 					)}
 					{/* (a done update not under a newer release's notes: "Updated from 1.3 to 1.3.1" beside "1.3.2 is out"
 					read oddly; a failed one says why beside the offer it failed on) */}
 					{u.just && (!u.just.ok || !u.available) && (
 						<p className={u.just.ok ? "text-lime-400" : "text-destructive"}>
 							{u.just.ok
-								? `Updated from release ${u.just.from} to ${u.just.to}.`
-								: `The update to ${u.just.to} failed, nothing changed: ${u.just.error}`}
+								? t("Updated from release {1} to {2}.", u.just.from, u.just.to)
+								: t("The update to {1} failed, nothing changed: {2}", u.just.to, u.just.error)}
 						</p>
 					)}
 					{u.can && (
@@ -145,7 +160,7 @@ function UpdateBox({
 								onCheckedChange={(on) => run(() => app.setUpdateAuto(on === true))}
 							/>
 							<Label htmlFor="update-auto" className="font-normal">
-								Check for an update when the app starts (once a day)
+								{t("Check for an update when the app starts (once a day)")}
 							</Label>
 						</div>
 					)}
@@ -154,16 +169,16 @@ function UpdateBox({
 					{u.can && (
 						// once a minute at most (GitHub answers 60 checks an hour per address: user, quick clicks)
 						<Button variant={u.latest ? "outline" : "default"} disabled={busy || left > 0} onClick={onCheck}>
-							{left > 0 ? `Check again in ${left} s` : u.latest ? "Check again" : "Check now"}
+							{left > 0 ? t("Check again in {1} s", left) : u.latest ? t("Check again") : t("Check now")}
 						</Button>
 					)}
 					{u.available && (
 						<Button disabled={busy} onClick={() => run(() => app.installUpdate())}>
-							Update now
+							{t("Update now")}
 						</Button>
 					)}
 					<Button variant="ghost" onClick={onClose}>
-						Close
+						{t("Close")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

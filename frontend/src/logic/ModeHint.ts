@@ -1,24 +1,27 @@
+import { translate } from "@/i18n/Locale";
 import type { MapMode } from "@/store/AppStore";
 
 /** What to do in a map mode (the status line, and the note over the map), or "" in the normal mode. */
 export function modeHint(mode: MapMode): string {
 	switch (mode.kind) {
 		case "lasso":
-			return "Biome select: draw around the maps (hold the left button); Esc cancels";
+			return translate("Biome select: draw around the maps (hold the left button); Esc cancels");
 		case "bookmark":
-			return "Click a map, or a spot, for the new bookmark; Esc cancels";
+			return translate("Click a map, or a spot, for the new bookmark; Esc cancels");
 		case "player":
-			return "Click the map you are on; Esc cancels";
+			return translate("Click the map you are on; Esc cancels");
 		case "ghost":
-			return "Drag the screenshot roughly where it belongs, then Enter or double-click; Esc cancels";
+			return translate("Drag the screenshot roughly where it belongs, then Enter or double-click; Esc cancels");
 		case "debug-link":
-			return "Debug: now click the map this one should have a path to";
+			return translate("Debug: now click the map this one should have a path to");
 		case "route":
 			return mode.from === null
-				? "Route: click the map it starts from; Esc cancels"
-				: `Route from map #${mode.from}: now click the map it goes to; Esc cancels`;
+				? translate("Route: click the map it starts from; Esc cancels")
+				: translate("Route from map #{1}: now click the map it goes to; Esc cancels", mode.from);
 		case "route-edit":
-			return "Adjust route: click a map to add it (off the route's side: a branch), right-click one to take it off (the bigger piece of the route stays)";
+			return translate(
+				"Adjust route: click a map to add it (off the route's side: a branch), right-click one to take it off (the bigger piece of the route stays)",
+			);
 		default:
 			return "";
 	}

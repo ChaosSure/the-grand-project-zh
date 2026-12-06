@@ -9,11 +9,13 @@ import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useClearFind } from "@/hooks/find/UseClearFind";
 import { useListType } from "@/hooks/find/UseListType";
 import { useSearch } from "@/hooks/find/UseSearch";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStore } from "@/store/AppStore";
 import { TypeList } from "./TypeList";
 
 /** Find: search, and one list down to the panel's bottom: the types (what the map shows) with the results in it. */
 export function FindTab() {
+	const { t } = useTranslation();
 	// Find's state lives in the store (one owner: the map's Esc clears it too, and it outlasts this tab: CodeRabbit)
 	const text = useAppStore((s) => s.findText);
 	const setText = useAppStore((s) => s.setFindText);
@@ -60,14 +62,14 @@ export function FindTab() {
 			const [x, y] = d.goto;
 			setGoto([x, y]);
 			flyTo(x, y, 1);
-			setResults([], `centred on ${x.toFixed(0)}, ${y.toFixed(0)} (marked)`);
-		} else setResults(d.results, `${d.results.length} match(es) for "${query.trim()}"`);
-	}, [search.data, query, listed, setResults, setGoto, flyTo]);
+			setResults([], t("centred on {1}, {2} (marked)", x.toFixed(0), y.toFixed(0)));
+		} else setResults(d.results, t('{1} match(es) for "{2}"', d.results.length, query.trim()));
+	}, [search.data, query, listed, setResults, setGoto, flyTo, t]);
 
 	useEffect(() => {
 		// only while no search is typed (a late listing replaced its results: CodeRabbit)
-		if (listed && !query.trim() && list.data) setResults(list.data, `${list.data.length} ${listed.label}`);
-	}, [listed, list.data, query, setResults]);
+		if (listed && !query.trim() && list.data) setResults(list.data, t("{1} {2}", list.data.length, t(listed.label)));
+	}, [listed, list.data, query, setResults, t]);
 
 	const filter = (key: "multi_only" | "only_icon_maps" | "near_only", label: string) => (
 		<Label className="font-normal">
@@ -75,9 +77,9 @@ export function FindTab() {
 			<Switch
 				checked={!!settings?.[key]}
 				onCheckedChange={(v) => update.mutate({ [key]: v === true })}
-				aria-label={label}
+				aria-label={t(label)}
 			/>
-			{label}
+			{t(label)}
 		</Label>
 	);
 
@@ -87,8 +89,8 @@ export function FindTab() {
 				{/* (inside the search bar's framed end) */}
 				<GameIcon name="search" className="absolute top-[9px] left-4 size-4" />
 				<Input
-					aria-label="Find"
-					placeholder="Find: a name, an icon, #12, or x, y"
+					aria-label={t("Find")}
+					placeholder={t("Find: a name, an icon, #12, or x, y")}
 					value={text}
 					onChange={(e) => setText(e.target.value)}
 					onFocus={typed.onFocus}
@@ -98,8 +100,8 @@ export function FindTab() {
 				/>
 				<button
 					type="button"
-					aria-label="Clear the search"
-					title="Clear the search and the rings on the map (Esc)"
+					aria-label={t("Clear the search")}
+					title={t("Clear the search and the rings on the map (Esc)")}
 					onClick={clearHere}
 					className="absolute top-1.5 right-3 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 				>

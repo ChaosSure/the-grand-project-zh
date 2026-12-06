@@ -1,5 +1,6 @@
 import { RouteIcon } from "lucide-react";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
+import { translate, useTranslation } from "@/i18n/Locale";
 import { cn } from "@/utils/Cn";
 
 /** "Show on the map": one toggle per layer. Removed changes what the app puts in the tiles. */
@@ -34,7 +35,7 @@ export function routesButton(layers: Record<string, boolean>): {
 	const route = layers.Route !== false;
 	const saved = layers["Saved routes"] !== false;
 	const out = (state: string, short: string, pressed: boolean | "mixed", next: Record<string, boolean>) => ({
-		label: `Routes: ${state}`,
+		label: translate("Routes: {1}", translate(state)),
 		state,
 		short,
 		pressed,
@@ -48,17 +49,19 @@ export function routesButton(layers: Record<string, boolean>): {
 /** The Routes button's words in its cell: "Routes: saved only" when it fits, "Routes: saved" narrower, the route
  * symbol and "saved" narrowest (user: it took two cells). The panel's width decides (a container query). */
 export function RoutesLabel({ r }: { r: ReturnType<typeof routesButton> }) {
+	const { t } = useTranslation();
 	return (
 		<>
 			<RouteIcon className="inline size-3.5 align-[-2px] @min-[21rem]:hidden" aria-hidden />
-			<span className="hidden @min-[21rem]:inline">Routes: </span>
-			<span className="@min-[27rem]:hidden">{r.short}</span>
-			<span className="hidden @min-[27rem]:inline">{r.state}</span>
+			<span className="hidden @min-[21rem]:inline">{t("Routes:")} </span>
+			<span className="@min-[27rem]:hidden">{t(r.short)}</span>
+			<span className="hidden @min-[27rem]:inline">{t(r.state)}</span>
 		</>
 	);
 }
 
 export function LayerToggles() {
+	const { t } = useTranslation();
 	const settings = useSettings();
 	const update = useUpdateSettings();
 	const layers = settings?.layers ?? {};
@@ -91,7 +94,7 @@ export function LayerToggles() {
 						onClick={() => update.mutate({ layers: { [key]: !on } })}
 						className={cn("poe-btn poe-btn-xs truncate", on && "poe-btn-green", !on && "text-[#bfb08a]")}
 					>
-						{label}
+						{t(label)}
 					</button>
 				);
 			})}

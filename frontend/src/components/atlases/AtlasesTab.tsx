@@ -13,6 +13,7 @@ import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useAppState } from "@/hooks/app/UseAppState";
 import { useAtlasActions } from "@/hooks/atlas/UseAtlasActions";
 import { useAtlases } from "@/hooks/atlas/UseAtlases";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStoreCalm } from "@/store/AppStore";
 import { cn } from "@/utils/Cn";
 
@@ -28,6 +29,7 @@ const CARD_BUTTONS =
 /** Saved atlases: a card per known atlas (its map, maps / icons / screenshots); click one to open it, right-click it
  * to open its folder, rename or delete it. */
 export function AtlasesTab() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const atlases = useAtlases();
 	const state = useAppState().data;
@@ -38,8 +40,8 @@ export function AtlasesTab() {
 	const [menu, setMenu] = useState<{ x: number; y: number; json: string; name: string } | null>(null);
 	const rename = (json: string, name: string) =>
 		s.ask({
-			title: "Rename atlas",
-			label: "Name in this list:",
+			title: t("Rename atlas"),
+			label: t("Name in this list:"),
 			value: name,
 			onOk: (n) => void app.renameAtlas(json, n).catch(fail),
 		});
@@ -48,13 +50,15 @@ export function AtlasesTab() {
 		<div className="flex flex-col gap-3">
 			<div className="flex flex-wrap gap-1.5">
 				<Button size="xs" onClick={actions.askOpenFolder}>
-					Add atlas (its screenshot folder)…
+					{t("Add atlas (its screenshot folder)…")}
 				</Button>
 				<Button size="xs" variant="outline" onClick={actions.askOpenAtlas}>
-					Open atlas file…
+					{t("Open atlas file…")}
 				</Button>
 			</div>
-			{!atlases.data?.length && <p className="text-muted-foreground">No atlases yet: add your screenshot folder.</p>}
+			{!atlases.data?.length && (
+				<p className="text-muted-foreground">{t("No atlases yet: add your screenshot folder.")}</p>
+			)}
 			{atlases.data?.map((a) => (
 				<div
 					key={a.json}
@@ -84,17 +88,17 @@ export function AtlasesTab() {
 							/>
 						) : (
 							<div className="flex h-[84px] w-[112px] items-center justify-center rounded bg-muted text-xs text-muted-foreground">
-								no map yet
+								{t("no map yet")}
 							</div>
 						)}
 						<div className="flex min-w-0 flex-col">
 							<span className="truncate font-semibold">{a.name}</span>
 							<span className="text-xs text-muted-foreground">
 								{a.numbers
-									? `${a.numbers.maps} maps · ${a.numbers.icons} icons · ${a.numbers.shots} screenshots`
-									: "reading…"}
+									? t("{1} maps · {2} icons · {3} screenshots", a.numbers.maps, a.numbers.icons, a.numbers.shots)
+									: t("reading…")}
 							</span>
-							{a.open && <span className="text-xs text-gold">open</span>}
+							{a.open && <span className="text-xs text-gold">{t("open")}</span>}
 						</div>
 					</button>
 					<div className={CARD_BUTTONS}>
@@ -102,7 +106,7 @@ export function AtlasesTab() {
 							size="icon-sm"
 							variant="ghost"
 							className={CARD_BUTTON}
-							aria-label={`Rename ${a.name}`}
+							aria-label={t("Rename {1}", a.name)}
 							onClick={() => rename(a.json, a.name)}
 						>
 							<GameIcon name="edit" className="size-4" />
@@ -111,8 +115,8 @@ export function AtlasesTab() {
 							size="icon-sm"
 							variant="ghost"
 							className={CARD_BUTTON}
-							aria-label={`Re-check ${a.name}`}
-							title={a.open ? "Re-check this atlas" : "Open and re-check this atlas"}
+							aria-label={t("Re-check {1}", a.name)}
+							title={a.open ? t("Re-check this atlas") : t("Open and re-check this atlas")}
 							disabled={state?.busy || a.numbers?.shots === 0}
 							onClick={() => s.askRecheck(a.json)}
 						>
@@ -122,7 +126,7 @@ export function AtlasesTab() {
 							size="icon-sm"
 							variant="ghost"
 							className={CARD_BUTTON}
-							aria-label={`Delete ${a.name}`}
+							aria-label={t("Delete {1}", a.name)}
 							onClick={() => s.askDeleteAtlas(a.json)}
 						>
 							<Trash2Icon />
@@ -137,12 +141,12 @@ export function AtlasesTab() {
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="start">
 						<DropdownMenuItem onSelect={() => void app.showAtlasFolder(menu.json).catch(fail)}>
-							Open atlas folder
+							{t("Open atlas folder")}
 						</DropdownMenuItem>
-						<DropdownMenuItem onSelect={() => rename(menu.json, menu.name)}>Rename…</DropdownMenuItem>
+						<DropdownMenuItem onSelect={() => rename(menu.json, menu.name)}>{t("Rename…")}</DropdownMenuItem>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem variant="destructive" onSelect={() => s.askDeleteAtlas(menu.json)}>
-							Delete…
+							{t("Delete…")}
 						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>

@@ -3,10 +3,12 @@ import { Button } from "@/components/ui/button";
 import { useAppClient } from "@/hooks/app/UseAppClient";
 import { useSettings, useUpdateSettings } from "@/hooks/app/UseSettings";
 import { useDebugMarks } from "@/hooks/debug/UseDebugMarks";
+import { useTranslation } from "@/i18n/Locale";
 import { useAppStoreCalm } from "@/store/AppStore";
 
 /** Debug marks (internal copy only): notes pinned on wrong / missing maps and paths, from the right-click menu. */
 export function DebugTab() {
+	const { t } = useTranslation();
 	const app = useAppClient();
 	const marks = useDebugMarks(true);
 	const settings = useSettings();
@@ -19,11 +21,11 @@ export function DebugTab() {
 	return (
 		<div className="flex flex-col gap-3">
 			<p className="text-xs text-muted-foreground">
-				Right-click a map, a path or an empty spot: Debug. {list.length} mark(s) in {marks.data?.file}
+				{t("Right-click a map, a path or an empty spot: Debug.")} {list.length} {t("mark(s) in")} {marks.data?.file}
 			</p>
 			<div className="flex gap-1.5">
 				<Button size="xs" variant="outline" onClick={() => update.mutate({ layers: { "Debug marks": !shown } })}>
-					{shown ? "Hide on the map" : "Show on the map"}
+					{shown ? t("Hide on the map") : t("Show on the map")}
 				</Button>
 				<Button
 					size="xs"
@@ -31,15 +33,15 @@ export function DebugTab() {
 					disabled={!list.length}
 					onClick={() =>
 						s.askConfirm({
-							title: "Clear all debug marks",
-							text: `Delete all ${list.length} debug marks of this atlas? A copy is kept next to the marks file.`,
-							yes: "Clear all",
+							title: t("Clear all debug marks"),
+							text: t("Delete all {1} debug marks of this atlas? A copy is kept next to the marks file.", list.length),
+							yes: t("Clear all"),
 							danger: true,
 							onYes: () => void app.clearDebugMarks().catch(fail),
 						})
 					}
 				>
-					Clear all…
+					{t("Clear all…")}
 				</Button>
 			</div>
 			{/* in a box of its own, as the icon list and the bookmarks are (user: the marks were a bare list) */}
@@ -58,7 +60,7 @@ export function DebugTab() {
 							</button>
 							<button
 								type="button"
-								aria-label={`Delete D${m.id}`}
+								aria-label={t("Delete D{1}", m.id)}
 								onClick={() => void app.deleteDebugMark(m.id).catch(fail)}
 							>
 								<Trash2Icon className="size-3.5 text-muted-foreground hover:text-destructive" />
