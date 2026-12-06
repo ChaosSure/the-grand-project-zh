@@ -113,7 +113,7 @@ export function MapPreview({ st, meta }: { st: Style; meta: Meta }) {
 							/>
 						)}
 						<text x={cx} y={54} textAnchor="middle" fill="#9a968c" fontSize={10}>
-							{name}
+							{t(name)}
 						</text>
 					</g>
 				);
@@ -209,8 +209,8 @@ export function IconPreview({ style, size }: { style: string; size: number }) {
 				<img
 					key={n}
 					src={app.spriteUrl(n, style, art)}
-					alt={n}
-					title={n}
+					alt={t(n)}
+					title={t(n)}
 					width={px}
 					height={px}
 					style={(rooms[n] ?? 1) > 1 ? { transform: `scale(${rooms[n]})` } : undefined}

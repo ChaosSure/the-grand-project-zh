@@ -32,7 +32,7 @@ function radioKeys(e: KeyboardEvent<HTMLDivElement>) {
 }
 
 export function ViewTab() {
-	const { t } = useTranslation();
+	const { language, t } = useTranslation();
 	const meta = useMeta().data;
 	const settings = useSettings();
 	const update = useUpdateSettings();
@@ -71,18 +71,28 @@ export function ViewTab() {
 		preview({ style });
 	};
 	const bg = settings.ui.background ?? "picture";
+	const backgroundLabel = (value: Background) =>
+		t(value === "picture" ? "Picture" : value === "vector" ? "Vector" : "Off");
+	const sideLabel = (value: "left" | "right") => t(value === "left" ? "Left" : "Right");
+	const bookmarkPosition = st.bookmark_at === "map node" ? "map node" : "icon";
 
-	const choice = (label: string, value: string, values: string[], onChange: (v: string) => void) => (
+	const choice = (
+		label: string,
+		value: string,
+		values: string[],
+		onChange: (v: string) => void,
+		optionLabel: (v: string) => string = t,
+	) => (
 		<div className="flex items-center gap-2">
-			<span className="w-24 text-xs text-muted-foreground">{label}</span>
+			<span className="w-24 text-xs text-muted-foreground">{t(label)}</span>
 			<HeldSelect value={value} onValueChange={onChange}>
-				<SelectTrigger size="sm" className="min-w-36" aria-label={label}>
+				<SelectTrigger size="sm" className="min-w-36" aria-label={t(label)}>
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent>
 					{values.map((v) => (
 						<SelectItem key={v} value={v}>
-							{v}
+							{optionLabel(v)}
 						</SelectItem>
 					))}
 				</SelectContent>
@@ -102,9 +112,9 @@ export function ViewTab() {
 		const v = Number(st[key] ?? dflt);
 		return (
 			<div key={key} className="flex items-center gap-2">
-				<span className="w-24 text-xs text-muted-foreground">{label}</span>
+				<span className="w-24 text-xs text-muted-foreground">{t(label)}</span>
 				<SettingSlider
-					label={label}
+					label={t(label)}
 					min={lo}
 					max={hi}
 					step={stepv}
@@ -123,7 +133,7 @@ export function ViewTab() {
 		const key = `${page}:${title}`;
 		return {
 			foldable: true,
-			title,
+			title: t(title),
 			summary,
 			open: viewOpen.includes(key),
 			onToggle: () => toggleViewSection(key),
@@ -160,18 +170,18 @@ export function ViewTab() {
 					)}
 					<RevealWhileUsed layer="Paths" view="3d">
 						<Section
-							{...fold("Paths", `height ${num("d3_path_lift", 3)} · reach ${times(num("d3_path_far", 2.6))}`)}
+							{...fold("Paths", t("height {1} · reach {2}", num("d3_path_lift", 3), times(num("d3_path_far", 2.6))))}
 							locked={lock}
 						>
 							<Path3DPreview st={st} meta={meta} />
 							{slider("height", "d3_path_lift", 0, 30, 1, 3, (v) => `${v}`)}
 							{slider("reach", "d3_path_far", 1, 6, 0.1, 2.6, times)}
 							{slider("far thickness", "d3_path_taper", 0.1, 1, 0.05, 0.2, (v) => `${Math.round(v * 100)}%`)}
-							{slider("dashes to line", "d3_solid_px", 0, 30, 1, 8, (v) => `${v} px`)}
+							{slider("dashes to line", "d3_solid_px", 0, 30, 1, 8, (v) => t("{1} px", v))}
 						</Section>
 					</RevealWhileUsed>
 					<RevealWhileUsed layer="Icons" view="3d">
-						<Section {...fold("Icons", `size ${times(num("d3_icon_size", 1.5))}`)} locked={lock}>
+						<Section {...fold("Icons", t("size {1}", times(num("d3_icon_size", 1.5))))} locked={lock}>
 							{slider("reach", "d3_icon_far", 1, 8, 0.1, 2.5, times)}
 							{slider("size", "d3_icon_size", 0.5, 2.5, 0.1, 1.5, times)}
 						</Section>
@@ -179,14 +189,14 @@ export function ViewTab() {
 					<Section
 						{...fold(
 							"Ground",
-							num("d3_ground_far", 2.4) ? `fades at ${times(num("d3_ground_far", 2.4))}` : "never fades",
+							num("d3_ground_far", 2.4) ? t("fades at {1}", times(num("d3_ground_far", 2.4))) : t("never fades"),
 						)}
 						locked={lock}
 					>
-						{slider("fades out at", "d3_ground_far", 0, 6, 0.1, 2.4, (v) => (v ? times(v) : "never"))}
+						{slider("fades out at", "d3_ground_far", 0, 6, 0.1, 2.4, (v) => (v ? times(v) : t("never")))}
 					</Section>
 					<RevealWhileUsed layer="3D models" view="3d">
-						<Section {...fold("3D models", `size ${times(num("d3_model_size", 1))}`)} locked={lock}>
+						<Section {...fold("3D models", t("size {1}", times(num("d3_model_size", 1))))} locked={lock}>
 							{slider("reach", "d3_model_far", 1, 8, 0.1, 2.4, times)}
 							{slider("size", "d3_model_size", 0.3, 3, 0.1, 1, times)}
 							{slider("height", "d3_model_height", 0.2, 3, 0.1, 0.8, times)}
@@ -221,10 +231,7 @@ export function ViewTab() {
 			{tabs}
 			<div {...panel} className="flex flex-col">
 				{lockNote}
-				<Section
-					{...fold("Background", bg === "picture" ? "Picture" : bg === "vector" ? "Vector" : "Off")}
-					locked={lock}
-				>
+				<Section {...fold("Background", backgroundLabel(bg))} locked={lock}>
 					<div className="flex gap-1.5" role="radiogroup" aria-label={t("Background")} onKeyDown={radioKeys}>
 						{(["picture", "vector", "none"] as Background[]).map((b) => (
 							<Button
@@ -236,13 +243,13 @@ export function ViewTab() {
 								variant={bg === b ? (b === "none" ? "destructive" : "default") : "outline"}
 								onClick={() => update.mutate({ ui: { background: b } })}
 							>
-								{b === "picture" ? t("Picture") : b === "vector" ? t("Vector") : t("Off")}
+								{backgroundLabel(b)}
 							</Button>
 						))}
 					</div>
 				</Section>
 
-				<Section {...fold("Side panel", (settings.ui.side ?? "left") === "left" ? "Left" : "Right")}>
+				<Section {...fold("Side panel", sideLabel(settings.ui.side ?? "left"))}>
 					<div className="flex gap-1.5" role="radiogroup" aria-label={t("Side panel")} onKeyDown={radioKeys}>
 						{(["left", "right"] as const).map((side) => (
 							<Button
@@ -253,7 +260,7 @@ export function ViewTab() {
 								variant={(settings.ui.side ?? "left") === side ? "default" : "outline"}
 								onClick={() => update.mutate({ ui: { side } })}
 							>
-								{side === "left" ? t("Left") : t("Right")}
+								{sideLabel(side)}
 							</Button>
 						))}
 					</div>
@@ -264,7 +271,10 @@ export function ViewTab() {
 
 				<RevealWhileUsed layer="Paths" view="2d">
 					<Section
-						{...fold("Paths", `${st.path_style} · ${Number(st.path_width) ? `${st.path_width} px` : "auto width"}`)}
+						{...fold(
+							"Paths",
+							`${t(st.path_style)} · ${Number(st.path_width) ? t("{1} px", st.path_width) : t("auto width")}`,
+						)}
 						locked={lock}
 					>
 						<PathPreview st={st} meta={meta} />
@@ -291,7 +301,7 @@ export function ViewTab() {
 								value={Number(st.path_width) || 0}
 								onPreview={(v) => look({ path_width: v })}
 								onCommit={(v) => set({ path_width: v })}
-								format={(v) => (v ? String(v) : "auto")}
+								format={(v) => (v ? String(v) : t("auto"))}
 								valueWidth="w-6"
 							/>
 						</div>
@@ -315,7 +325,7 @@ export function ViewTab() {
 				</RevealWhileUsed>
 
 				<RevealWhileUsed layer="Icons" view="2d">
-					<Section {...fold("Icons", `${iconStyle} · ${times(Number(st.icon_size) || 1)}`)} locked={lock}>
+					<Section {...fold("Icons", `${t(iconStyle)} · ${times(Number(st.icon_size) || 1)}`)} locked={lock}>
 						<IconPreview style={iconStyle} size={Number(st.icon_size) || 1} />
 						{choice(
 							"style",
@@ -329,7 +339,7 @@ export function ViewTab() {
 				</RevealWhileUsed>
 
 				<RevealWhileUsed layer="Nodes" view="2d">
-					<Section {...fold("Maps", `${st.map_style} · ${times(Number(st.map_size) || 1)}`)} locked={lock}>
+					<Section {...fold("Maps", `${t(st.map_style)} · ${times(Number(st.map_size) || 1)}`)} locked={lock}>
 						<MapPreview st={st} meta={meta} />
 						<ColourSwatch
 							label={t("colour")}
@@ -338,7 +348,13 @@ export function ViewTab() {
 						/>
 						{/* (no "hidden": unticking Maps in "Show on the map" does that, user) */}
 						{choice("style", st.map_style, ["circles", "squares", "map icons"], (v) => set({ map_style: v }))}
-						{choice("fill", st.map_fill ?? "solid", ["solid", "bordered"], (v) => set({ map_fill: v }))}
+						{choice(
+							"fill",
+							st.map_fill ?? "solid",
+							["solid", "bordered"],
+							(v) => set({ map_fill: v }),
+							(v) => t(language !== "en" && v === "solid" ? "solid fill" : v),
+						)}
 						{st.map_fill === "bordered" && (
 							<ColourSwatch
 								label={t("border")}
@@ -365,28 +381,22 @@ export function ViewTab() {
 				    spot or on the map node itself */}
 				<RevealWhileUsed layer="Bookmarks" view="2d">
 					<Section
-						{...fold(
-							"Bookmarks",
-							`on the ${st.bookmark_at === "map node" ? "map node" : "icon"} · ${times(Number(st.bookmark_size) || 1)}`,
-						)}
+						{...fold("Bookmarks", `${t("on the {1}", t(bookmarkPosition))} · ${times(Number(st.bookmark_size) || 1)}`)}
 						locked={lock}
 					>
 						{slider("size", "bookmark_size", 0.5, 3, 0.1, 1, times)}
-						{choice(
-							"sits on the",
-							st.bookmark_at === "map node" ? "map node" : "icon",
-							meta.bookmark_ats ?? ["icon", "map node"],
-							(v) => set({ bookmark_at: v }),
+						{choice("sits on the", bookmarkPosition, meta.bookmark_ats ?? ["icon", "map node"], (v) =>
+							set({ bookmark_at: v }),
 						)}
 					</Section>
 				</RevealWhileUsed>
 
-				<Section {...fold("City biomes and landmarks", "colours")} locked={lock}>
+				<Section {...fold("City biomes and landmarks", t("colours"))} locked={lock}>
 					<div className="grid grid-cols-2 gap-2">
 						{Object.entries(cityColours(meta, st)).map(([k, c]) => (
 							<ColourSwatch
 								key={k}
-								label={t("{1} biome", k)}
+								label={t("{1} biome", t(k))}
 								value={c}
 								onChange={(v) => set({ [`city_col_${k}`]: v })}
 							/>
@@ -394,12 +404,12 @@ export function ViewTab() {
 						{Object.entries(landmarkColours(meta, st))
 							.filter(([k]) => k !== "Locked stronghold")
 							.map(([k, c]) => (
-								<ColourSwatch key={k} label={k} value={c} onChange={(v) => set({ [`lm_col_${k}`]: v })} />
+								<ColourSwatch key={k} label={t(k)} value={c} onChange={(v) => set({ [`lm_col_${k}`]: v })} />
 							))}
 					</div>
 				</Section>
 
-				<Section {...fold("Colour by", tint)} locked={replay === "recording"}>
+				<Section {...fold("Colour by", t(tint))} locked={replay === "recording"}>
 					{choice("colour by", tint, meta.colour_by, (v) => set({ age_tint: v }))}
 					{choice("colours", st.colour_spread, meta.colour_spreads, (v) => set({ colour_spread: v }))}
 					<p className="text-xs text-muted-foreground">{t("colours: for oldest to newest and times seen")}</p>

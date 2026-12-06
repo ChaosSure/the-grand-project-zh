@@ -1,4 +1,4 @@
-# The Grand Project — v1.33
+# The Grand Project — v1.34
 
 [中文使用说明](README.zh.md)
 <img width="232" height="34" alt="Screenshot 2026-11-25 at 04-49-29 The Grand Project" src="https://github.com/user-attachments/assets/d971e5c5-42ec-426d-a95b-db8a7444b58d" />
