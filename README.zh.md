@@ -1,6 +1,6 @@
 # The Grand Project 中文版
 
-这是 [The Grand Project](https://github.com/Grandmask20/the-grand-project) 的独立本地分支，基于上游 `develop` 的 `7bf91078337d0b06b7b6837b49ded9981400d9e1` 快照。它保留上游的 MIT 许可和素材署名。
+这是 [The Grand Project](https://github.com/Grandmask20/the-grand-project) 的中文 fork。中文功能最初基于上游 `develop` 的 `7bf91078337d0b06b7b6837b49ded9981400d9e1` 提交。项目保留上游的 MIT 许可和素材署名。
 
 ## 上手
 
@@ -14,4 +14,18 @@
 
 ## 从源码构建
 
-在 `frontend/` 中运行 `npm ci`，再运行 `npm run build`。内含已构建网页的 ZIP 无需安装 Node.js。这个本地分支使用上游的开发版更新机制，应用内更新不会替换文件。
+在 `frontend/` 中运行 `npm ci`，再运行 `npm run build`。内含已构建网页的安装包无需安装 Node.js。本项目使用开发版更新机制，应用内更新不会替换文件。
+
+## 同步上游
+
+中文版的默认分支是 `develop`，对应原项目的 `develop`。在 GitHub 仓库首页点击 **Sync fork → Update branch** 即可合并没有冲突的更新。如果 GitHub 提示冲突，可在本地合并并解决冲突。
+
+```bash
+git remote add upstream https://github.com/Grandmask20/the-grand-project.git
+git switch develop
+git fetch upstream develop
+git merge upstream/develop
+git push origin develop
+```
+
+只有首次需要添加 `upstream`。合并后可重新构建前端，验证语言切换与中文搜索。
